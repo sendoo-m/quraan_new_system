@@ -4,6 +4,12 @@
 {% block page_title %}تسجيل طالب{% endblock %}
 
 {% block content %}
+<style>
+:root{--q-primary:#0f766e;--q-primary-50:#ecfdf8;--q-gold-50:#fbf6e6;--q-border:#e3e9e7;--q-bg:#f5f7f6;--q-muted:#64748b;--q-danger:#dc2626}
+.q-input-wrap{position:relative}.q-input-wrap>.q-icon{position:absolute;inset-inline-start:14px;top:50%;transform:translateY(-50%);color:#94a3b8}
+.q-input-wrap .form-control{padding-inline-start:42px}.q-error{color:var(--q-danger);font-size:.83rem}
+.btn-q-ghost{border:1.5px solid var(--q-border);background:#fff;border-radius:12px}
+</style>
 <div class="page-card p-4 mb-4">
     <h2 class="fw-bold mb-2">تسجيل طالب جديد</h2>
     <p class="text-muted mb-0">
@@ -49,12 +55,7 @@
 
         <div class="page-card p-4 mb-4">
             <div class="section-title">السور المحفوظة</div>
-            <div class="row g-2">
-                <div class="text-danger small mb-2">{{ form.memorized_surahs.errors }}</div>
-                <div class="col-12">
-                    {{ form.memorized_surahs }}
-                </div>
-            </div>
+            {% include "students/_surah_picker.html" with field=form.memorized_surahs %}
         </div>
 
         <div class="page-card p-4 mb-4">
@@ -95,7 +96,7 @@
                 <select name="parent_id" class="form-select">
                     <option value="">— اختر ولي الأمر —</option>
                     {% for parent in parents %}
-                        <option value="{{ parent.id }}">{{ parent.get_full_name|default:parent.username }}</option>
+                        <option value="{{ parent.id }}" {% if request.POST.parent_id == parent.id|stringformat:"s" %}selected{% endif %}>{{ parent.get_full_name|default:parent.username }}</option>
                     {% endfor %}
                 </select>
             {% endif %}
@@ -104,7 +105,7 @@
 
             <div class="d-grid gap-2">
                 <button type="submit" class="btn btn-primary">حفظ الطالب</button>
-                <a href="{% url 'students:list' %}" class="btn btn-outline-secondary">رجوع</a>
+                <a href="{% if user.is_parent %}{% url 'dashboard:parent' %}{% else %}{% url 'students:list' %}{% endif %}" class="btn btn-outline-secondary">رجوع</a>
             </div>
         </div>
     </div>

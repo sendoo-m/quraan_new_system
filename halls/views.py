@@ -23,6 +23,12 @@ from openpyxl.utils import get_column_letter
 #  دوال مساعدة
 # ══════════════════════════════════════════
 
+def _id_param(value):
+    """قيمة id من الرابط/النموذج: نص أرقام فقط أو '' (يمنع ValueError → خطأ 500)"""
+    value = (value or '').strip()
+    return value if value.isdigit() else ''
+
+
 def get_general_supervisor_names(hall):
     """
     إرجاع أسماء كل المشرفين العامين المسندين للقاعة.
@@ -305,8 +311,8 @@ class AllSchedulesView(StaffRequiredMixin, View):
         return qs.none()
 
     def get(self, request):
-        hall_id = request.GET.get('hall', '')
-        tmpl_id = request.GET.get('template', '')
+        hall_id = _id_param(request.GET.get('hall', ''))
+        tmpl_id = _id_param(request.GET.get('template', ''))
         halls = self.get_allowed_halls(request)
         templates = ScheduleTemplate.objects.filter(is_active=True)
 
@@ -437,7 +443,7 @@ class SubjectDeleteView(GeneralSupervisorRequiredMixin, View):
         subject = get_object_or_404(Subject, pk=pk)
         name = subject.name
 
-        if subject.hallschedule_set.exists():
+        if subject.hallschedule_set.exists() or subject.scheduletemplateentry_set.exists():
             messages.error(request, f'❌ لا يمكن حذف "{name}" — مستخدمة في جداول القاعات')
         else:
             subject.delete()
@@ -585,7 +591,7 @@ class ScheduleTemplateDeleteView(GeneralSupervisorRequiredMixin, View):
 class TemplateEntryAddView(GeneralSupervisorRequiredMixin, View):
     def post(self, request, pk):
         tmpl = get_object_or_404(ScheduleTemplate, pk=pk)
-        form = ScheduleTemplateEntryForm(request.POST)
+        form = ScheduleTemplateEntryForm(request.POST, template=tmpl)
 
         if form.is_valid():
             entry = form.save(commit=False)

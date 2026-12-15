@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<!--
+  فيديو موشن جرافيك — يعمل بدالة render(t) حتمية (t بالثواني)
+  للمعاينة الحية افتح الملف في المتصفح بـ ?play=1
+  للتصدير: node render_video.js  ثم ffmpeg (انظر README)
+-->
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&family=Amiri:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+:root{--ink:#0b3b3c;--primary:#0f766e;--gold:#c9a227;--gold2:#f0cf62;--mint:#ecfdf8}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1080px;overflow:hidden;background:var(--ink)}
+body.v{width:1080px;height:1920px}
+body{font-family:'Tajawal',sans-serif;color:#fff}
+#stage{position:relative;width:100%;height:100%;overflow:hidden;
+  background-color:var(--ink);
+  background-image:radial-gradient(110% 70% at 100% 0%, rgba(201,162,39,.28), transparent 55%),
+                   radial-gradient(90% 70% at 0% 100%, rgba(15,118,110,.75), transparent 60%);}
+#pattern{position:absolute;inset:-200px;opacity:.07;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 80 80'%3E%3Cg fill='none' stroke='%23ffffff' stroke-width='1.4'%3E%3Cpath d='M40 6l9.9 24.1L74 40l-24.1 9.9L40 74l-9.9-24.1L6 40l24.1-9.9z'/%3E%3Crect x='20' y='20' width='40' height='40' transform='rotate(45 40 40)'/%3E%3Ccircle cx='40' cy='40' r='9'/%3E%3C/g%3E%3C/svg%3E");background-size:120px}
+.scene{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:80px;opacity:0}
+.el{will-change:transform,opacity}
+h1{font-weight:900;font-size:76px;line-height:1.25}
+h2{font-weight:900;font-size:62px;line-height:1.3}
+em{font-style:normal;color:var(--gold2)}
+.sub{font-size:34px;opacity:.85;line-height:1.6;font-weight:500}
+.mark{width:150px;height:150px;border-radius:40px;background:linear-gradient(145deg,var(--gold),#e8c65a);color:var(--ink);display:grid;place-items:center;font-size:76px;box-shadow:0 30px 60px -20px rgba(201,162,39,.8)}
+.ayah{font-family:'Amiri',serif;color:var(--gold2);font-size:58px;line-height:1.8}
+.pill{display:inline-flex;align-items:center;gap:14px;background:rgba(240,207,98,.15);border:2px solid rgba(240,207,98,.4);color:var(--gold2);padding:12px 28px;border-radius:999px;font-weight:800;font-size:30px}
+.num{font-weight:900;font-size:28px;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:var(--gold);color:var(--ink)}
+.problem{display:flex;align-items:center;gap:22px;font-size:44px;font-weight:800;position:relative;padding:10px 20px}
+.problem i{color:#fca5a5;width:80px;height:80px;border-radius:22px;background:rgba(239,68,68,.15);display:grid;place-items:center;font-size:36px}
+.strike{position:absolute;right:0;top:50%;height:6px;background:var(--gold2);border-radius:6px;width:0}
+.phone{width:380px;border-radius:54px;padding:13px;background:#071313;box-shadow:0 50px 90px -30px rgba(0,0,0,.8),0 0 0 2px rgba(255,255,255,.08) inset;position:relative}
+.phone::before{content:"";position:absolute;top:24px;left:50%;transform:translateX(-50%);width:100px;height:26px;border-radius:20px;background:#071313;z-index:3}
+.phone .scr{border-radius:42px;overflow:hidden;height:720px;background:#fff;position:relative}
+.phone img{width:100%;display:block;position:absolute;top:0;left:0}
+.laptop{width:860px}
+.laptop .scr{border:14px solid #10181a;border-bottom-width:18px;border-radius:24px 24px 0 0;overflow:hidden;height:500px;background:#fff}
+.laptop .scr img{width:100%;display:block}
+.laptop .base{height:24px;background:linear-gradient(#cfd6d6,#9aa5a5);border-radius:0 0 30px 30px;margin:0 -50px}
+.toast{position:absolute;background:#fff;color:var(--ink);border-radius:22px;padding:16px 22px;box-shadow:0 24px 50px -18px rgba(0,0,0,.6);display:flex;align-items:center;gap:14px;font-weight:800;font-size:26px;text-align:right;white-space:nowrap}
+.toast i{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;background:var(--mint);color:var(--primary);font-size:24px}
+.toast small{display:block;font-weight:500;font-size:20px;color:#64748b}
+.chip{display:inline-block;padding:12px 24px;border-radius:999px;border:2px solid rgba(255,255,255,.25);font-size:30px;font-weight:700;margin:8px;background:rgba(255,255,255,.04)}
+.chip.on{background:var(--primary);border-color:var(--primary)}
+.hall{background:#fff;color:var(--ink);border-radius:28px;padding:26px 34px;display:flex;align-items:center;gap:20px;font-size:34px;font-weight:900;box-shadow:0 30px 60px -20px rgba(0,0,0,.6)}
+.hall i{width:76px;height:76px;border-radius:20px;background:var(--mint);color:var(--primary);display:grid;place-items:center;font-size:34px}
+.hall small{display:block;font-size:24px;color:#64748b;font-weight:600}
+.role{width:170px;padding:24px 8px;border-radius:26px;background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.14);font-size:26px;font-weight:800}
+.role i{display:block;font-size:46px;color:var(--gold2);margin-bottom:12px}
+.stat{min-width:270px;padding:26px;border-radius:26px;background:#fff;color:var(--ink)}
+.stat b{display:block;font-size:64px;font-weight:900;color:var(--primary)}
+.stat span{font-size:26px;font-weight:700;color:#475569}
+.cta{display:inline-flex;align-items:center;gap:18px;background:linear-gradient(135deg,var(--gold),#e8c65a);color:var(--ink);font-weight:900;font-size:46px;padding:26px 54px;border-radius:28px;box-shadow:0 24px 50px -16px rgba(201,162,39,.9)}
+.bar{position:absolute;bottom:0;right:0;height:10px;background:linear-gradient(90deg,var(--gold2),var(--gold));z-index:10}
+.caption{position:absolute;top:64px;right:0;left:0;display:flex;justify-content:center;z-index:9}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="pattern"></div>
+  <div class="caption"><span class="pill el" id="cap"><i class="fa-solid fa-book-quran"></i> <span>كُتّاب المنار الصيفي</span></span></div>
+
+  <!-- 1. افتتاحية -->
+  <section class="scene" id="s1">
+    <div class="mark el" id="s1mark"><i class="fa-solid fa-book-quran"></i></div>
+    <div class="ayah el" id="s1ayah" style="margin-top:56px">﴿ وَلَقَدْ يَسَّرْنَا الْقُرْآنَ لِلذِّكْرِ ﴾</div>
+    <h1 class="el" id="s1t" style="margin-top:22px">نظام إدارة <em>المقرأة</em></h1>
+    <p class="sub el" id="s1s" style="margin-top:14px">حفظ القرآن الكريم… بإدارة ذكية</p>
+  </section>
+
+  <!-- 2. المشكلة -->
+  <section class="scene" id="s2">
+    <h2 class="el" id="s2t">إدارة المقرأة بالورق…<br><em>مُتعبة</em></h2>
+    <div style="margin-top:60px;display:flex;flex-direction:column;gap:30px;align-items:flex-start">
+      <div class="problem el" id="p1"><i class="fa-solid fa-file-lines"></i> كشوف حضور تضيع<span class="strike" id="k1"></span></div>
+      <div class="problem el" id="p2"><i class="fa-solid fa-shuffle"></i> توزيع الطلاب يدوياً<span class="strike" id="k2"></span></div>
+      <div class="problem el" id="p3"><i class="fa-solid fa-phone-volume"></i> مكالمات لا تنتهي مع الأهالي<span class="strike" id="k3"></span></div>
+    </div>
+  </section>
+
+  <!-- 3. الحل -->
+  <section class="scene" id="s3">
+    <span class="pill el" id="s3p"><i class="fa-solid fa-wand-magic-sparkles"></i> الحل</span>
+    <h2 class="el" id="s3t" style="margin:26px 0 44px">كل المقرأة في <em>شاشة واحدة</em></h2>
+    <div class="laptop el" id="s3l"><div class="scr"><img src="../ads/screens/manager.png"></div><div class="base"></div></div>
+  </section>
+
+  <!-- 4. تسجيل أونلاين -->
+  <section class="scene" id="s4" style="flex-direction:row;gap:60px;justify-content:center">
+    <div style="text-align:right;width:460px">
+      <div class="num el" id="s4n">1</div>
+      <h2 class="el" id="s4t" style="margin-top:20px">تسجيل أونلاين<br><em>في دقيقتين</em></h2>
+      <p class="sub el" id="s4s" style="margin-top:20px">ولي الأمر يسجّل ابنه من موبايله — بدون زيارة ولا ورق</p>
+    </div>
+    <div class="phone el" id="s4ph"><div class="scr"><img id="s4img" src="../ads/screens/register_m.png"></div></div>
+  </section>
+
+  <!-- 5. تسكين تلقائي -->
+  <section class="scene" id="s5">
+    <div class="num el" id="s5n">2</div>
+    <h2 class="el" id="s5t" style="margin:20px 0 40px">تسكين <em>تلقائي</em> حسب السن والحفظ</h2>
+    <div id="chips" style="max-width:900px">
+      <span class="chip el">الناس</span><span class="chip el">الفلق</span><span class="chip el">الإخلاص</span><span class="chip el">المسد</span>
+      <span class="chip el">النصر</span><span class="chip el">الكافرون</span><span class="chip el">الكوثر</span><span class="chip el">الماعون</span>
+      <span class="chip el">قريش</span><span class="chip el">الفيل</span>
+    </div>
+    <div class="el" id="s5arrow" style="font-size:54px;color:var(--gold2);margin:22px 0"><i class="fa-solid fa-arrow-down"></i></div>
+    <div class="hall el" id="s5hall"><i class="fa-solid fa-school"></i><div style="text-align:right">قاعة جزء عمّ — الفئة ٧–٩ سنوات<small>✓ تم التسكين تلقائياً</small></div></div>
+  </section>
+
+  <!-- 6. متابعة ولي الأمر -->
+  <section class="scene" id="s6" style="flex-direction:row;gap:60px;justify-content:center">
+    <div class="phone el" id="s6ph" style="position:relative"><div class="scr"><img src="../ads/screens/parent_m.png"></div></div>
+    <div style="text-align:right;width:460px;position:relative">
+      <div class="num el" id="s6n">3</div>
+      <h2 class="el" id="s6t" style="margin-top:20px">ولي الأمر<br><em>يتابع لحظة بلحظة</em></h2>
+      <div style="position:relative;height:330px;margin-top:30px">
+        <div class="toast el" id="t1" style="top:0;right:0"><i class="fa-solid fa-calendar-check"></i><div>حاضر اليوم ✓<small>تم تسجيل الحضور ٤:٠٥ م</small></div></div>
+        <div class="toast el" id="t2" style="top:110px;right:0"><i class="fa-solid fa-star" style="color:var(--gold)"></i><div>تقييم ممتاز<small>الحفظ ١٠/١٠ • التجويد ٩/١٠</small></div></div>
+        <div class="toast el" id="t3" style="top:220px;right:0"><i class="fa-solid fa-clipboard-list"></i><div>واجب الغد<small>حفظ سورة الفجر</small></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. لكل فريق العمل -->
+  <section class="scene" id="s7">
+    <div class="num el" id="s7n">4</div>
+    <h2 class="el" id="s7t" style="margin:20px 0 44px">صلاحيات لكل دور… <em>وتقارير فورية</em></h2>
+    <div style="display:flex;gap:18px">
+      <div class="role el"><i class="fa-solid fa-user-tie"></i>مدير عام</div>
+      <div class="role el"><i class="fa-solid fa-user-shield"></i>مشرف عام</div>
+      <div class="role el"><i class="fa-solid fa-door-open"></i>مشرف قاعة</div>
+      <div class="role el"><i class="fa-solid fa-chalkboard-user"></i>معلم</div>
+      <div class="role el"><i class="fa-solid fa-people-roof"></i>ولي أمر</div>
+    </div>
+    <div style="display:flex;gap:24px;margin-top:44px">
+      <div class="stat el"><b id="c1">0</b><span>أدوار وصلاحيات</span></div>
+      <div class="stat el"><b>Excel</b><span>تصدير بضغطة واحدة</span></div>
+      <div class="stat el"><b>24/7</b><span>من أي موبايل أو كمبيوتر</span></div>
+    </div>
+  </section>
+
+  <!-- 8. الختام -->
+  <section class="scene" id="s8">
+    <div class="mark el" id="s8mark"><i class="fa-solid fa-book-quran"></i></div>
+    <h1 class="el" id="s8t" style="margin-top:44px">سجّل ابنك <em>الآن</em></h1>
+    <p class="sub el" id="s8s" style="margin-top:16px">التسجيل مفتوح — المقاعد محدودة</p>
+    <div class="el" id="s8c" style="margin-top:46px"><span class="cta"><i class="fa-solid fa-phone"></i> <span dir="ltr">01276323317</span></span></div>
+    <p class="sub el" id="s8u" style="margin-top:34px;font-size:30px;direction:ltr">drmgamal.pythonanywhere.com</p>
+  </section>
+
+  <div class="bar" id="bar"></div>
+</div>
+
+<script>
+const VERT = new URLSearchParams(location.search).get('v') === '1';
+if (VERT) document.body.classList.add('v');
+
+// المشاهد: [id, بداية, نهاية] بالثواني
+const SCENES = [['s1',0,5.5],['s2',5.5,11.5],['s3',11.5,17],['s4',17,23.5],['s5',23.5,30.5],['s6',30.5,37.5],['s7',37.5,44],['s8',44,51]];
+const DURATION = 51;
+
+const clamp = (x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const easeOut = x=>1-Math.pow(1-clamp(x),3);
+const easeInOut = x=>{x=clamp(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+const back = x=>{x=clamp(x);const c=1.6;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
+const $ = id=>document.getElementById(id);
+
+// دخول عنصر: يظهر ويصعد من أسفل
+function enter(el, t, start, dur=.6, dist=40, scale=false){
+  const p = easeOut((t-start)/dur);
+  el.style.opacity = p;
+  el.style.transform = scale ? `scale(${.6+.4*back((t-start)/dur)})` : `translateY(${(1-p)*dist}px)`;
+}
+
+function render(t){
+  $('pattern').style.transform = `translate(${t*6}px, ${t*4}px)`;
+  $('bar').style.width = (t/DURATION*100)+'%';
+  $('cap').style.opacity = clamp((t-5.5)/.5) * (1-clamp((t-44)/.4));
+
+  for (const [id,a,b] of SCENES){
+    const s=$(id), lt=t-a;
+    const vis = t>=a-0.01 && t<b;
+    s.style.display = vis ? 'flex' : 'none';
+    if(!vis) continue;
+    const fadeIn = clamp(lt/.4), fadeOut = 1-clamp((t-(b-.45))/.45);
+    s.style.opacity = id==='s8' ? fadeIn : fadeIn*fadeOut;
+    s.style.transform = `scale(${1 + (1-fadeOut)*0.04})`;
+    SCENE_FX[id](lt, t);
+  }
+}
+
+const SCENE_FX = {
+  s1(lt){
+    enter($('s1mark'), lt, .1, .9, 0, true);
+    $('s1mark').style.transform += ` rotate(${(1-easeOut(lt/1.2))*-20}deg)`;
+    const a=$('s1ayah'); a.style.opacity=clamp((lt-1)/1.2); a.style.clipPath=`inset(0 0 0 ${100-easeInOut((lt-1)/1.6)*100}%)`;
+    enter($('s1t'), lt, 2.4); enter($('s1s'), lt, 2.9);
+  },
+  s2(lt){
+    enter($('s2t'), lt, .1);
+    ['p1','p2','p3'].forEach((id,i)=>enter($(id), lt, .7+i*.45, .6, 0, false));
+    ['p1','p2','p3'].forEach((id,i)=>{ $(id).style.transform=`translateX(${(1-easeOut((lt-.7-i*.45)/.6))*-120}px)`; });
+    ['k1','k2','k3'].forEach((id,i)=>{ $(id).style.width = easeInOut((lt-3.2-i*.35)/.5)*100+'%'; });
+    ['p1','p2','p3'].forEach((id,i)=>{ if(lt>3.6+i*.35) $(id).style.opacity = Math.max(.45, 1-(lt-3.6-i*.35)); });
+  },
+  s3(lt){
+    enter($('s3p'), lt, .1, .5, 0, true); enter($('s3t'), lt, .4);
+    const l=$('s3l'), p=easeOut((lt-.9)/1);
+    l.style.opacity=p; l.style.transform=`perspective(1600px) rotateX(${(1-p)*25}deg) translateY(${(1-p)*160}px) scale(${.9+.1*p})`;
+    // تمرير بطيء للشاشة
+    l.querySelector('img').style.transform=`translateY(${-easeInOut((lt-2.5)/2.5)*180}px)`;
+  },
+  s4(lt){
+    enter($('s4n'), lt, .1, .5, 0, true); enter($('s4t'), lt, .35); enter($('s4s'), lt, .7);
+    const ph=$('s4ph'), p=easeOut((lt-.4)/.9);
+    ph.style.opacity=p; ph.style.transform=`translateX(${(1-p)*-260}px) rotate(${(1-p)*-12 - 3}deg)`;
+    $('s4img').src = lt < 3.3 ? '../ads/screens/register_m.png' : '../ads/screens/register_step3_m.png';
+    $('s4img').style.transform = lt < 3.3 ? `translateY(${-easeInOut((lt-1.6)/1.4)*120}px)` : 'translateY(0)';
+  },
+  s5(lt){
+    enter($('s5n'), lt, .1, .5, 0, true); enter($('s5t'), lt, .3);
+    document.querySelectorAll('#chips .chip').forEach((c,i)=>{
+      enter(c, lt, .7+i*.08, .4, 20, true);
+      c.classList.toggle('on', lt > 1.9 + i*.18);
+    });
+    enter($('s5arrow'), lt, 3.9, .5, -20);
+    enter($('s5hall'), lt, 4.4, .7, 0, true);
+  },
+  s6(lt){
+    const ph=$('s6ph'), p=easeOut((lt-.2)/.9);
+    ph.style.opacity=p; ph.style.transform=`translateY(${(1-p)*300}px) rotate(${3-(1-p)*8}deg)`;
+    enter($('s6n'), lt, .4, .5, 0, true); enter($('s6t'), lt, .6);
+    ['t1','t2','t3'].forEach((id,i)=>{ const e=$(id), q=back((lt-1.8-i*1.1)/.6);
+      e.style.opacity=clamp((lt-1.8-i*1.1)/.3); e.style.transform=`translateX(${(1-clamp(q,0,2))*-80}px) scale(${.85+.15*clamp(q,0,1.2)})`; });
+  },
+  s7(lt){
+    enter($('s7n'), lt, .1, .5, 0, true); enter($('s7t'), lt, .3);
+    document.querySelectorAll('#s7 .role').forEach((r,i)=>enter(r, lt, .8+i*.15, .5, 0, true));
+    document.querySelectorAll('#s7 .stat').forEach((r,i)=>enter(r, lt, 2.2+i*.2, .6, 40));
+    const k=easeOut((lt-2.5)/2);
+    $('c1').textContent = Math.round(5*k);
+  },
+  s8(lt){
+    enter($('s8mark'), lt, .1, .9, 0, true);
+    enter($('s8t'), lt, .7); enter($('s8s'), lt, 1.1);
+    const c=$('s8c'); enter(c, lt, 1.6, .7, 0, true);
+    if (lt>2.4) c.style.transform=`scale(${1+Math.sin((lt-2.4)*4)*.03})`;
+    enter($('s8u'), lt, 2.2);
+  },
+};
+
+window.render = render; window.DURATION = DURATION;
+render(0);
+if (new URLSearchParams(location.search).get('play')==='1'){
+  const t0=performance.now(); (function loop(){ render(((performance.now()-t0)/1000)%DURATION); requestAnimationFrame(loop); })();
+}
+</script>
+</body>
+</html>

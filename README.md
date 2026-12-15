@@ -2,15 +2,15 @@
 
 # 🕌 نظام إدارة مركز تحفيظ القرآن الكريم
 
-![Django](https://img.shields.io/badge/Django-5.2-green?style=for-the-badge&logo=django)
-![Python](https://img.shields.io/badge/Python-3.10-blue?style=for-the-badge&logo=python)
+![Django](https://img.shields.io/badge/Django-6.0-green?style=for-the-badge&logo=django)
+![Python](https://img.shields.io/badge/Python-3.12+-blue?style=for-the-badge&logo=python)
 ![Bootstrap](https://img.shields.io/badge/Bootstrap-5.3-purple?style=for-the-badge&logo=bootstrap)
 ![License](https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge)
 
 نظام متكامل لإدارة مراكز تحفيظ القرآن الكريم — تسجيل الطلاب،
 إدارة القاعات، الحضور، التقييمات، وخدمة الباص.
 
-**[🌐 عرض مباشر](https://drmgamal.pythonanywhere.com)**
+**[🌐 عرض مباشر](https://drmgamal.pythonanywhere.com)** · **[📘 الدليل الكامل للمشروع](docs/PROJECT_GUIDE.md)**
 
 </div>
 
@@ -26,6 +26,8 @@
 - 📖 **القرآن الكريم** — تتبع السور المحفوظة لكل طالب
 - 🚌 **خدمة الباص** — إدارة اشتراكات النقل
 - 📱 **متجاوب** — يعمل على الموبايل والتابلت والكمبيوتر
+- 🔐 **دخول بالموبايل** — ولي الأمر يدخل برقم هاتفه أو اسم المستخدم
+- 🧭 **تسجيل من 4 خطوات** — مع منتقي سور مجمّع بالأجزاء وحساب العمر فوراً
 
 ---
 
@@ -33,8 +35,8 @@
 
 | التقنية | الإصدار | الاستخدام |
 |---------|---------|-----------|
-| Python | 3.10 | لغة البرمجة |
-| Django | 5.2 | إطار العمل |
+| Python | 3.12+ | لغة البرمجة |
+| Django | 6.0 | إطار العمل |
 | Bootstrap | 5.3 RTL | واجهة المستخدم |
 | SQLite | 3 | قاعدة البيانات |
 | Font Awesome | 6.4 | الأيقونات |
@@ -71,7 +73,12 @@ python manage.py createsuperuser
 
 # 6. شغّل السيرفر
 python manage.py runserver
+
+# (اختياري) شغّل الاختبارات
+python manage.py test
 ```
+
+> للإنتاج انسخ `.env.example` إلى `.env` وضع `SECRET_KEY` جديداً و `DEBUG=False`.
 
 افتح المتصفح على: [**http://127.0.0.1:8000**](http://127.0.0.1:8000)
 
@@ -91,6 +98,8 @@ quraan_new_system/
 ├── quran/              # سور القرآن الكريم
 ├── templates/          # قوالب HTML
 ├── static/             # CSS, JS, Images
+├── docs/               # الدليل الكامل للمشروع
+├── marketing/          # إعلانات فيسبوك وفيديو الموشن جرافيك
 └── manage.py
 ```
 
@@ -142,7 +151,9 @@ python manage.py collectstatic --noinput
 
 ## 📸 لقطات الشاشة
 
-> قريباً
+| تسجيل الدخول | التسجيل — اختيار السور | بوابة ولي الأمر |
+|:---:|:---:|:---:|
+| <img src="marketing/ads/screens/login_m.png" width="220"> | <img src="marketing/ads/screens/register_step3_m.png" width="220"> | <img src="marketing/ads/screens/parent_m.png" width="220"> |
 
 ---
 

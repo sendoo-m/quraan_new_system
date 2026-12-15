@@ -9,6 +9,22 @@ from accounts.models import User, SiteSettings, GeneralSupervisorHallAssignment
 from students.models import Student, AgeGroup
 from halls.models import Hall
 from django.db.models import Count, Q
+from django.db import transaction
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
+
+
+def _parse_ids(values):
+    """تحويل قائمة ids من POST إلى أرقام صحيحة مع تجاهل أي قيمة غير صالحة"""
+    return [int(v) for v in values if str(v).isdigit()]
+
+
+def _set_supervisor_halls(user, raw_hall_ids):
+    """استبدال إسنادات المشرف العام بالقاعات المختارة (القاعات الموجودة فعلاً فقط)"""
+    halls = Hall.objects.filter(pk__in=_parse_ids(raw_hall_ids))
+    GeneralSupervisorHallAssignment.objects.filter(supervisor=user).exclude(hall__in=halls).delete()
+    for hall in halls:
+        GeneralSupervisorHallAssignment.objects.get_or_create(supervisor=user, hall=hall)
 
 class SettingsHomeView(GeneralManagerRequiredMixin, View):
     def get(self, request):
@@ -81,29 +97,30 @@ class UserCreateView(GeneralManagerRequiredMixin, View):
         from .forms_settings import UserCreateForm
         return render(request, self.template_name, {
             'form': UserCreateForm(),
-            'action': 'إضافة'
+            'action': 'إضافة',
+            'all_halls': Hall.objects.all(),
+            'assigned_halls': [],
         })
 
     def post(self, request):
         from .forms_settings import UserCreateForm
         form = UserCreateForm(request.POST)
         if form.is_valid():
-            user = form.save(commit=False)
-            user.set_password(form.cleaned_data['password'])
-            user.save()
-
-            assigned_halls = request.POST.getlist('assigned_halls')
-            if user.is_general_supervisor and assigned_halls:
-                for hall_id in assigned_halls:
-                    GeneralSupervisorHallAssignment.objects.get_or_create(
-                        supervisor=user,
-                        hall_id=hall_id
-                    )
+            with transaction.atomic():
+                user = form.save(commit=False)
+                user.set_password(form.cleaned_data['password'])
+                user.save()
+                if user.is_general_supervisor:
+                    _set_supervisor_halls(user, request.POST.getlist('assigned_halls'))
 
             messages.success(request, f'✅ تم إنشاء حساب {user.get_full_name()} بنجاح')
             return redirect('settings:users')
 
-        return render(request, self.template_name, {'form': form, 'action': 'إضافة'})
+        return render(request, self.template_name, {
+            'form': form, 'action': 'إضافة',
+            'all_halls': Hall.objects.all(),
+            'assigned_halls': _parse_ids(request.POST.getlist('assigned_halls')),
+        })
 
 
 class UserUpdateView(GeneralManagerRequiredMixin, View):
@@ -122,7 +139,7 @@ class UserUpdateView(GeneralManagerRequiredMixin, View):
             'form': form,
             'action': 'تعديل',
             'target_user': user,
-            'all_halls': Hall.objects.filter(is_active=True),
+            'all_halls': Hall.objects.all(),
             'assigned_halls': assigned_halls,
         })
 
@@ -131,17 +148,20 @@ class UserUpdateView(GeneralManagerRequiredMixin, View):
         user = get_object_or_404(User, pk=pk)
         form = UserUpdateForm(request.POST, instance=user)
 
-        if form.is_valid():
-            form.save()
+        if user.pk == request.user.pk and (
+            request.POST.get('role') not in (None, User.ROLE_GENERAL_MANAGER)
+            or ('is_active' in form.fields and not request.POST.get('is_active'))
+        ):
+            messages.error(request, '❌ لا يمكنك تغيير دورك أو إيقاف حسابك بنفسك')
+            return redirect('settings:user_update', pk=pk)
 
-            GeneralSupervisorHallAssignment.objects.filter(supervisor=user).delete()
-            if user.is_general_supervisor:
-                assigned_halls = request.POST.getlist('assigned_halls')
-                for hall_id in assigned_halls:
-                    GeneralSupervisorHallAssignment.objects.get_or_create(
-                        supervisor=user,
-                        hall_id=hall_id
-                    )
+        if form.is_valid():
+            with transaction.atomic():
+                form.save()
+                if user.is_general_supervisor:
+                    _set_supervisor_halls(user, request.POST.getlist('assigned_halls'))
+                else:
+                    GeneralSupervisorHallAssignment.objects.filter(supervisor=user).delete()
 
             messages.success(request, f'✅ تم تعديل بيانات {user.get_full_name()}')
             return redirect('settings:users')
@@ -150,7 +170,7 @@ class UserUpdateView(GeneralManagerRequiredMixin, View):
             'form': form,
             'action': 'تعديل',
             'target_user': user,
-            'all_halls': Hall.objects.filter(is_active=True),
+            'all_halls': Hall.objects.all(),
             'assigned_halls': request.POST.getlist('assigned_halls'),
         })
 
@@ -174,6 +194,11 @@ class UserResetPasswordView(GeneralManagerRequiredMixin, View):
         new_password = request.POST.get('new_password')
         if not new_password:
             messages.error(request, '❌ يجب إدخال كلمة مرور جديدة')
+            return redirect('settings:users')
+        try:
+            validate_password(new_password, user=user)
+        except ValidationError as e:
+            messages.error(request, '❌ ' + ' '.join(e.messages))
             return redirect('settings:users')
 
         user.set_password(new_password)

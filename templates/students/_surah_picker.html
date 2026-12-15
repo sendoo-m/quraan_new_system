@@ -1,0 +1,116 @@
+{% load student_extras %}
+{# منتقي السور مجمّع بالأجزاء — يستقبل: field (BoundField) و surah_groups #}
+{% with chosen=field|selected_ids %}
+<div class="sp" data-surah-picker>
+    <div class="sp-toolbar">
+        <div class="q-input-wrap flex-grow-1">
+            <i class="fa-solid fa-magnifying-glass q-icon"></i>
+            <input type="search" class="form-control sp-search" placeholder="ابحث عن سورة… (مثال: الملك)">
+        </div>
+        <button type="button" class="btn btn-q-ghost sp-clear"><i class="fa-solid fa-eraser ms-1"></i> لم يحفظ بعد</button>
+    </div>
+    <div class="sp-summary">
+        <span><i class="fa-solid fa-book-open ms-1"></i> <b class="sp-count">0</b> سورة مختارة</span>
+        <span class="sp-juz-done"><i class="fa-solid fa-medal ms-1"></i> أجزاء مكتملة: <b class="sp-juz-count">0</b></span>
+    </div>
+    <div class="sp-groups">
+    {% for juz, surahs in surah_groups %}
+        <details class="sp-juz" data-juz="{{ juz }}" {% if forloop.first %}open{% endif %}>
+            <summary>
+                <span class="sp-juz-title">الجزء {{ juz }}{% if juz == 30 %} <small>(جزء عمّ)</small>{% elif juz == 29 %} <small>(جزء تبارك)</small>{% endif %}</span>
+                <span class="sp-juz-meta"><b class="sp-juz-sel">0</b>/{{ surahs|length }}</span>
+                <label class="sp-all" onclick="event.stopPropagation()">
+                    <input type="checkbox" class="form-check-input sp-all-cb"> الجزء كاملاً
+                </label>
+            </summary>
+            <div class="sp-chips">
+                {% for s in surahs %}
+                <label class="sp-chip" data-name="{{ s.name_arabic }}">
+                    <input type="checkbox" name="{{ field.html_name }}" value="{{ s.pk }}"
+                           {% if s.pk|stringformat:"s" in chosen %}checked{% endif %}>
+                    <span>{{ s.name_arabic }}</span>
+                </label>
+                {% endfor %}
+            </div>
+        </details>
+    {% endfor %}
+    </div>
+    {% if field.errors %}<div class="q-error">{{ field.errors }}</div>{% endif %}
+</div>
+{% endwith %}
+<style>
+.sp-toolbar{display:flex;gap:10px;margin-bottom:12px}
+.sp-toolbar .btn{min-height:50px;white-space:nowrap}
+.sp-summary{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--q-primary-50);
+    color:#065f46;border-radius:12px;padding:10px 14px;font-size:.9rem;margin-bottom:12px}
+.sp-groups{max-height:420px;overflow:auto;padding-inline-end:4px}
+.sp-juz{border:1.5px solid var(--q-border);border-radius:14px;margin-bottom:10px;background:#fff}
+.sp-juz[open]{border-color:rgba(15,118,110,.35)}
+.sp-juz summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:12px 14px;font-weight:700}
+.sp-juz summary::-webkit-details-marker{display:none}
+.sp-juz summary::before{content:"\f104";font-family:"Font Awesome 6 Free";font-weight:900;color:var(--q-muted);transition:transform .2s}
+.sp-juz[open] summary::before{transform:rotate(-90deg)}
+.sp-juz-title small{color:var(--q-muted);font-weight:500}
+.sp-juz-meta{margin-inline-start:auto;font-size:.8rem;color:var(--q-muted);background:var(--q-bg);border-radius:20px;padding:2px 10px}
+.sp-juz.complete .sp-juz-meta{background:var(--q-gold-50);color:#8a6d10}
+.sp-all{font-size:.82rem;font-weight:500;display:flex;align-items:center;gap:6px;color:var(--q-primary);white-space:nowrap}
+.sp-all .form-check-input{margin:0}
+.sp-chips{display:flex;flex-wrap:wrap;gap:8px;padding:0 14px 14px}
+.sp-chip{cursor:pointer;user-select:none}
+.sp-chip input{position:absolute;opacity:0;pointer-events:none}
+.sp-chip span{display:inline-block;padding:7px 14px;border-radius:999px;border:1.5px solid var(--q-border);
+    background:#fbfdfc;font-size:.9rem;transition:all .15s}
+.sp-chip:hover span{border-color:var(--q-primary)}
+.sp-chip input:checked + span{background:var(--q-primary);border-color:var(--q-primary);color:#fff}
+.sp-chip input:checked + span::before{content:"✓ "}
+.sp-chip input:focus-visible + span{box-shadow:0 0 0 4px rgba(15,118,110,.2)}
+.sp-chip.hidden{display:none}
+@media (max-width:575.98px){.sp-toolbar{flex-direction:column}.sp-groups{max-height:none}}
+</style>
+<script>
+(function(){
+document.querySelectorAll('[data-surah-picker]').forEach(function(root){
+    var groups = root.querySelectorAll('.sp-juz');
+    function refresh(){
+        var total = 0, done = 0;
+        groups.forEach(function(g){
+            var boxes = g.querySelectorAll('.sp-chip input'), sel = 0;
+            boxes.forEach(function(b){ if (b.checked) sel++; });
+            total += sel;
+            g.querySelector('.sp-juz-sel').textContent = sel;
+            var full = sel === boxes.length && sel > 0;
+            g.classList.toggle('complete', full);
+            g.querySelector('.sp-all-cb').checked = full;
+            if (full) done++;
+        });
+        root.querySelector('.sp-count').textContent = total;
+        root.querySelector('.sp-juz-count').textContent = done;
+        root.dispatchEvent(new CustomEvent('surahs:change', {bubbles:true, detail:{total:total, juz:done}}));
+    }
+    root.addEventListener('change', function(e){
+        if (e.target.classList.contains('sp-all-cb')) {
+            e.target.closest('.sp-juz').querySelectorAll('.sp-chip input')
+                .forEach(function(b){ b.checked = e.target.checked; });
+        }
+        refresh();
+    });
+    root.querySelector('.sp-clear').addEventListener('click', function(){
+        root.querySelectorAll('.sp-chip input').forEach(function(b){ b.checked = false; });
+        refresh();
+    });
+    root.querySelector('.sp-search').addEventListener('input', function(e){
+        var q = e.target.value.trim();
+        groups.forEach(function(g){
+            var any = false;
+            g.querySelectorAll('.sp-chip').forEach(function(c){
+                var hit = !q || c.dataset.name.indexOf(q) !== -1;
+                c.classList.toggle('hidden', !hit); if (hit) any = true;
+            });
+            g.style.display = any ? '' : 'none';
+            if (q && any) g.open = true;
+        });
+    });
+    refresh();
+});
+})();
+</script>
