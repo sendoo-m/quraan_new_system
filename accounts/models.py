@@ -106,6 +106,16 @@ class SiteSettings(models.Model):
     auto_assign_halls = models.BooleanField(default=True, verbose_name='التسكين التلقائي')
     max_age_limit = models.PositiveIntegerField(default=15, verbose_name='الحد الأقصى للسن')
     min_age_limit = models.PositiveIntegerField(default=3, verbose_name='الحد الأدنى للسن')
+    min_age_months = models.PositiveIntegerField(
+        default=42,
+        choices=[(m, l) for m, l in [(30,'سنتان ونصف'),(36,'3 سنوات'),(42,'3 سنوات ونصف'),(48,'4 سنوات'),(54,'4 سنوات ونصف'),(60,'5 سنوات'),(66,'5 سنوات ونصف'),(72,'6 سنوات')]],
+        verbose_name='الحد الأدنى للسن عند التسجيل',
+    )
+    age_reference_date = models.DateField(
+        null=True, blank=True,
+        verbose_name='تاريخ احتساب السن',
+        help_text='مثلاً بداية التسجيل (1 يوليو). يُحسب عمر الطفل في هذا التاريخ. اتركه فارغاً لاحتسابه بتاريخ اليوم'
+    )
     classification_last_juz = models.PositiveIntegerField(
         default=23,
         verbose_name='التصنيف بالأجزاء حتى جزء',
@@ -130,6 +140,8 @@ class SiteSettings(models.Model):
     def save(self, *args, **kwargs):
         self.pk = 1
         super().save(*args, **kwargs)
+        from students.age_policy import clear_cache
+        clear_cache()
 
     @classmethod
     def get_settings(cls):

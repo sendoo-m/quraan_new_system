@@ -191,30 +191,36 @@
 <div class="sl-stats">
     <div class="sl-stat">
         <div class="sl-stat-icon"><i class="bi bi-mortarboard"></i></div>
-        <div class="sl-stat-num">{{ total }}</div>
-        <div class="sl-stat-lbl">إجمالي الطلاب</div>
+        <div class="sl-stat-num">{{ count_current }}</div>
+        <div class="sl-stat-lbl">الطلاب الحاليون</div>
     </div>
-    <div class="sl-stat">
-        <div class="sl-stat-icon"><i class="bi bi-building"></i></div>
-        <div class="sl-stat-num">{{ halls|length }}</div>
-        <div class="sl-stat-lbl">القاعات المتاحة</div>
-    </div>
-    <div class="sl-stat">
-        <div class="sl-stat-icon"><i class="bi bi-diagram-3"></i></div>
-        <div class="sl-stat-num">{{ age_groups|length }}</div>
-        <div class="sl-stat-lbl">الفئات العمرية</div>
-    </div>
-    <div class="sl-stat">
-        <div class="sl-stat-icon"><i class="bi bi-filter"></i></div>
-        <div class="sl-stat-num">{{ statuses|length }}</div>
-        <div class="sl-stat-lbl">حالات الطلاب</div>
-    </div>
+    <a class="sl-stat text-decoration-none" href="?status=active">
+        <div class="sl-stat-icon"><i class="bi bi-check-circle"></i></div>
+        <div class="sl-stat-num">{{ counts.active|default:0 }}</div>
+        <div class="sl-stat-lbl">نشط في القاعات</div>
+    </a>
+    <a class="sl-stat text-decoration-none" href="?status=pending">
+        <div class="sl-stat-icon"><i class="bi bi-hourglass-split"></i></div>
+        <div class="sl-stat-num">{{ counts.pending|default:0 }}</div>
+        <div class="sl-stat-lbl">في انتظار التسكين</div>
+    </a>
+    <a class="sl-stat text-decoration-none" href="?status=withdrawn">
+        <div class="sl-stat-icon" style="background:#fef2f2;color:#dc2626"><i class="bi bi-person-x"></i></div>
+        <div class="sl-stat-num">{{ counts.withdrawn|default:0 }}</div>
+        <div class="sl-stat-lbl">المحذوفون من الكشوف</div>
+    </a>
 </div>
+{% if user.is_general_manager or user.is_general_supervisor %}
+<div class="d-flex flex-wrap gap-2 mb-3">
+    <a href="?absent=3" class="btn btn-sm btn-outline-danger"><i class="bi bi-calendar-x"></i> كثيرو الغياب (3 مرات فأكثر)</a>
+    <a href="{% url 'students:duplicates' %}" class="btn btn-sm btn-outline-warning"><i class="bi bi-files"></i> التسجيلات المكررة</a>
+</div>
+{% endif %}
 
 <!-- ══ فلتر ══ -->
 <div class="sl-filter">
     <form method="get" class="row g-2 align-items-end">
-        <div class="col-12 col-md-4">
+        <div class="col-12 col-md-3">
             <div class="sl-filter-lbl"><i class="bi bi-search me-1"></i>بحث</div>
             <input type="text" name="q" value="{{ request.GET.q }}" placeholder="اسم الطالب أو ولي الأمر">
         </div>
@@ -243,6 +249,15 @@
                 {% for hall in halls %}
                 <option value="{{ hall.id }}" {% if request.GET.hall == hall.id|stringformat:"s" %}selected{% endif %}>{{ hall.name }}</option>
                 {% endfor %}
+            </select>
+        </div>
+        <div class="col-6 col-md-1">
+            <div class="sl-filter-lbl"><i class="bi bi-calendar-x me-1"></i>الغياب</div>
+            <select name="absent">
+                <option value="">الكل</option>
+                <option value="3" {% if request.GET.absent == "3" %}selected{% endif %}>3+</option>
+                <option value="5" {% if request.GET.absent == "5" %}selected{% endif %}>5+</option>
+                <option value="10" {% if request.GET.absent == "10" %}selected{% endif %}>10+</option>
             </select>
         </div>
         <div class="col-6 col-md-1">
@@ -276,6 +291,7 @@
                     <th>الفئة العمرية</th>
                     <th>القاعة</th>
                     <th>الحالة</th>
+                    <th>الغياب</th>
                     <th>تاريخ التسجيل</th>
                     <th>الإجراءات</th>
                 </tr>
@@ -311,10 +327,13 @@
                             <span class="status-pill sp-pending"><i class="bi bi-clock-fill"></i>انتظار</span>
                         {% elif student.status == 'inactive' %}
                             <span class="status-pill sp-inactive"><i class="bi bi-dash-circle"></i>غير نشط</span>
+                        {% elif student.status == 'withdrawn' %}
+                            <span class="status-pill sp-rejected" title="{{ student.removal_note }}"><i class="bi bi-person-x"></i>محذوف — {{ student.get_removal_reason_display }}</span>
                         {% else %}
                             <span class="status-pill sp-rejected"><i class="bi bi-x-circle-fill"></i>مرفوض</span>
                         {% endif %}
                     </td>
+                    <td>{% if student.absences %}<span class="badge {% if student.absences >= 3 %}bg-danger{% else %}bg-secondary{% endif %}">{{ student.absences }}</span>{% else %}<span class="text-muted small">0</span>{% endif %}</td>
                     <td class="text-muted small">{{ student.registration_date }}</td>
                     <td>
                         <div style="display:flex; flex-wrap:wrap; gap:.35rem;">
@@ -361,6 +380,22 @@
                             </a>
                             {% endif %}
                             {% endif %}
+                            {% if user.is_general_supervisor or user.is_general_manager %}
+                                {% if student.status == 'withdrawn' %}
+                                <form method="post" action="{% url 'students:restore' student.pk %}" class="d-inline">{% csrf_token %}
+                                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                    <button class="action-btn ab-assign" style="border:none;cursor:pointer"><i class="bi bi-arrow-counterclockwise"></i>استرجاع</button></form>
+                                {% if user.is_general_manager %}
+                                <form method="post" action="{% url 'students:delete' student.pk %}" class="d-inline" onsubmit="return confirm('حذف نهائي؟ سيُحذف سجل الحضور والتقييمات أيضاً')">{% csrf_token %}
+                                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                    <button class="action-btn" style="border:1px solid #fecaca;background:#fef2f2;color:#dc2626;cursor:pointer"><i class="bi bi-trash3"></i>نهائي</button></form>
+                                {% endif %}
+                                {% else %}
+                                <button type="button" class="action-btn" style="border:1px solid #fecaca;background:#fef2f2;color:#dc2626;cursor:pointer"
+                                        data-remove="{% url 'students:remove' student.pk %}" data-name="{{ student.get_full_name }}" data-abs="{{ student.absences }}">
+                                    <i class="bi bi-person-x"></i>حذف</button>
+                                {% endif %}
+                            {% endif %}
                         </div>
                     </td>
                 </tr>
@@ -386,6 +421,8 @@
                         <span class="status-pill sp-pending"><i class="bi bi-clock-fill"></i>انتظار</span>
                     {% elif student.status == 'inactive' %}
                         <span class="status-pill sp-inactive"><i class="bi bi-dash-circle"></i>غير نشط</span>
+                    {% elif student.status == 'withdrawn' %}
+                        <span class="status-pill sp-rejected" title="{{ student.removal_note }}"><i class="bi bi-person-x"></i>محذوف — {{ student.get_removal_reason_display }}</span>
                     {% else %}
                         <span class="status-pill sp-rejected"><i class="bi bi-x-circle-fill"></i>مرفوض</span>
                     {% endif %}
@@ -394,6 +431,7 @@
                     <span><i class="bi bi-person"></i>{{ student.parent.get_full_name|default:"—" }}</span>
                     <span><i class="bi bi-building"></i>{{ student.hall.name|default:"بدون قاعة" }}</span>
                     <span><i class="bi bi-people"></i>{{ student.age_group.name|default:"—" }}</span>
+                    {% if student.absences %}<span class="text-danger"><i class="bi bi-calendar-x"></i>غياب {{ student.absences }}</span>{% endif %}
                 </div>
                 <div class="sl-mobile-actions">
                     <a href="{% url 'students:detail' student.pk %}" class="action-btn ab-view"><i class="bi bi-eye"></i>عرض</a>
@@ -414,6 +452,22 @@
                     <a href="{% url 'students:transfer' student.pk %}" class="action-btn ab-transfer"><i class="bi bi-arrow-left-right"></i>نقل</a>
                     {% endif %}
                     {% endif %}
+                            {% if user.is_general_supervisor or user.is_general_manager %}
+                                {% if student.status == 'withdrawn' %}
+                                <form method="post" action="{% url 'students:restore' student.pk %}" class="d-inline">{% csrf_token %}
+                                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                    <button class="action-btn ab-assign" style="border:none;cursor:pointer"><i class="bi bi-arrow-counterclockwise"></i>استرجاع</button></form>
+                                {% if user.is_general_manager %}
+                                <form method="post" action="{% url 'students:delete' student.pk %}" class="d-inline" onsubmit="return confirm('حذف نهائي؟ سيُحذف سجل الحضور والتقييمات أيضاً')">{% csrf_token %}
+                                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                    <button class="action-btn" style="border:1px solid #fecaca;background:#fef2f2;color:#dc2626;cursor:pointer"><i class="bi bi-trash3"></i>نهائي</button></form>
+                                {% endif %}
+                                {% else %}
+                                <button type="button" class="action-btn" style="border:1px solid #fecaca;background:#fef2f2;color:#dc2626;cursor:pointer"
+                                        data-remove="{% url 'students:remove' student.pk %}" data-name="{{ student.get_full_name }}" data-abs="{{ student.absences }}">
+                                    <i class="bi bi-person-x"></i>حذف</button>
+                                {% endif %}
+                            {% endif %}
                 </div>
             </div>
         </div>
@@ -424,7 +478,7 @@
     {% if students.has_other_pages %}
     <div class="sl-pagination">
         {% if students.has_previous %}
-        <a href="?page={{ students.previous_page_number }}&q={{ request.GET.q }}&status={{ request.GET.status }}&age_group={{ request.GET.age_group }}&hall={{ request.GET.hall }}"
+        <a href="?page={{ students.previous_page_number }}&q={{ request.GET.q }}&status={{ request.GET.status }}&age_group={{ request.GET.age_group }}&hall={{ request.GET.hall }}&absent={{ request.GET.absent }}"
            class="sl-page-btn"><i class="bi bi-chevron-right"></i></a>
         {% else %}
         <span class="sl-page-btn" style="opacity:.4; pointer-events:none;"><i class="bi bi-chevron-right"></i></span>
@@ -434,13 +488,13 @@
             {% if students.number == num %}
             <span class="sl-page-btn active">{{ num }}</span>
             {% elif num >= students.number|add:"-2" and num <= students.number|add:"2" %}
-            <a href="?page={{ num }}&q={{ request.GET.q }}&status={{ request.GET.status }}&age_group={{ request.GET.age_group }}&hall={{ request.GET.hall }}"
+            <a href="?page={{ num }}&q={{ request.GET.q }}&status={{ request.GET.status }}&age_group={{ request.GET.age_group }}&hall={{ request.GET.hall }}&absent={{ request.GET.absent }}"
                class="sl-page-btn">{{ num }}</a>
             {% endif %}
         {% endfor %}
 
         {% if students.has_next %}
-        <a href="?page={{ students.next_page_number }}&q={{ request.GET.q }}&status={{ request.GET.status }}&age_group={{ request.GET.age_group }}&hall={{ request.GET.hall }}"
+        <a href="?page={{ students.next_page_number }}&q={{ request.GET.q }}&status={{ request.GET.status }}&age_group={{ request.GET.age_group }}&hall={{ request.GET.hall }}&absent={{ request.GET.absent }}"
            class="sl-page-btn"><i class="bi bi-chevron-left"></i></a>
         {% else %}
         <span class="sl-page-btn" style="opacity:.4; pointer-events:none;"><i class="bi bi-chevron-left"></i></span>
@@ -455,6 +509,34 @@
     </div>
     {% endif %}
 </div>
+
+{% if user.is_general_supervisor or user.is_general_manager %}
+<div class="modal fade" id="removeModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content" style="border-radius:18px">
+  <form method="post" id="removeForm">{% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <div class="modal-header"><h5 class="modal-title"><i class="bi bi-person-x text-danger"></i> حذف من الكشوف</h5><button type="button" class="btn-close ms-0 me-auto" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+      <p class="mb-2">سيُحذف <b id="rmName"></b> من القوائم والأعداد ويُفرَّغ مكانه في القاعة. يبقى سجله ويمكن استرجاعه من «المحذوفون».</p>
+      <p class="small text-danger mb-3" id="rmAbs"></p>
+      <label class="form-label fw-bold">السبب</label>
+      <select name="reason" class="form-select mb-2">{% for v, l in removal_reasons %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select>
+      <input name="note" class="form-control" maxlength="200" placeholder="ملاحظة (اختياري)">
+    </div>
+    <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">إلغاء</button><button class="btn btn-danger"><i class="bi bi-person-x"></i> حذف من الكشوف</button></div>
+  </form></div></div></div>
+<script>
+document.querySelectorAll('[data-remove]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var f = document.getElementById('removeForm');
+    f.action = b.dataset.remove;
+    document.getElementById('rmName').textContent = b.dataset.name;
+    document.getElementById('rmAbs').textContent = +b.dataset.abs ? 'عدد مرات الغياب المسجلة: ' + b.dataset.abs : '';
+    f.querySelector('[name=reason]').value = +b.dataset.abs >= 3 ? 'absence' : 'withdrew';
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('removeModal')).show();
+  });
+});
+</script>
+{% endif %}
 {% endblock %}
 
 {% comment %} {% extends 'base.html' %}

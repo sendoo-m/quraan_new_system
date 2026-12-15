@@ -9,7 +9,7 @@ class SiteSettingsForm(forms.ModelForm):
         fields = [
             'name', 'logo', 'address', 'phone', 'email', 'description',
             'allow_registration', 'auto_assign_halls',
-            'min_age_limit', 'max_age_limit', 'classification_last_juz',
+            'min_age_months', 'age_reference_date', 'max_age_limit', 'classification_last_juz',
             'attendance_start_time', 'late_threshold_minutes',
             'facebook', 'whatsapp',
         ]
@@ -22,8 +22,9 @@ class SiteSettingsForm(forms.ModelForm):
             'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
             'allow_registration':    forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             'auto_assign_halls':     forms.CheckboxInput(attrs={'class': 'form-check-input'}),
-            'min_age_limit':         forms.NumberInput(attrs={'class': 'form-control'}),
             'classification_last_juz': forms.Select(attrs={'class': 'form-select'}),
+            'min_age_months':        forms.Select(attrs={'class': 'form-select'}),
+            'age_reference_date':    forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}, format='%Y-%m-%d'),
             'max_age_limit':         forms.NumberInput(attrs={'class': 'form-control'}),
             'attendance_start_time': forms.TimeInput(attrs={'class': 'form-control', 'type': 'time'}),
             'late_threshold_minutes': forms.NumberInput(attrs={'class': 'form-control'}),
@@ -56,9 +57,9 @@ class SiteSettingsForm(forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
-        min_age = cleaned.get('min_age_limit')
+        min_m   = cleaned.get('min_age_months')
         max_age = cleaned.get('max_age_limit')
-        if min_age is not None and max_age is not None and min_age > max_age:
+        if min_m is not None and max_age is not None and min_m > (max_age + 1) * 12:
             raise forms.ValidationError('الحد الأدنى للسن يجب أن يكون أقل من أو يساوي الحد الأقصى')
         return cleaned
 

@@ -91,9 +91,16 @@
                 </div>
 
                 <div class="col-md-6">
-                    <label class="form-label fw-semibold">{{ form.min_age_limit.label }}</label>
-                    {{ form.min_age_limit }}
-                    <div class="text-danger small mt-1">{{ form.min_age_limit.errors }}</div>
+                    <label class="form-label fw-semibold">{{ form.min_age_months.label }}</label>
+                    {{ form.min_age_months }}
+                    <div class="text-danger small mt-1">{{ form.min_age_months.errors }}</div>
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">{{ form.age_reference_date.label }}</label>
+                    {{ form.age_reference_date }}
+                    <div class="form-text">{{ form.age_reference_date.help_text }}</div>
+                    <div class="text-danger small mt-1">{{ form.age_reference_date.errors }}</div>
                 </div>
 
                 <div class="col-md-6">

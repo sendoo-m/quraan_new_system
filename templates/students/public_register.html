@@ -166,7 +166,7 @@
     <section class="panel" data-panel="1">
         <div class="panel-head">
             <div class="ic"><i class="fa-solid fa-child-reaching"></i></div>
-            <div><h2>بيانات الطالب</h2><p>العمر المقبول من {{ min_age }} إلى {{ max_age }} سنة</p></div>
+            <div><h2>بيانات الطالب</h2><p>يُقبل من {{ min_months_label }} حتى {{ max_age }} سنة{% if ref_date %} — السن يُحسب في {{ ref_date|date:"j F Y" }}{% endif %}</p></div>
         </div>
         <div class="row g-3">
             <div class="col-sm-6 q-field mb-0">
@@ -265,7 +265,9 @@
 
 <script>
 (function () {
-    var MIN_AGE = {{ min_age|default:3 }}, MAX_AGE = {{ max_age|default:15 }};
+    var MIN_MONTHS = {{ min_months|default:42 }}, MAX_AGE = {{ max_age|default:15 }};
+    var REF = {% if ref_date %}new Date('{{ ref_date|date:"Y-m-d" }}T00:00:00'){% else %}new Date(){% endif %};
+    var REF_LABEL = {% if ref_date %}'في {{ ref_date|date:"j/n/Y" }}'{% else %}'اليوم'{% endif %};
     var form = document.getElementById('regForm');
     var panels = form.querySelectorAll('.panel'), steps = form.querySelectorAll('.step');
     var prev = form.querySelector('.btn-prev'), next = form.querySelector('.btn-next'), submit = form.querySelector('.btn-submit');
@@ -299,14 +301,26 @@
         return !msg;
     }
 
-    function calcAge(v) {
+    function ageMonths(v) {
         if (!v) return null;
-        var d = new Date(v), t = new Date();
+        var d = new Date(v + 'T00:00:00'), t = REF;
         if (isNaN(d)) return null;
-        var a = t.getFullYear() - d.getFullYear();
-        var m = t.getMonth() - d.getMonth();
-        if (m < 0 || (m === 0 && t.getDate() < d.getDate())) a--;
-        return a;
+        var m = (t.getFullYear() - d.getFullYear()) * 12 + (t.getMonth() - d.getMonth());
+        if (t.getDate() < d.getDate()) m--;
+        return m;
+    }
+    function ageText(m) {
+        var y = Math.floor(m / 12), r = m % 12;
+        if (r === 6 && y) return y + ' سنوات ونصف';
+        return (y ? y + ' سنة' : '') + (y && r ? ' و' : '') + (r ? r + ' شهر' : '') || 'أقل من شهر';
+    }
+    function ageError(v) {
+        var m = ageMonths(v);
+        if (m === null) return 'تاريخ غير صحيح';
+        if (new Date(v + 'T00:00:00') > new Date()) return 'تاريخ الميلاد في المستقبل';
+        if (m < MIN_MONTHS) return 'عمر الطفل ' + REF_LABEL + ' ' + ageText(m) + ' — الحد الأدنى ' + ageText(MIN_MONTHS);
+        if (Math.floor(m / 12) > MAX_AGE) return 'العمر أكبر من ' + MAX_AGE + ' سنة';
+        return '';
     }
 
     function validate(i) {
@@ -330,11 +344,7 @@
             ['first_name', 'last_name', 'date_of_birth'].forEach(function (n) {
                 var el = p.querySelector('[name$="-' + n + '"]'), v = el.value.trim(), msg = '';
                 if (!v) msg = 'هذا الحقل مطلوب';
-                else if (n === 'date_of_birth') {
-                    var a = calcAge(v);
-                    if (a === null) msg = 'تاريخ غير صحيح';
-                    else if (a < MIN_AGE || a > MAX_AGE) msg = 'العمر يجب أن يكون بين ' + MIN_AGE + ' و ' + MAX_AGE + ' سنة';
-                }
+                else if (n === 'date_of_birth') msg = ageError(v);
                 if (!setError(el, msg)) ok = false;
             });
             var bus = $('uses_bus'), notes = $('bus_notes');
@@ -365,13 +375,13 @@
     // العمر الفوري
     var dob = form.querySelector('[data-panel="1"] [name$="-date_of_birth"]'), chip = document.getElementById('ageChip');
     function ageChip() {
-        var a = calcAge(dob.value);
+        var m = ageMonths(dob.value);
         chip.className = 'age-chip';
-        if (a === null) return;
-        var ok = a >= MIN_AGE && a <= MAX_AGE;
-        chip.classList.add(ok ? 'ok' : 'bad');
-        chip.innerHTML = ok ? '<i class="fa-solid fa-circle-check ms-1"></i> العمر ' + a + ' سنة — ضمن الفئات المقبولة'
-                            : '<i class="fa-solid fa-circle-xmark ms-1"></i> العمر ' + a + ' سنة — خارج الفئات المقبولة (' + MIN_AGE + '–' + MAX_AGE + ')';
+        if (m === null) return;
+        var err = ageError(dob.value);
+        chip.classList.add(err ? 'bad' : 'ok');
+        chip.innerHTML = err ? '<i class="fa-solid fa-circle-xmark ms-1"></i> ' + err
+                             : '<i class="fa-solid fa-circle-check ms-1"></i> العمر ' + REF_LABEL + ' ' + ageText(m) + ' — مقبول';
     }
     dob.addEventListener('change', ageChip); ageChip();
 
@@ -402,7 +412,7 @@
         set('parent_name', val(p0, 'first_name') + ' ' + val(p0, 'last_name'));
         set('phone', val(p0, 'phone')); set('username', val(p0, 'username'));
         set('student_name', val(p1, 'first_name') + ' ' + val(p1, 'last_name'));
-        var a = calcAge(dob.value); set('age', a === null ? '' : a + ' سنة');
+        var am = ageMonths(dob.value); set('age', am === null ? '' : ageText(am));
         set('bus', bus.checked ? 'نعم — ' + $('bus_notes').value : 'لا');
         var names = Array.prototype.map.call(form.querySelectorAll('.sp-chip input:checked'), function (c) { return c.nextElementSibling.textContent; });
         set('surahs', names.length ? names.length + ' سورة: ' + names.slice(0, 8).join('، ') + (names.length > 8 ? '…' : '') : 'لم يحفظ بعد');

@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+{% block title %}التسجيلات المكررة | {{ SITE_NAME }}{% endblock %}
+{% block page_title %}التسجيلات المكررة{% endblock %}
+{% block content %}
+<style>
+.dup-card{background:#fff;border:1px solid #e2e8f0;border-radius:18px;margin-bottom:16px;overflow:hidden}
+.dup-head{padding:12px 18px;background:#fffbeb;border-bottom:1px solid #fde68a;font-weight:800;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.dup-row{display:flex;gap:12px;align-items:center;padding:12px 18px;border-bottom:1px solid #f1f5f9;flex-wrap:wrap}
+.dup-row:last-child{border-bottom:0}
+.dup-row .info{flex:1;min-width:220px}
+.dup-row .meta{font-size:.82rem;color:#64748b;display:flex;gap:12px;flex-wrap:wrap}
+.keep-tag{background:#ecfdf5;color:#047857;border-radius:999px;padding:2px 10px;font-size:.75rem;font-weight:800}
+</style>
+
+<div class="alert alert-info d-flex gap-2"><i class="bi bi-info-circle"></i>
+<div>النظام الآن <b>يمنع</b> تسجيل نفس الطالب مرتين (نفس الاسم وتاريخ الميلاد حتى لو اختلفت كتابة الاسم مثل «عبدالله/عبد الله» أو «أحمد/احمد»)، ويمنع إنشاء حساب ثانٍ بنفس رقم الهاتف.
+هذه الصفحة لتنظيف التكرارات القديمة: احذف النسخة الزائدة من الكشوف، أو ادمج حسابي ولي الأمر.</div></div>
+
+<h5 class="fw-bold mt-4 mb-3"><i class="bi bi-mortarboard"></i> طلاب مكررون <span class="badge bg-warning text-dark">{{ student_groups|length }}</span></h5>
+{% for group in student_groups %}
+<div class="dup-card">
+  <div class="dup-head"><i class="bi bi-files"></i> {{ group.0.get_full_name }} <span class="text-muted fw-normal">— مواليد {{ group.0.date_of_birth|date:"d/m/Y" }} — {{ group|length }} تسجيلات</span></div>
+  {% for s in group %}
+  <div class="dup-row">
+    <div class="info">
+      <div class="fw-bold">{{ s.get_full_name }} {% if forloop.first %}<span class="keep-tag">الأقدم</span>{% endif %}</div>
+      <div class="meta">
+        <span><i class="bi bi-person"></i> {{ s.parent.get_full_name }} ({{ s.parent.username }})</span>
+        <span dir="ltr"><i class="bi bi-telephone"></i> {{ s.parent.phone|default:"—" }}</span>
+        <span><i class="bi bi-calendar"></i> سُجّل {{ s.registration_date|date:"d/m/Y" }}</span>
+        <span><i class="bi bi-building"></i> {{ s.hall.name|default:s.get_status_display }}</span>
+      </div>
+    </div>
+    <a href="{% url 'students:detail' s.pk %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-eye"></i> عرض</a>
+    {% if not forloop.first %}
+    <form method="post" action="{% url 'students:remove' s.pk %}">{% csrf_token %}
+      <input type="hidden" name="reason" value="duplicate"><input type="hidden" name="next" value="{{ request.path }}">
+      <button class="btn btn-sm btn-outline-danger"><i class="bi bi-person-x"></i> حذف النسخة المكررة</button></form>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% empty %}
+<p class="text-muted">✅ لا يوجد طلاب مكررون.</p>
+{% endfor %}
+
+<h5 class="fw-bold mt-5 mb-3"><i class="bi bi-people"></i> أولياء أمور بنفس الاسم <span class="badge bg-warning text-dark">{{ parent_groups|length }}</span></h5>
+<p class="small text-muted">قد يكونون أشخاصاً مختلفين بنفس الاسم — راجع الهاتف والأبناء قبل الدمج.</p>
+{% for group in parent_groups %}
+<div class="dup-card">
+  <div class="dup-head"><i class="bi bi-person-lines-fill"></i> {{ group.0.get_full_name }} <span class="text-muted fw-normal">— {{ group|length }} حسابات</span></div>
+  {% for p in group %}
+  <div class="dup-row">
+    <div class="info">
+      <div class="fw-bold">{{ p.username }} {% if not p.is_active %}<span class="badge bg-secondary">معطّل</span>{% endif %}</div>
+      <div class="meta">
+        <span dir="ltr"><i class="bi bi-telephone"></i> {{ p.phone|default:"—" }}</span>
+        <span><i class="bi bi-calendar"></i> {{ p.date_joined|date:"d/m/Y" }}</span>
+        <span><i class="bi bi-people"></i> الأبناء: {% for c in p.children.all %}{{ c.first_name }}{% if not forloop.last %}، {% endif %}{% empty %}لا يوجد{% endfor %}</span>
+      </div>
+    </div>
+    {% if can_merge and not forloop.first and p.is_active %}
+    <form method="post" action="{% url 'students:merge_parents' %}" onsubmit="return confirm('دمج هذا الحساب في حساب {{ group.0.username }}؟ سيُعطَّل هذا الحساب وتُنقل أبناؤه')">{% csrf_token %}
+      <input type="hidden" name="keep" value="{{ group.0.pk }}"><input type="hidden" name="drop" value="{{ p.pk }}">
+      <button class="btn btn-sm btn-outline-primary"><i class="bi bi-intersect"></i> دمج في {{ group.0.username }}</button></form>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% empty %}
+<p class="text-muted">✅ لا يوجد أولياء أمور مكررون.</p>
+{% endfor %}
+{% endblock %}

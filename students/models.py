@@ -29,12 +29,21 @@ class Student(models.Model):
     STATUS_ACTIVE   = 'active'
     STATUS_INACTIVE = 'inactive'
     STATUS_REJECTED = 'rejected'
+    STATUS_WITHDRAWN = 'withdrawn'
 
     STATUS_CHOICES = [
         (STATUS_PENDING,  'في انتظار التسكين'),
         (STATUS_ACTIVE,   'نشط'),
         (STATUS_INACTIVE, 'غير نشط'),
         (STATUS_REJECTED, 'مرفوض لعدم وجود قاعة مناسبة'),
+        (STATUS_WITHDRAWN, 'محذوف من الكشوف'),
+    ]
+
+    REMOVAL_REASONS = [
+        ('absence',   'غياب متكرر'),
+        ('withdrew',  'انسحب / لم يعد يحضر'),
+        ('duplicate', 'تسجيل مكرر'),
+        ('other',     'سبب آخر'),
     ]
 
     first_name      = models.CharField(max_length=50, verbose_name='الاسم الأول')
@@ -84,6 +93,13 @@ class Student(models.Model):
         verbose_name='حالة الطالب'
     )
     registration_date = models.DateField(auto_now_add=True, verbose_name='تاريخ التسجيل')
+
+    # الحذف من الكشوف: الطالب يختفي من الأعداد والقوائم، ويبقى سجله ليمكن استرجاعه
+    removed_at        = models.DateTimeField(null=True, blank=True, verbose_name='تاريخ الحذف')
+    removal_reason    = models.CharField(max_length=20, blank=True, choices=REMOVAL_REASONS, verbose_name='سبب الحذف')
+    removal_note      = models.CharField(max_length=200, blank=True, verbose_name='ملاحظة الحذف')
+    last_hall         = models.ForeignKey('halls.Hall', on_delete=models.SET_NULL, null=True, blank=True,
+                                          related_name='removed_students', verbose_name='كان في قاعة')
     notes = models.TextField(blank=True, verbose_name='ملاحظات عامة')
 
     # ══════════════════════════════════════════
@@ -91,11 +107,14 @@ class Student(models.Model):
     def get_full_name(self):
         return f"{self.first_name} {self.last_name}"
 
-    def calculate_age(self):
-        from datetime import date
-        today = date.today()
-        born  = self.date_of_birth
-        return today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+    def calculate_age(self, at=None):
+        """السن بالسنوات في تاريخ احتساب السن (الإعدادات) أو اليوم"""
+        from .age_policy import age_in_years
+        return age_in_years(self.date_of_birth, at)
+
+    def age_display(self):
+        from .age_policy import age_in_months, describe_months
+        return describe_months(age_in_months(self.date_of_birth))
 
     def get_matching_age_group(self):
         age = self.calculate_age()

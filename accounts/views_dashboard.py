@@ -33,7 +33,8 @@ class ManagerDashboard(GeneralManagerRequiredMixin, View):
             'total_supervisors': User.objects.filter(role='hall_supervisor').count(),
             'total_parents':     User.objects.filter(role='parent').count(),
             'pending_students':  Student.objects.filter(status='pending').count(),
-            'recent_students':   Student.objects.order_by('-registration_date')[:10],
+            'recent_students':   Student.objects.exclude(status=Student.STATUS_WITHDRAWN).order_by('-registration_date', '-pk')[:10],
+            'removed_students':  Student.objects.filter(status=Student.STATUS_WITHDRAWN).count(),
             'halls':             Hall.objects.all(),
         }
         return render(request, 'dashboard/manager.html', context)

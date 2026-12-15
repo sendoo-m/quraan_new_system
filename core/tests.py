@@ -29,6 +29,10 @@ def years_ago(n):
 class BaseData(TestCase):
     fixtures = ['surahs']
 
+    def setUp(self):
+        from students.age_policy import clear_cache
+        clear_cache()
+
     @classmethod
     def setUpTestData(cls):
         SiteSettings.get_settings()
@@ -332,3 +336,77 @@ class AdvancedClassificationTests(BaseData):
         import_module('halls.migrations.0007_hall_is_advanced').mark_existing_advanced_halls(apps, None)
         h.refresh_from_db()
         self.assertTrue(h.is_advanced)
+
+
+class RegistrationRulesTests(BaseData):
+    """منع التكرار، حد السن 3 سنوات ونصف بتاريخ احتساب السن، والحذف من الكشوف."""
+
+    def form(self, **kw):
+        from students.forms import StudentRegistrationForm
+        data = {'first_name': 'عبدالله', 'last_name': 'محمد أحمد', 'date_of_birth': years_ago(7)}
+        data.update(kw)
+        return StudentRegistrationForm(data=data)
+
+    def test_duplicate_name_variants_blocked(self):
+        Student.objects.create(first_name='عبد الله', last_name='محمد احمد', parent=self.parent,
+                               date_of_birth=years_ago(7))
+        f = self.form()
+        self.assertFalse(f.is_valid())
+        self.assertIn('مسجل بالفعل', str(f.errors))
+        # تاريخ ميلاد مختلف = طفل آخر
+        self.assertTrue(self.form(date_of_birth=years_ago(8)).is_valid(), self.form(date_of_birth=years_ago(8)).errors)
+
+    def test_min_age_three_and_half_at_reference_date(self):
+        st = SiteSettings.get_settings()
+        st.min_age_months = 42
+        ref = date(date.today().year + 1, 7, 1)          # بداية التسجيل: 1 يوليو القادم
+        st.age_reference_date = ref
+        st.save()
+        # 3 سنوات و7 أشهر في 1 يوليو → مقبول (حتى لو كان عمره اليوم أقل من 3 سنوات)
+        self.assertTrue(self.form(date_of_birth=date(ref.year - 4, 12, 1)).is_valid())
+        # 3 سنوات و5 أشهر → مرفوض برسالة توضح السن
+        f = self.form(date_of_birth=date(ref.year - 3, 2, 1))
+        self.assertFalse(f.is_valid())
+        self.assertIn('3 سنوات ونصف', str(f.errors))
+        # الطالب يُصنَّف بسنه في تاريخ الاحتساب
+        s = Student(first_name='ع', last_name='ب', date_of_birth=date(ref.year - 4, 12, 1))
+        self.assertEqual(s.calculate_age(), 3)
+
+    def test_remove_and_restore_updates_counts(self):
+        s = Student.objects.create(first_name='زيد', last_name='علي', parent=self.parent,
+                                   date_of_birth=years_ago(7), hall=self.hall, status=Student.STATUS_ACTIVE)
+        self.client.force_login(self.manager)
+        r = self.client.get(reverse('students:list'))
+        before = r.context['count_current']
+        self.client.post(reverse('students:remove', args=[s.pk]), {'reason': 'absence'})
+        s.refresh_from_db()
+        self.assertEqual(s.status, Student.STATUS_WITHDRAWN)
+        self.assertIsNone(s.hall)
+        r = self.client.get(reverse('students:list'))
+        self.assertEqual(r.context['count_current'], before - 1)
+        self.assertNotIn(s, list(r.context['students']))
+        self.client.post(reverse('students:restore', args=[s.pk]))
+        s.refresh_from_db()
+        self.assertEqual((s.status, s.hall), (Student.STATUS_ACTIVE, self.hall))
+
+    def test_supervisor_cannot_remove_foreign_student(self):
+        other = Hall.objects.create(name='غريبة', location='ب', age_group=self.group)
+        s = Student.objects.create(first_name='زيد', last_name='علي', parent=self.parent,
+                                   date_of_birth=years_ago(7), hall=other, status=Student.STATUS_ACTIVE)
+        self.client.force_login(self.gs1)
+        self.client.post(reverse('students:remove', args=[s.pk]))
+        s.refresh_from_db()
+        self.assertEqual(s.status, Student.STATUS_ACTIVE)
+
+    def test_duplicates_page_and_merge(self):
+        p2 = make_user('dad2', User.ROLE_PARENT, phone='01099998888', last_name='')
+        p2.first_name = self.parent.first_name; p2.save()
+        Student.objects.create(first_name='مريم', last_name='س', parent=p2, date_of_birth=years_ago(6))
+        self.client.force_login(self.manager)
+        r = self.client.get(reverse('students:duplicates'))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(len(r.context['parent_groups']), 1)
+        self.client.post(reverse('students:merge_parents'), {'keep': self.parent.pk, 'drop': p2.pk})
+        p2.refresh_from_db()
+        self.assertFalse(p2.is_active)
+        self.assertTrue(self.parent.children.filter(first_name='مريم').exists())

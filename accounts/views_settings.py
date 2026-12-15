@@ -32,7 +32,7 @@ class SettingsHomeView(GeneralManagerRequiredMixin, View):
         context = {
             'settings': settings,
             'total_users': User.objects.count(),
-            'total_students': Student.objects.count(),
+            'total_students': Student.objects.exclude(status=Student.STATUS_WITHDRAWN).count(),
             'total_halls': Hall.objects.count(),
             'total_age_groups': AgeGroup.objects.count(),
             'staff_by_role': User.objects.values('role').annotate(count=Count('id')),

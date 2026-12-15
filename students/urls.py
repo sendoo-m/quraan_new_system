@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views
+from . import views, views_manage as vm
 
 app_name = 'students'
 
@@ -11,4 +11,9 @@ urlpatterns = [
     path('<int:pk>/assign-hall/', views.AssignHallView.as_view(),     name='assign_hall'),
     path('<int:pk>/transfer/',    views.TransferStudentView.as_view(),name='transfer'),
     path('<int:pk>/manual-assign/', views.ManualAssignHallView.as_view(), name='manual_assign'),
+    path('<int:pk>/remove/',      vm.StudentRemoveView.as_view(),     name='remove'),
+    path('<int:pk>/restore/',     vm.StudentRestoreView.as_view(),    name='restore'),
+    path('<int:pk>/delete/',      vm.StudentDeleteView.as_view(),     name='delete'),
+    path('duplicates/',           vm.DuplicatesView.as_view(),        name='duplicates'),
+    path('duplicates/merge-parents/', vm.MergeParentsView.as_view(),  name='merge_parents'),
 ]
