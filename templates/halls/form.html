@@ -94,6 +94,14 @@
                 </div>
 
                 <div class="col-md-12">
+                    <div class="form-check form-switch">
+                        {{ form.is_advanced }}
+                        <label class="form-check-label fw-semibold" for="{{ form.is_advanced.id_for_label }}">{{ form.is_advanced.label }}</label>
+                    </div>
+                    <div class="form-text">{{ form.is_advanced.help_text }}</div>
+                </div>
+
+                <div class="col-md-12">
                     <label class="form-label fw-semibold">{{ form.schedule_template.label }}</label>
                     {{ form.schedule_template }}
                     <div class="form-text">

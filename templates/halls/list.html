@@ -66,7 +66,7 @@
                     {% for hall in halls %}
                     <tr>
                         <td>
-                            <div class="fw-bold">{{ hall.name }}</div>
+                            <div class="fw-bold">{{ hall.name }}{% if hall.is_advanced %} <span class="badge bg-warning text-dark ms-1"><i class="bi bi-stars"></i> مستوى أعلى</span>{% endif %}</div>
                             <div class="text-muted small">{{ hall.location }}</div>
                         </td>
                         <td>{{ hall.age_group.name|default:"—" }}</td>

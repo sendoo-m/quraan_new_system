@@ -93,7 +93,7 @@ class HallForm(forms.ModelForm):
         fields = [
             'name', 'location', 'age_group', 'max_students',
             'teacher', 'supervisor',
-            'current_juz', 'required_completed_juz_count',
+            'current_juz', 'required_completed_juz_count', 'is_advanced',
             'schedule_template', 'is_active',
         ]
         widgets = {
@@ -107,6 +107,7 @@ class HallForm(forms.ModelForm):
             'required_completed_juz_count': forms.NumberInput(attrs={'class': 'form-control'}),
             'schedule_template': forms.Select(attrs={'class': 'form-select'}),
             'is_active': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'is_advanced': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
 
     def __init__(self, *args, **kwargs):

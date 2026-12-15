@@ -51,6 +51,11 @@ class Hall(models.Model):
         default=0,
         verbose_name='عدد الأجزاء المطلوبة قبل دخول القاعة'
     )
+    is_advanced = models.BooleanField(
+        default=False,
+        verbose_name='قاعة مستوى أعلى',
+        help_text='يُسكَّن فيها تلقائياً من حفظ بعد آخر جزء في التصنيف (الإعدادات العامة)'
+    )
 
     schedule_template = models.ForeignKey(
         'halls.ScheduleTemplate',

@@ -282,3 +282,53 @@ class UnifiedScheduleTests(BaseData):
         self.hall.refresh_from_db()
         self.assertIsNotNone(self.hall.schedule_template)
         self.assertEqual(self.hall.schedule_template.entries.count(), 1)
+
+
+class AdvancedClassificationTests(BaseData):
+    """من حفظ بعد آخر جزء في التصنيف (افتراضياً جزء 23 — الزمر) يذهب لقاعة مستوى أعلى."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.group.max_age = 15; cls.group.save()
+        cls.normal = Hall.objects.create(name='عادية', location='أ', age_group=cls.group,
+                                         current_juz=22, required_completed_juz_count=0)
+        cls.adv = Hall.objects.create(name='مستوى أعلى', location='أ', age_group=cls.group,
+                                      current_juz=25, required_completed_juz_count=5, is_advanced=True)
+
+    def student_with(self, juz_from):
+        s = Student.objects.create(first_name='ط', last_name='ب', parent=self.parent, date_of_birth=years_ago(9))
+        s.memorized_surahs.set(Surah.objects.filter(juz__gte=juz_from))
+        return s
+
+    def test_threshold(self):
+        from students.utils import auto_assign_hall, is_beyond_classification
+        self.assertFalse(is_beyond_classification(7, 23))
+        self.assertTrue(is_beyond_classification(8, 23))
+        beyond = self.student_with(23)      # أتمّ 30..23 (8 أجزاء) → بعد الزمر
+        hall, _ = auto_assign_hall(beyond)
+        self.assertEqual(hall, self.adv)
+
+    def test_beyond_never_goes_to_normal_hall(self):
+        from students.utils import auto_assign_hall
+        self.adv.is_active = False; self.adv.save()
+        s = self.student_with(23)
+        hall, msg = auto_assign_hall(s)
+        self.assertIsNone(hall)
+        self.assertIn('مستوى أعلى', msg)
+        self.assertEqual(s.status, Student.STATUS_REJECTED)
+
+    def test_setting_changes_threshold(self):
+        from students.utils import auto_assign_hall
+        st = SiteSettings.get_settings(); st.classification_last_juz = 25; st.save()
+        s = self.student_with(25)           # أتمّ 30..25 → بعد جزء الشورى
+        hall, _ = auto_assign_hall(s)
+        self.assertEqual(hall, self.adv)
+
+    def test_migration_marks_named_halls(self):
+        from importlib import import_module
+        from django.apps import apps
+        h = Hall.objects.create(name='جزء "مستوى أعلى من الحفظ" قاعة 9', location='أ')
+        import_module('halls.migrations.0007_hall_is_advanced').mark_existing_advanced_halls(apps, None)
+        h.refresh_from_db()
+        self.assertTrue(h.is_advanced)
