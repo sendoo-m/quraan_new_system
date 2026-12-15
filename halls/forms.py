@@ -159,8 +159,13 @@ class HallForm(forms.ModelForm):
         # توافق مع الحقل القديم الموجود في موديل Hall لو كان موجودًا
         # نخزن أول مشرف عام مختار في Hall.general_supervisor
         if hasattr(hall, 'general_supervisor'):
-            first_supervisor = selected_supervisors.first() if selected_supervisors else None
-            hall.general_supervisor = first_supervisor
+            if self._is_limited_supervisor():
+                # المشرف العام لا يغيّر الحقل القديم إلا لنفسه
+                if not hall.general_supervisor_id:
+                    hall.general_supervisor = self.user
+            else:
+                first_supervisor = selected_supervisors.first() if selected_supervisors else None
+                hall.general_supervisor = first_supervisor
 
         if commit:
             hall.save()
@@ -169,8 +174,20 @@ class HallForm(forms.ModelForm):
 
         return hall
 
+    def _is_limited_supervisor(self):
+        return bool(
+            self.user and self.user.is_general_supervisor and not self.user.is_general_manager
+        )
+
     def save_general_supervisors(self, hall):
         selected_supervisors = self.cleaned_data.get('general_supervisors')
+
+        if self._is_limited_supervisor():
+            # المشرف العام يضيف/يزيل نفسه فقط — لا يمس إسنادات زملائه
+            # (سابقاً كان يحذف كل المشرفين الآخرين من القاعة عند الحفظ)
+            # ولا يستطيع إلغاء إسناد نفسه حتى لا يفقد الوصول للقاعة — هذا للمدير العام
+            GeneralSupervisorHallAssignment.objects.get_or_create(hall=hall, supervisor=self.user)
+            return
 
         GeneralSupervisorHallAssignment.objects.filter(hall=hall).delete()
 
@@ -313,10 +330,25 @@ class ScheduleTemplateEntryForm(forms.ModelForm):
             'end_time':   'وقت النهاية',
         }
 
+    def __init__(self, *args, template=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.template = template
+
     def clean(self):
         cleaned = super().clean()
         s = cleaned.get('start_time')
         e = cleaned.get('end_time')
+        day = cleaned.get('day')
         if s and e and s >= e:
             raise forms.ValidationError('وقت البداية يجب أن يكون قبل وقت النهاية')
+        if self.template and s and e and day:
+            # منع حصتين متداخلتين في نفس اليوم (كان يسبب IntegrityError → خطأ 500)
+            clash = self.template.entries.filter(
+                day=day, start_time__lt=e, end_time__gt=s
+            ).exclude(pk=self.instance.pk).select_related('subject').first()
+            if clash:
+                raise forms.ValidationError(
+                    f'يوجد تعارض مع حصة {clash.subject.name} '
+                    f'({clash.start_time:%H:%M}–{clash.end_time:%H:%M}) في نفس اليوم'
+                )
         return cleaned        

@@ -1,7 +1,24 @@
 from django import forms
 from .models import Student
 from quran.models import Surah
+from django.contrib.auth.password_validation import validate_password
 from accounts.models import User, SiteSettings
+from accounts.utils import normalize_phone, is_valid_phone
+
+
+def surahs_grouped_by_juz():
+    """السور مجمعة بالأجزاء من جزء عمّ (30) نزولاً — ترتيب الحفظ المعتاد للأطفال"""
+    groups = {}
+    for s in Surah.objects.all().order_by('-juz', '-number'):
+        groups.setdefault(s.juz, []).append(s)
+    return list(groups.items())
+
+
+def _clean_optional_phone(value):
+    phone = normalize_phone(value)
+    if phone and not is_valid_phone(phone):
+        raise forms.ValidationError('رقم الهاتف غير صحيح — اكتب أرقاماً فقط (مثال: 01012345678)')
+    return phone
 
 
 class StudentRegistrationForm(forms.ModelForm):
@@ -30,7 +47,8 @@ class StudentRegistrationForm(forms.ModelForm):
                 'class': 'form-control', 'type': 'date'
             }),
             'emergency_phone': forms.TextInput(attrs={
-                'class': 'form-control', 'placeholder': 'رقم موبايل الطوارئ'
+                'class': 'form-control', 'placeholder': '01xxxxxxxxx',
+                'inputmode': 'tel', 'dir': 'ltr',
             }),
             'bus_notes': forms.TextInput(attrs={
                 'class': 'form-control', 'placeholder': 'ملاحظات الباص'
@@ -54,10 +72,15 @@ class StudentRegistrationForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self._parent = parent  # ← نمرر ولي الأمر للـ validation
 
+    def clean_emergency_phone(self):
+        return _clean_optional_phone(self.cleaned_data.get('emergency_phone'))
+
     def clean_date_of_birth(self):
         from datetime import date
         dob   = self.cleaned_data.get('date_of_birth')
         today = date.today()
+        if dob > today:
+            raise forms.ValidationError('تاريخ الميلاد لا يمكن أن يكون في المستقبل')
         age   = today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day))
         settings = SiteSettings.get_settings()
         if age < settings.min_age_limit or age > settings.max_age_limit:
@@ -71,8 +94,8 @@ class StudentRegistrationForm(forms.ModelForm):
         cleaned    = super().clean()
         uses_bus   = cleaned.get('uses_bus')
         bus_notes  = cleaned.get('bus_notes')
-        first_name = cleaned.get('first_name', '').strip()
-        last_name  = cleaned.get('last_name', '').strip()
+        first_name = (cleaned.get('first_name') or '').strip()
+        last_name  = (cleaned.get('last_name') or '').strip()
 
         if not uses_bus:
             cleaned['bus_notes'] = ''
@@ -209,10 +232,12 @@ class ParentRegisterForm(forms.ModelForm):
                 'class': 'form-control', 'placeholder': 'اسم الرباعي'
             }),
             'username': forms.TextInput(attrs={
-                'class': 'form-control', 'placeholder': 'اسم المستخدم'
+                'class': 'form-control', 'placeholder': 'مثال: ahmed2024',
+                'autocomplete': 'username', 'dir': 'ltr',
             }),
             'phone': forms.TextInput(attrs={
-                'class': 'form-control', 'placeholder': '05xxxxxxxx'
+                'class': 'form-control', 'placeholder': '01xxxxxxxxx',
+                'inputmode': 'tel', 'autocomplete': 'tel', 'dir': 'ltr',
             }),
         }
         labels = {
@@ -222,17 +247,21 @@ class ParentRegisterForm(forms.ModelForm):
             'phone':      'رقم الهاتف',
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # الهاتف مطلوب لولي الأمر: يُستخدم للتواصل ولتسجيل الدخول
+        self.fields['phone'].required = True
+
     def clean_username(self):
-        username = self.cleaned_data.get('username')
-        if User.objects.filter(username=username).exists():
+        username = (self.cleaned_data.get('username') or '').strip()
+        if User.objects.filter(username__iexact=username).exists():
             raise forms.ValidationError('اسم المستخدم مستخدم بالفعل')
         return username
 
     def clean_phone(self):
-        phone = self.cleaned_data.get('phone', '').strip()
+        phone = _clean_optional_phone(self.cleaned_data.get('phone'))
         if not phone:
-            return None
-        # ← جديد: تحقق من عدم تكرار رقم الهاتف
+            raise forms.ValidationError('رقم الهاتف مطلوب للتواصل مع ولي الأمر')
         if User.objects.filter(phone=phone).exists():
             raise forms.ValidationError('رقم الهاتف مسجل بالفعل لحساب آخر')
         return phone
@@ -242,9 +271,19 @@ class ParentRegisterForm(forms.ModelForm):
         p1 = cleaned.get('password')
         p2 = cleaned.get('password_confirm')
         if p1 and p2 and p1 != p2:
-            raise forms.ValidationError('كلمتا المرور غير متطابقتين')
+            self.add_error('password_confirm', 'كلمتا المرور غير متطابقتين')
+        elif p1:
+            candidate = User(
+                username=cleaned.get('username') or '',
+                first_name=cleaned.get('first_name') or '',
+                last_name=cleaned.get('last_name') or '',
+            )
+            try:
+                validate_password(p1, user=candidate)
+            except forms.ValidationError as e:
+                self.add_error('password', e)
         return cleaned
-    
+
 
 class ParentStudentUpdateForm(forms.ModelForm):
     """فورم تعديل بيانات الطالب من جهة ولي الأمر — بدون حالة أو قاعة"""
@@ -274,7 +313,8 @@ class ParentStudentUpdateForm(forms.ModelForm):
                 format='%Y-%m-%d'
             ),
             'emergency_phone': forms.TextInput(attrs={
-                'class': 'form-control', 'placeholder': '05xxxxxxxx'
+                'class': 'form-control', 'placeholder': '01xxxxxxxxx',
+                'inputmode': 'tel', 'dir': 'ltr',
             }),
             'bus_notes': forms.TextInput(attrs={'class': 'form-control'}),
             'notes':     forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),

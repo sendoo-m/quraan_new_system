@@ -75,6 +75,9 @@ class User(AbstractUser):
         # تحويل الهاتف الفارغ إلى None لتجنب تعارض unique مع القيم الفارغة
         if self.phone == '':
             self.phone = None
+        # حساب createsuperuser يُنشأ افتراضياً كـ "ولي أمر" — نجعله مديراً عاماً
+        if self._state.adding and self.is_superuser and self.role == self.ROLE_PARENT:
+            self.role = self.ROLE_GENERAL_MANAGER
         if self.is_general_manager:
             self.can_manage_users       = True
             self.can_manage_halls       = True

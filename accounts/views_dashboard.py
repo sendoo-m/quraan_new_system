@@ -2,6 +2,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.views import View
 from django.db.models import Count, Q, F
+from django.db import transaction
 from datetime import date
 
 from accounts.permissions import (
@@ -287,6 +288,10 @@ from students.forms import ParentStudentUpdateForm
 from django.contrib.auth.mixins import LoginRequiredMixin
 
 
+class _RollBack(Exception):
+    """للتراجع عن الحفظ عند رفض القاعة المختارة"""
+
+
 class ParentStudentUpdateView(LoginRequiredMixin, View):
     template_name = 'dashboard/parent_student_edit.html'
 
@@ -298,7 +303,7 @@ class ParentStudentUpdateView(LoginRequiredMixin, View):
             age_group__min_age__lte=student_age,
             age_group__max_age__gte=student_age,
         ).annotate(
-            current_students_count=Count('students')
+            current_students_count=Count('students', filter=Q(students__status='active'))
         ).filter(
             current_students_count__lt=F('max_students')
         ).select_related('age_group')
@@ -320,22 +325,34 @@ class ParentStudentUpdateView(LoginRequiredMixin, View):
         available_halls = self.get_available_halls(child)
 
         if form.is_valid():
-            student = form.save(commit=False)
-            selected_hall_id = request.POST.get('selected_hall')
+            selected_hall_id = request.POST.get('selected_hall') or ''
+            ctx = {'child': child, 'form': form, 'available_halls': available_halls}
 
-            if selected_hall_id:
-                hall = available_halls.filter(id=selected_hall_id).first()
-                if not hall:
-                    messages.error(request, '❌ القاعة المختارة غير متاحة أو غير مناسبة لسن الطالب أو ممتلئة')
-                    return render(request, self.template_name, {
-                        'child': child,
-                        'form': form,
-                        'available_halls': available_halls,
-                    })
-                student.hall = hall
+            error = None
+            try:
+                with transaction.atomic():
+                    student = form.save()   # نحفظ العمر/السور أولاً ثم نفحص القاعة بالبيانات الجديدة
 
-            student.save()
-            form.save_m2m()
+                    if selected_hall_id and selected_hall_id != str(student.hall_id or ''):
+                        hall = Hall.objects.select_for_update().filter(
+                            pk=selected_hall_id if selected_hall_id.isdigit() else 0, is_active=True
+                        ).first()
+                        if student.status != Student.STATUS_ACTIVE:
+                            error = 'لا يمكن تغيير القاعة قبل اعتماد تسكين الطالب من الإدارة'
+                        elif hall is None:
+                            error = 'القاعة المختارة غير متاحة'
+                        else:
+                            ok, reason = hall.accepts_student(student)
+                            if ok:
+                                student.hall = hall
+                                student.save(update_fields=['hall', 'age_group'])
+                            else:
+                                error = reason
+                        if error:
+                            raise _RollBack()
+            except _RollBack:
+                messages.error(request, f'❌ {error}')
+                return render(request, self.template_name, ctx)
 
             messages.success(request, '✅ تم حفظ التعديلات بنجاح')
             return redirect('dashboard:parent')

@@ -1,476 +1,434 @@
-{% extends "base.html" %}
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="no-js">
+<head>
+    {% include "partials/auth_head.html" %}
+    <title>تسجيل طالب جديد | {{ SITE_NAME }}</title>
+    <script>document.documentElement.classList.replace('no-js','js');</script>
+    <style>
+        .reg-hero{color:#fff;padding:28px 0 96px}
+        .reg-hero h1{font-weight:800;font-size:1.9rem;margin:0}
+        .reg-hero p{color:rgba(255,255,255,.75);margin:.4rem 0 0}
+        .reg-hero .login-link{color:#f0cf62;text-decoration:none;font-weight:700;white-space:nowrap}
+        .reg-wrap{max-width:860px;margin:-72px auto 40px;padding:0 16px}
+        .reg-card{background:var(--q-surface);border-radius:26px;box-shadow:var(--q-shadow);overflow:hidden}
 
-{% block title %}تسجيل طالب جديد | {{ SITE_NAME }}{% endblock %}
-{% block page_title %}تسجيل طالب جديد{% endblock %}
+        /* شريط الخطوات */
+        .stepper{display:flex;padding:22px 26px;gap:8px;border-bottom:1px solid var(--q-border);background:#fcfdfd}
+        .step{flex:1;display:flex;align-items:center;gap:10px;color:var(--q-muted);font-weight:700;font-size:.9rem;position:relative}
+        .step .num{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--q-border);
+                   background:#fff;flex:none;transition:all .25s}
+        .step:not(:last-child)::after{content:"";flex:1;height:2px;background:var(--q-border);border-radius:2px;margin-inline-start:4px}
+        .step.active{color:var(--q-primary)}
+        .step.active .num{border-color:var(--q-primary);background:var(--q-primary);color:#fff;box-shadow:0 0 0 5px rgba(15,118,110,.14)}
+        .step.done{color:var(--q-text)}
+        .step.done .num{border-color:var(--q-gold);background:var(--q-gold);color:var(--q-ink)}
+        .step.done .num span{display:none}
+        .step.done .num::before{content:"\f00c";font-family:"Font Awesome 6 Free";font-weight:900}
+        .step.done:not(:last-child)::after{background:var(--q-gold)}
+        .step.has-error .num{border-color:var(--q-danger);color:var(--q-danger);background:#fef2f2}
 
-{% block content %}
-<style>
-:root {
-    --reg-primary:       #01696f;
-    --reg-primary-light: rgba(1, 105, 111, 0.08);
-    --reg-primary-border:rgba(1, 105, 111, 0.18);
-    --reg-surface:       #ffffff;
-    --reg-bg:            #f4f6f9;
-    --reg-border:        rgba(15, 23, 42, 0.08);
-    --reg-text:          #0f172a;
-    --reg-muted:         #6b7280;
-    --reg-error:         #dc2626;
-    --reg-radius:        16px;
-    --reg-radius-sm:     10px;
-    --reg-shadow:        0 2px 12px rgba(15,23,42,0.06);
-}
+        .panel{padding:28px 30px 8px}
+        .panel-head{display:flex;gap:14px;align-items:center;margin-bottom:22px}
+        .panel-head .ic{width:48px;height:48px;border-radius:14px;background:var(--q-primary-50);color:var(--q-primary);display:grid;place-items:center;font-size:1.2rem;flex:none}
+        .panel-head h2{font-size:1.25rem;font-weight:800;margin:0}
+        .panel-head p{margin:0;color:var(--q-muted);font-size:.9rem}
+        .js .panel{display:none}
+        .js .panel.active{display:block;animation:fade .3s ease}
+        @keyframes fade{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
 
-.reg-page-header {
-    background: linear-gradient(135deg, var(--reg-primary) 0%, #0a8a91 100%);
-    border-radius: var(--reg-radius);
-    padding: 1.75rem 2rem;
-    margin-bottom: 1.5rem;
-    color: #fff;
-    display: flex;
-    align-items: center;
-    gap: 1.25rem;
-}
-.reg-page-header .header-icon {
-    width: 52px; height: 52px;
-    background: rgba(255,255,255,0.15);
-    border-radius: 14px;
-    display: flex; align-items: center; justify-content: center;
-    flex-shrink: 0;
-}
-.reg-page-header .header-icon svg { width: 26px; height: 26px; stroke: #fff; }
-.reg-page-header h1 {
-    font-size: 1.35rem; font-weight: 800;
-    margin: 0 0 .3rem; line-height: 1.3;
-}
-.reg-page-header p {
-    margin: 0; font-size: .92rem;
-    opacity: .85; line-height: 1.6;
-}
+        .age-chip{display:none;margin-top:.5rem;border-radius:12px;padding:8px 12px;font-size:.88rem;font-weight:700}
+        .age-chip.ok{display:block;background:var(--q-primary-50);color:#065f46}
+        .age-chip.bad{display:block;background:#fef2f2;color:#991b1b}
 
-.reg-card {
-    background: var(--reg-surface);
-    border: 1px solid var(--reg-border);
-    border-radius: var(--reg-radius);
-    box-shadow: var(--reg-shadow);
-    overflow: hidden;
-    margin-bottom: 1.25rem;
-}
-.reg-card-header {
-    padding: .9rem 1.25rem;
-    border-bottom: 1px solid var(--reg-border);
-    display: flex; align-items: center;
-    justify-content: space-between; gap: .75rem;
-    background: #fafbfc;
-}
-.reg-card-title {
-    font-size: .95rem; font-weight: 800;
-    color: var(--reg-text); margin: 0;
-    display: flex; align-items: center; gap: .5rem;
-}
-.reg-card-title svg { width: 17px; height: 17px; stroke: var(--reg-primary); flex-shrink: 0; }
-.reg-card-hint { font-size: .78rem; color: var(--reg-muted); font-weight: 500; }
-.reg-card-body { padding: 1.25rem; }
+        .pw-meter{height:6px;border-radius:6px;background:var(--q-border);margin-top:8px;overflow:hidden}
+        .pw-meter i{display:block;height:100%;width:0;transition:width .25s, background .25s}
 
-.field-block { margin-bottom: .95rem; }
-.field-block:last-child { margin-bottom: 0; }
-.field-label {
-    display: block; font-size: .85rem;
-    font-weight: 700; color: #374151; margin-bottom: .4rem;
-}
-.field-label .required { color: var(--reg-error); margin-right: 2px; }
-.field-help {
-    font-size: .78rem; color: var(--reg-muted);
-    margin-top: .3rem; display: flex; align-items: center; gap: .3rem;
-}
-.field-help svg { width: 13px; height: 13px; stroke: var(--reg-primary); }
-.field-error { color: var(--reg-error); font-size: .8rem; margin-top: .3rem; }
-.field-error:empty { display: none; }
+        .switch-card{display:flex;align-items:center;gap:14px;border:1.5px solid var(--q-border);border-radius:16px;padding:14px 16px;cursor:pointer}
+        .switch-card .form-check-input{width:3em;height:1.6em;margin:0;flex:none}
+        .switch-card .ic{width:42px;height:42px;border-radius:12px;background:var(--q-gold-50);color:#8a6d10;display:grid;place-items:center;flex:none}
 
-.reg-card .form-control,
-.reg-card input[type="text"],
-.reg-card input[type="email"],
-.reg-card input[type="password"],
-.reg-card input[type="tel"],
-.reg-card input[type="date"],
-.reg-card input[type="number"],
-.reg-card select,
-.reg-card textarea {
-    border-radius: var(--reg-radius-sm) !important;
-    border: 1.5px solid #e2e8f0;
-    padding: .6rem .85rem;
-    font-size: .9rem;
-    transition: border-color .18s, box-shadow .18s;
-    min-height: 44px; width: 100%;
-    background: #fff; color: var(--reg-text);
-}
-.reg-card .form-control:focus,
-.reg-card input:focus,
-.reg-card select:focus,
-.reg-card textarea:focus {
-    border-color: var(--reg-primary) !important;
-    box-shadow: 0 0 0 3px rgba(1,105,111,.12) !important;
-    outline: none;
-}
-.reg-card textarea { min-height: 100px; resize: vertical; }
+        .review{border:1.5px solid var(--q-border);border-radius:16px;overflow:hidden;margin-bottom:14px}
+        .review h3{font-size:.95rem;font-weight:800;margin:0;padding:12px 16px;background:var(--q-bg);display:flex;justify-content:space-between;align-items:center}
+        .review h3 button{border:0;background:none;color:var(--q-primary);font-size:.85rem;font-weight:700}
+        .review dl{display:grid;grid-template-columns:auto 1fr;gap:8px 18px;margin:0;padding:14px 16px;font-size:.93rem}
+        .review dt{color:var(--q-muted);font-weight:500}
+        .review dd{margin:0;font-weight:700}
 
-.memorized-scroll {
-    max-height: 320px; overflow-y: auto;
-    border: 1.5px solid #e2e8f0;
-    border-radius: var(--reg-radius-sm);
-    padding: .75rem .9rem; background: #fafbfc;
-}
-.memorized-scroll::-webkit-scrollbar { width: 5px; }
-.memorized-scroll::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 4px; }
-.memorized-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .nav-bar{display:flex;gap:12px;justify-content:space-between;padding:18px 30px 26px}
+        .nav-bar .btn{min-width:150px}
+        .no-js .nav-bar .btn-prev,.no-js .nav-bar .btn-next{display:none}
+        .no-js .nav-bar .btn-submit{display:inline-block!important}
+        .trust{display:flex;justify-content:center;gap:22px;flex-wrap:wrap;color:var(--q-muted);font-size:.85rem;margin-top:18px}
+        .trust i{color:var(--q-primary)}
+        .reg-footer{text-align:center;color:var(--q-muted);font-size:.85rem;padding:10px 16px 30px}
+        .reg-footer a{color:var(--q-primary);text-decoration:none;font-weight:700}
 
-.reg-submit-card {
-    background: var(--reg-surface);
-    border: 1px solid var(--reg-border);
-    border-radius: var(--reg-radius);
-    box-shadow: var(--reg-shadow);
-    padding: 1.1rem 1.25rem;
-    display: flex; align-items: center;
-    justify-content: space-between;
-    gap: 1rem; flex-wrap: wrap; margin-bottom: 1.5rem;
-}
-.submit-info {
-    display: flex; align-items: center;
-    gap: .6rem; color: var(--reg-muted); font-size: .88rem;
-}
-.submit-info svg { width: 17px; height: 17px; stroke: var(--reg-primary); flex-shrink: 0; }
-.reg-submit-btn {
-    min-width: 180px; min-height: 46px;
-    border-radius: 12px; font-weight: 700;
-    font-size: .95rem; padding: .7rem 1.5rem;
-    background: var(--reg-primary); color: #fff;
-    border: none; cursor: pointer;
-    transition: background .18s, box-shadow .18s, transform .12s;
-    display: flex; align-items: center; gap: .5rem; justify-content: center;
-}
-.reg-submit-btn:hover {
-    background: #0a8a91;
-    box-shadow: 0 4px 16px rgba(1,105,111,.25);
-    transform: translateY(-1px);
-}
-.reg-submit-btn svg { width: 18px; height: 18px; stroke: #fff; }
+        @media (max-width:640px){
+            .reg-hero{padding:20px 0 84px}
+            .reg-hero h1{font-size:1.35rem}
+            .stepper{padding:16px 14px}
+            .step .label{display:none}
+            .panel{padding:22px 18px 4px}
+            .nav-bar{padding:16px 18px 22px}
+            .nav-bar .btn{min-width:0;flex:1}
+        }
+    </style>
+</head>
+<body>
 
-.reg-page-footer {
-    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-    border-radius: var(--reg-radius);
-    padding: 1.5rem 2rem; margin-top: .5rem;
-    color: #e2e8f0;
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 1.25rem; align-items: center;
-}
-.footer-brand { display: flex; align-items: center; gap: 1rem; }
-.footer-logo {
-    width: 44px; height: 44px;
-    background: rgba(255,255,255,0.1);
-    border-radius: 12px;
-    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-}
-.footer-logo svg { width: 22px; height: 22px; stroke: #4fd1c7; }
-.footer-name { font-size: 1rem; font-weight: 800; color: #fff; margin-bottom: .2rem; }
-.footer-desc { font-size: .82rem; color: #94a3b8; margin: 0; }
-.footer-contact { display: flex; flex-direction: column; gap: .6rem; }
-.footer-contact-item {
-    display: flex; align-items: center; gap: .5rem;
-    font-size: .88rem; color: #cbd5e1;
-}
-.footer-contact-item svg { width: 16px; height: 16px; stroke: #4fd1c7; flex-shrink: 0; }
-.footer-contact-item a { color: #4fd1c7; text-decoration: none; font-weight: 600; }
-.footer-contact-item a:hover { text-decoration: underline; }
-.footer-divider {
-    border: none; border-top: 1px solid rgba(255,255,255,0.08);
-    margin: 1.1rem 0 .85rem; grid-column: 1/-1;
-}
-.footer-copy {
-    font-size: .78rem; color: #64748b;
-    text-align: center; margin: 0; grid-column: 1/-1;
-}
-
-@media (max-width: 991.98px) {
-    .reg-page-footer { grid-template-columns: 1fr; }
-    .footer-contact { flex-direction: row; flex-wrap: wrap; }
-}
-@media (max-width: 767.98px) {
-    .reg-page-header { flex-direction: column; align-items: flex-start; gap: .85rem; }
-    .reg-page-header h1 { font-size: 1.15rem; }
-    .reg-card-header { flex-direction: column; align-items: flex-start; }
-    .reg-submit-card { flex-direction: column; align-items: stretch; }
-    .reg-submit-btn { width: 100%; }
-    .memorized-scroll { max-height: 220px; }
-    .reg-page-footer { padding: 1.1rem 1rem; }
-    .footer-brand { flex-direction: column; align-items: flex-start; gap: .6rem; }
-    .footer-contact { flex-direction: column; }
-}
-</style>
-
-<!-- هيدر الصفحة -->
-<div class="reg-page-header">
-    <div class="header-icon">
-        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
-            <circle cx="9" cy="7" r="4"/>
-            <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
-            <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-        </svg>
+<header class="reg-hero q-pattern">
+    <div class="container" style="max-width:860px">
+        <div class="d-flex align-items-center gap-3 mb-3">
+            <div class="q-brand-mark">
+                {% if SITE_LOGO %}<img src="{{ SITE_LOGO.url }}" alt="{{ SITE_NAME }}">{% else %}<i class="fa-solid fa-book-quran"></i>{% endif %}
+            </div>
+            <div class="flex-grow-1">
+                <div class="fw-bold">{{ SITE_NAME }}</div>
+                <small class="text-white-50">التسجيل مفتوح الآن</small>
+            </div>
+            <a href="{% url 'accounts:login' %}" class="login-link"><i class="fa-solid fa-right-to-bracket ms-1"></i> لدي حساب</a>
+        </div>
+        <h1>سجّل ابنك في رحلة حفظ القرآن الكريم 🌙</h1>
+        <p>أربع خطوات بسيطة — وسيتم تسكين ابنك تلقائياً في القاعة المناسبة لسنّه ومستوى حفظه</p>
     </div>
-    <div>
-        <h1>تسجيل طالب جديد في مقرأة تحفيظ القرآن الكريم</h1>
-        <p>أدخل بيانات ولي الأمر والطالب في نموذج واحد — سيتم إنشاء حساب ولي الأمر وربط الطالب به تلقائيًا.</p>
-    </div>
-</div>
+</header>
 
-<!-- نموذج التسجيل -->
-<form method="post">
+<div class="reg-wrap">
+<form method="post" novalidate id="regForm" class="reg-card">
     {% csrf_token %}
-    <div class="row g-4">
 
-        <!-- ════ عمود ولي الأمر ════ -->
-        <div class="col-12 col-lg-5">
-            <div class="reg-card h-100">
-                <div class="reg-card-header">
-                    <h2 class="reg-card-title">
-                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-                            <circle cx="12" cy="7" r="4"/>
-                        </svg>
-                        بيانات ولي الأمر
-                    </h2>
-                    <span class="reg-card-hint">حساب جديد للدخول والمتابعة</span>
+    <nav class="stepper" aria-label="خطوات التسجيل">
+        <div class="step active" data-step="0"><span class="num"><span>1</span></span><span class="label">ولي الأمر</span></div>
+        <div class="step" data-step="1"><span class="num"><span>2</span></span><span class="label">بيانات الطالب</span></div>
+        <div class="step" data-step="2"><span class="num"><span>3</span></span><span class="label">الحفظ</span></div>
+        <div class="step" data-step="3"><span class="num"><span>4</span></span><span class="label">المراجعة</span></div>
+    </nav>
+
+    {% if parent_form.non_field_errors or student_form.non_field_errors %}
+    <div class="px-4 pt-4">
+        <div class="q-alert q-alert-error mb-0"><i class="fa-solid fa-circle-exclamation mt-1"></i>
+            <div>{{ parent_form.non_field_errors }}{{ student_form.non_field_errors }}</div>
+        </div>
+    </div>
+    {% endif %}
+    {% for message in messages %}
+    <div class="px-4 pt-4"><div class="q-alert q-alert-{% if message.tags == 'error' %}error{% else %}{{ message.tags }}{% endif %} mb-0">{{ message }}</div></div>
+    {% endfor %}
+
+    <!-- ① ولي الأمر -->
+    <section class="panel active" data-panel="0">
+        <div class="panel-head">
+            <div class="ic"><i class="fa-solid fa-user-shield"></i></div>
+            <div><h2>بيانات ولي الأمر</h2><p>سيتم إنشاء حساب لك لمتابعة ابنك (الحضور، التقييمات، المستوى)</p></div>
+        </div>
+        <div class="row g-3">
+            <div class="col-sm-6 q-field mb-0">
+                <label class="q-label" for="{{ parent_form.first_name.id_for_label }}">الاسم الأول <span class="req">*</span></label>
+                <div class="q-input-wrap"><i class="fa-regular fa-user q-icon"></i>{{ parent_form.first_name }}</div>
+                <div class="q-error">{{ parent_form.first_name.errors }}</div>
+            </div>
+            <div class="col-sm-6 q-field mb-0">
+                <label class="q-label" for="{{ parent_form.last_name.id_for_label }}">باقي الاسم <span class="req">*</span></label>
+                {{ parent_form.last_name }}
+                <div class="q-error">{{ parent_form.last_name.errors }}</div>
+            </div>
+            <div class="col-sm-6 q-field mb-0">
+                <label class="q-label" for="{{ parent_form.phone.id_for_label }}">رقم الموبايل <span class="req">*</span></label>
+                <div class="q-input-wrap"><i class="fa-solid fa-mobile-screen q-icon"></i>{{ parent_form.phone }}</div>
+                <div class="q-hint">يمكنك تسجيل الدخول به لاحقاً بدلاً من اسم المستخدم</div>
+                <div class="q-error">{{ parent_form.phone.errors }}</div>
+            </div>
+            <div class="col-sm-6 q-field mb-0">
+                <label class="q-label" for="{{ parent_form.username.id_for_label }}">اسم المستخدم <span class="req">*</span></label>
+                <div class="q-input-wrap"><i class="fa-solid fa-at q-icon"></i>{{ parent_form.username }}</div>
+                <div class="q-hint">حروف إنجليزية وأرقام بدون مسافات</div>
+                <div class="q-error">{{ parent_form.username.errors }}</div>
+            </div>
+            <div class="col-sm-6 q-field mb-0">
+                <label class="q-label" for="{{ parent_form.password.id_for_label }}">كلمة المرور <span class="req">*</span></label>
+                <div class="q-input-wrap">
+                    <i class="fa-solid fa-lock q-icon"></i>{{ parent_form.password }}
+                    <button type="button" class="q-toggle-pass" data-toggle="{{ parent_form.password.id_for_label }}" aria-label="إظهار"><i class="fa-regular fa-eye"></i></button>
                 </div>
-                <div class="reg-card-body">
-                    <div class="row g-3">
-                        <div class="col-12 col-sm-6">
-                            <div class="field-block">
-                                <label class="field-label">{{ parent_form.first_name.label }} <span class="required">*</span></label>
-                                {{ parent_form.first_name }}
-                                <div class="field-error">{{ parent_form.first_name.errors }}</div>
-                            </div>
-                        </div>
-                        <div class="col-12 col-sm-6">
-                            <div class="field-block">
-                                <label class="field-label">{{ parent_form.last_name.label }} <span class="required">*</span></label>
-                                {{ parent_form.last_name }}
-                                <div class="field-error">{{ parent_form.last_name.errors }}</div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="field-block">
-                        <label class="field-label">{{ parent_form.username.label }} <span class="required">*</span></label>
-                        {{ parent_form.username }}
-                        <div class="field-help">
-                            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <circle cx="12" cy="12" r="10"/>
-                                <line x1="12" y1="8" x2="12" y2="12"/>
-                                <line x1="12" y1="16" x2="12.01" y2="16"/>
-                            </svg>
-                            يُستخدم لتسجيل الدخول لاحقًا
-                        </div>
-                        <div class="field-error">{{ parent_form.username.errors }}</div>
-                    </div>
-
-                    <div class="field-block">
-                        <label class="field-label">{{ parent_form.phone.label }}</label>
-                        {{ parent_form.phone }}
-                        <div class="field-error">{{ parent_form.phone.errors }}</div>
-                    </div>
-
-                    <div class="field-block">
-                        <label class="field-label">{{ parent_form.password.label }} <span class="required">*</span></label>
-                        {{ parent_form.password }}
-                        <div class="field-error">{{ parent_form.password.errors }}</div>
-                    </div>
-
-                    <div class="field-block">
-                        <label class="field-label">{{ parent_form.password_confirm.label }} <span class="required">*</span></label>
-                        {{ parent_form.password_confirm }}
-                        <div class="field-error">{{ parent_form.password_confirm.errors }}</div>
-                    </div>
-                </div>
+                <div class="pw-meter"><i id="pwBar"></i></div>
+                <div class="q-hint" id="pwHint">6 أحرف على الأقل، ولا تكون أرقاماً فقط</div>
+                <div class="q-error">{{ parent_form.password.errors }}</div>
+            </div>
+            <div class="col-sm-6 q-field mb-0">
+                <label class="q-label" for="{{ parent_form.password_confirm.id_for_label }}">تأكيد كلمة المرور <span class="req">*</span></label>
+                <div class="q-input-wrap"><i class="fa-solid fa-lock q-icon"></i>{{ parent_form.password_confirm }}</div>
+                <div class="q-error">{{ parent_form.password_confirm.errors }}</div>
             </div>
         </div>
+    </section>
 
-        <!-- ════ عمود الطالب ════ -->
-        <div class="col-12 col-lg-7">
-
-            <!-- بيانات الطالب الأساسية -->
-            <div class="reg-card">
-                <div class="reg-card-header">
-                    <h2 class="reg-card-title">
-                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
-                            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
-                        </svg>
-                        بيانات الطالب
-                    </h2>
-                    <span class="reg-card-hint">أدخل البيانات الأساسية بدقة</span>
-                </div>
-                <div class="reg-card-body">
-                    <div class="row g-3">
-                        <div class="col-12 col-md-6">
-                            <div class="field-block">
-                                <label class="field-label">{{ student_form.first_name.label }} <span class="required">*</span></label>
-                                {{ student_form.first_name }}
-                                <div class="field-error">{{ student_form.first_name.errors }}</div>
-                            </div>
-                        </div>
-                        <div class="col-12 col-md-6">
-                            <div class="field-block">
-                                <label class="field-label">الاسم رباعي <span class="required">*</span></label>
-                                {{ student_form.last_name }}
-                                <div class="field-error">{{ student_form.last_name.errors }}</div>
-                            </div>
-                        </div>
-                        <div class="col-12 col-md-6">
-                            <div class="field-block">
-                                <label class="field-label">{{ student_form.date_of_birth.label }} <span class="required">*</span></label>
-                                {{ student_form.date_of_birth }}
-                                <div class="field-error">{{ student_form.date_of_birth.errors }}</div>
-                            </div>
-                        </div>
-                        <div class="col-12 col-md-6">
-                            <div class="field-block">
-                                <label class="field-label">رقم موبايل الطوارئ</label>
-                                {{ student_form.emergency_phone }}
-                                <div class="field-help">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 3.6 1.17h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.76a16 16 0 0 0 6.34 6.34l.96-.96a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7a2 2 0 0 1 1.72 2.03z"/>
-                                    </svg>
-                                    للتواصل السريع في الحالات الطارئة
-                                </div>
-                                <div class="field-error">{{ student_form.emergency_phone.errors }}</div>
-                            </div>
-                        </div>
-                        {# ✅ حُذف: حقل profile_picture — لا توجد صور بعد الآن #}
-                    </div>
-                </div>
-            </div>
-
-            <!-- السور المحفوظة -->
-            <div class="reg-card">
-                <div class="reg-card-header">
-                    <h2 class="reg-card-title">
-                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
-                        </svg>
-                        السور المحفوظة
-                    </h2>
-                    <span class="reg-card-hint">يمكن اختيار أكثر من سورة</span>
-                </div>
-                <div class="reg-card-body">
-                    <div class="field-error mb-2">{{ student_form.memorized_surahs.errors }}</div>
-                    <div class="memorized-scroll">{{ student_form.memorized_surahs }}</div>
-                </div>
-            </div>
-
-            <!-- تفاصيل إضافية -->
-            <div class="reg-card">
-                <div class="reg-card-header">
-                    <h2 class="reg-card-title">
-                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <circle cx="12" cy="12" r="10"/>
-                            <line x1="12" y1="8" x2="12" y2="12"/>
-                            <line x1="12" y1="16" x2="12.01" y2="16"/>
-                        </svg>
-                        تفاصيل إضافية
-                    </h2>
-                    <span class="reg-card-hint">بيانات مساندة للتسكين والمواصلات</span>
-                </div>
-                <div class="reg-card-body">
-                    <div class="row g-3">
-                        <div class="col-12 col-sm-6 d-flex align-items-center">
-                            <div class="form-check">
-                                {{ student_form.uses_bus }}
-                                <label class="form-check-label fw-semibold" for="{{ student_form.uses_bus.id_for_label }}">
-                                    {{ student_form.uses_bus.label }}
-                                </label>
-                            </div>
-                        </div>
-                        <div class="col-12 col-sm-6">
-                            <div class="field-block mb-0">
-                                <label class="field-label">{{ student_form.bus_notes.label }}</label>
-                                {{ student_form.bus_notes }}
-                                <div class="field-error">{{ student_form.bus_notes.errors }}</div>
-                            </div>
-                        </div>
-                        <div class="col-12">
-                            <div class="field-block mb-0">
-                                <label class="field-label">{{ student_form.notes.label }}</label>
-                                {{ student_form.notes }}
-                                <div class="field-error">{{ student_form.notes.errors }}</div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-        </div><!-- /col-lg-7 -->
-    </div><!-- /row -->
-
-    <!-- شريط الإرسال -->
-    <div class="reg-submit-card">
-        <div class="submit-info">
-            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="20 6 9 17 4 12"/>
-            </svg>
-            تأكد من صحة جميع البيانات قبل إتمام التسجيل
+    <!-- ② الطالب -->
+    <section class="panel" data-panel="1">
+        <div class="panel-head">
+            <div class="ic"><i class="fa-solid fa-child-reaching"></i></div>
+            <div><h2>بيانات الطالب</h2><p>العمر المقبول من {{ min_age }} إلى {{ max_age }} سنة</p></div>
         </div>
-        <button type="submit" class="reg-submit-btn">
-            <svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M5 12h14M12 5l7 7-7 7"/>
-            </svg>
-            إتمام التسجيل
-        </button>
+        <div class="row g-3">
+            <div class="col-sm-6 q-field mb-0">
+                <label class="q-label" for="{{ student_form.first_name.id_for_label }}">اسم الطالب <span class="req">*</span></label>
+                <div class="q-input-wrap"><i class="fa-regular fa-user q-icon"></i>{{ student_form.first_name }}</div>
+                <div class="q-error">{{ student_form.first_name.errors }}</div>
+            </div>
+            <div class="col-sm-6 q-field mb-0">
+                <label class="q-label" for="{{ student_form.last_name.id_for_label }}">باقي الاسم (رباعي) <span class="req">*</span></label>
+                {{ student_form.last_name }}
+                <div class="q-error">{{ student_form.last_name.errors }}</div>
+            </div>
+            <div class="col-sm-6 q-field mb-0">
+                <label class="q-label" for="{{ student_form.date_of_birth.id_for_label }}">تاريخ الميلاد <span class="req">*</span></label>
+                {{ student_form.date_of_birth }}
+                <div class="age-chip" id="ageChip"></div>
+                <div class="q-error">{{ student_form.date_of_birth.errors }}</div>
+            </div>
+            <div class="col-sm-6 q-field mb-0">
+                <label class="q-label" for="{{ student_form.emergency_phone.id_for_label }}">رقم طوارئ إضافي</label>
+                <div class="q-input-wrap"><i class="fa-solid fa-phone-volume q-icon"></i>{{ student_form.emergency_phone }}</div>
+                <div class="q-hint">رقم آخر للتواصل السريع (اختياري)</div>
+                <div class="q-error">{{ student_form.emergency_phone.errors }}</div>
+            </div>
+            <div class="col-12">
+                <label class="switch-card" for="{{ student_form.uses_bus.id_for_label }}">
+                    <span class="ic"><i class="fa-solid fa-bus"></i></span>
+                    <span class="flex-grow-1"><strong class="d-block">الاشتراك في خدمة الباص</strong><small class="text-muted">توصيل من وإلى المنزل</small></span>
+                    <span class="form-check form-switch m-0 p-0">{{ student_form.uses_bus }}</span>
+                </label>
+            </div>
+            <div class="col-12 q-field mb-0" id="busNotesWrap">
+                <label class="q-label" for="{{ student_form.bus_notes.id_for_label }}">عنوان التوصيل / ملاحظات الباص <span class="req">*</span></label>
+                <div class="q-input-wrap"><i class="fa-solid fa-location-dot q-icon"></i>{{ student_form.bus_notes }}</div>
+                <div class="q-error">{{ student_form.bus_notes.errors }}</div>
+            </div>
+            <div class="col-12 q-field mb-0">
+                <label class="q-label" for="{{ student_form.notes.id_for_label }}">ملاحظات تحب أن يعرفها المعلم</label>
+                {{ student_form.notes }}
+                <div class="q-error">{{ student_form.notes.errors }}</div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ③ الحفظ -->
+    <section class="panel" data-panel="2">
+        <div class="panel-head">
+            <div class="ic"><i class="fa-solid fa-book-quran"></i></div>
+            <div><h2>ما يحفظه الطالب حالياً</h2><p>اختر السور المحفوظة — على أساسها يتم تحديد القاعة والمستوى. إن لم يحفظ بعد اتركها فارغة.</p></div>
+        </div>
+        {% include "students/_surah_picker.html" with field=student_form.memorized_surahs %}
+    </section>
+
+    <!-- ④ المراجعة -->
+    <section class="panel" data-panel="3">
+        <div class="panel-head">
+            <div class="ic"><i class="fa-solid fa-clipboard-check"></i></div>
+            <div><h2>راجع البيانات قبل الإرسال</h2><p>يمكنك الرجوع لأي خطوة لتعديلها</p></div>
+        </div>
+        <div class="review">
+            <h3>ولي الأمر <button type="button" data-goto="0"><i class="fa-solid fa-pen ms-1"></i>تعديل</button></h3>
+            <dl><dt>الاسم</dt><dd data-r="parent_name">—</dd><dt>الموبايل</dt><dd data-r="phone" dir="ltr" class="text-end">—</dd><dt>اسم المستخدم</dt><dd data-r="username">—</dd></dl>
+        </div>
+        <div class="review">
+            <h3>الطالب <button type="button" data-goto="1"><i class="fa-solid fa-pen ms-1"></i>تعديل</button></h3>
+            <dl><dt>الاسم</dt><dd data-r="student_name">—</dd><dt>العمر</dt><dd data-r="age">—</dd><dt>الباص</dt><dd data-r="bus">—</dd></dl>
+        </div>
+        <div class="review">
+            <h3>الحفظ <button type="button" data-goto="2"><i class="fa-solid fa-pen ms-1"></i>تعديل</button></h3>
+            <dl><dt>السور</dt><dd data-r="surahs">لم يحفظ بعد</dd><dt>أجزاء مكتملة</dt><dd data-r="juz">0</dd></dl>
+        </div>
+        <div class="q-alert q-alert-info"><i class="fa-solid fa-wand-magic-sparkles mt-1"></i>
+            <div>بعد الإرسال سيتم إنشاء حسابك وتسكين الطالب تلقائياً في القاعة المناسبة، وستدخل مباشرة إلى لوحة ولي الأمر.</div>
+        </div>
+    </section>
+
+    <div class="nav-bar">
+        <button type="button" class="btn btn-q-ghost btn-prev" style="visibility:hidden"><i class="fa-solid fa-arrow-right ms-2"></i> السابق</button>
+        <button type="button" class="btn btn-q btn-next">التالي <i class="fa-solid fa-arrow-left me-2"></i></button>
+        <button type="submit" class="btn btn-q btn-submit" style="display:none"><i class="fa-solid fa-check ms-2"></i> إتمام التسجيل</button>
     </div>
 </form>
 
-<!-- فوتر الصفحة -->
-<footer class="reg-page-footer">
-    <div class="footer-brand">
-        <div class="footer-logo">
-            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
-                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
-            </svg>
-        </div>
-        <div>
-            <div class="footer-name">{{ SITE_NAME }}</div>
-            <p class="footer-desc">نحفظ القرآن الكريم بإتقان ورعاية — لكل طالب مسيرته الخاصة</p>
-        </div>
-    </div>
-    <div class="footer-contact">
-        <div class="footer-contact-item">
-            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 3.6 1.17h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.76a16 16 0 0 0 6.34 6.34l.96-.96a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7a2 2 0 0 1 1.72 2.03z"/>
-            </svg>
-            للتسجيل والاستفسار:
-            <a href="tel:{{ SITE_PHONE }}">{{ SITE_PHONE }}</a>
-        </div>
-        {% if SITE_SETTINGS.address %}
-        <div class="footer-contact-item">
-            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/>
-                <circle cx="12" cy="10" r="3"/>
-            </svg>
-            {{ SITE_SETTINGS.address }}
-        </div>
-        {% endif %}
-        {% if SITE_SETTINGS.email %}
-        <div class="footer-contact-item">
-            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
-                <polyline points="22,6 12,13 2,6"/>
-            </svg>
-            <a href="mailto:{{ SITE_SETTINGS.email }}">{{ SITE_SETTINGS.email }}</a>
-        </div>
-        {% endif %}
-    </div>
-    <hr class="footer-divider">
-    <p class="footer-copy">جميع الحقوق محفوظة &copy; {{ SITE_NAME }} — نظام إدارة المقرأة</p>
+<div class="trust">
+    <span><i class="fa-solid fa-shield-halved ms-1"></i> بياناتك محفوظة ولا تُشارك</span>
+    <span><i class="fa-solid fa-mobile-screen ms-1"></i> تابع ابنك من الموبايل</span>
+    <span><i class="fa-solid fa-bolt ms-1"></i> تسكين تلقائي فوري</span>
+</div>
+</div>
+
+<footer class="reg-footer">
+    {% if SITE_PHONE %}للاستفسار: <a href="tel:{{ SITE_PHONE }}" dir="ltr">{{ SITE_PHONE }}</a> · {% endif %}
+    {% if SITE_SETTINGS.address %}{{ SITE_SETTINGS.address }} · {% endif %}
+    © {{ SITE_NAME }}
 </footer>
 
-{% endblock %}
+<script>
+(function () {
+    var MIN_AGE = {{ min_age|default:3 }}, MAX_AGE = {{ max_age|default:15 }};
+    var form = document.getElementById('regForm');
+    var panels = form.querySelectorAll('.panel'), steps = form.querySelectorAll('.step');
+    var prev = form.querySelector('.btn-prev'), next = form.querySelector('.btn-next'), submit = form.querySelector('.btn-submit');
+    var current = 0;
+    var $ = function (n) { return form.querySelector('[name$="-' + n + '"]'); };
+
+    // أرقام عربية → إنجليزية في حقول الهاتف
+    var AR = '٠١٢٣٤٥٦٧٨٩';
+    ['phone', 'emergency_phone'].forEach(function (n) {
+        var el = $(n); if (!el) return;
+        el.addEventListener('input', function () {
+            el.value = el.value.replace(/[٠-٩]/g, function (d) { return AR.indexOf(d); });
+        });
+    });
+
+    function show(i) {
+        current = i;
+        panels.forEach(function (p, k) { p.classList.toggle('active', k === i); });
+        steps.forEach(function (s, k) { s.classList.toggle('active', k === i); s.classList.toggle('done', k < i); });
+        prev.style.visibility = i === 0 ? 'hidden' : 'visible';
+        next.style.display = i === panels.length - 1 ? 'none' : '';
+        submit.style.display = i === panels.length - 1 ? '' : 'none';
+        if (i === panels.length - 1) fillReview();
+        window.scrollTo({ top: form.getBoundingClientRect().top + window.scrollY - 20, behavior: 'smooth' });
+    }
+
+    function setError(el, msg) {
+        var box = el.closest('.q-field') && el.closest('.q-field').querySelector('.q-error');
+        el.classList.toggle('is-invalid', !!msg);
+        if (box) box.textContent = msg || '';
+        return !msg;
+    }
+
+    function calcAge(v) {
+        if (!v) return null;
+        var d = new Date(v), t = new Date();
+        if (isNaN(d)) return null;
+        var a = t.getFullYear() - d.getFullYear();
+        var m = t.getMonth() - d.getMonth();
+        if (m < 0 || (m === 0 && t.getDate() < d.getDate())) a--;
+        return a;
+    }
+
+    function validate(i) {
+        var ok = true;
+        if (i === 0) {
+            ['first_name', 'last_name', 'username', 'phone', 'password', 'password_confirm'].forEach(function (n) {
+                var el = form.querySelectorAll('[data-panel="0"] [name$="-' + n + '"]')[0];
+                if (!el) return;
+                var v = el.value.trim(), msg = '';
+                if (!v) msg = 'هذا الحقل مطلوب';
+                else if (n === 'phone' && !/^\+?\d{8,15}$/.test(v.replace(/[\s-]/g, ''))) msg = 'رقم الموبايل غير صحيح';
+                else if (n === 'username' && /\s/.test(v)) msg = 'بدون مسافات';
+                else if (n === 'password' && v.length < 6) msg = '6 أحرف على الأقل';
+                else if (n === 'password' && /^\d+$/.test(v)) msg = 'لا تجعلها أرقاماً فقط';
+                else if (n === 'password_confirm' && v !== $('password').value) msg = 'كلمتا المرور غير متطابقتين';
+                if (!setError(el, msg)) ok = false;
+            });
+        }
+        if (i === 1) {
+            var p = form.querySelector('[data-panel="1"]');
+            ['first_name', 'last_name', 'date_of_birth'].forEach(function (n) {
+                var el = p.querySelector('[name$="-' + n + '"]'), v = el.value.trim(), msg = '';
+                if (!v) msg = 'هذا الحقل مطلوب';
+                else if (n === 'date_of_birth') {
+                    var a = calcAge(v);
+                    if (a === null) msg = 'تاريخ غير صحيح';
+                    else if (a < MIN_AGE || a > MAX_AGE) msg = 'العمر يجب أن يكون بين ' + MIN_AGE + ' و ' + MAX_AGE + ' سنة';
+                }
+                if (!setError(el, msg)) ok = false;
+            });
+            var bus = $('uses_bus'), notes = $('bus_notes');
+            if (!setError(notes, bus.checked && !notes.value.trim() ? 'اكتب عنوان التوصيل' : '')) ok = false;
+        }
+        steps[i].classList.toggle('has-error', !ok);
+        if (!ok) { var f = panels[i].querySelector('.is-invalid'); if (f) f.focus(); }
+        return ok;
+    }
+
+    next.addEventListener('click', function () { if (validate(current)) show(current + 1); });
+    prev.addEventListener('click', function () { show(current - 1); });
+    form.querySelectorAll('[data-goto]').forEach(function (b) {
+        b.addEventListener('click', function () { show(+b.dataset.goto); });
+    });
+    // Enter ينتقل للخطوة التالية بدل الإرسال المبكر
+    form.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && e.target.tagName === 'INPUT' && current < panels.length - 1) {
+            e.preventDefault(); next.click();
+        }
+    });
+    form.addEventListener('submit', function (e) {
+        for (var i = 0; i < 2; i++) if (!validate(i)) { e.preventDefault(); show(i); return; }
+        submit.disabled = true;
+        submit.innerHTML = '<span class="spinner-border spinner-border-sm ms-2"></span> جارٍ التسجيل…';
+    });
+
+    // العمر الفوري
+    var dob = form.querySelector('[data-panel="1"] [name$="-date_of_birth"]'), chip = document.getElementById('ageChip');
+    function ageChip() {
+        var a = calcAge(dob.value);
+        chip.className = 'age-chip';
+        if (a === null) return;
+        var ok = a >= MIN_AGE && a <= MAX_AGE;
+        chip.classList.add(ok ? 'ok' : 'bad');
+        chip.innerHTML = ok ? '<i class="fa-solid fa-circle-check ms-1"></i> العمر ' + a + ' سنة — ضمن الفئات المقبولة'
+                            : '<i class="fa-solid fa-circle-xmark ms-1"></i> العمر ' + a + ' سنة — خارج الفئات المقبولة (' + MIN_AGE + '–' + MAX_AGE + ')';
+    }
+    dob.addEventListener('change', ageChip); ageChip();
+
+    // الباص
+    var bus = $('uses_bus'), busWrap = document.getElementById('busNotesWrap');
+    function busToggle() { busWrap.style.display = bus.checked ? '' : 'none'; }
+    bus.addEventListener('change', busToggle); busToggle();
+
+    // قوة كلمة المرور
+    var pw = $('password'), bar = document.getElementById('pwBar'), hint = document.getElementById('pwHint');
+    pw.addEventListener('input', function () {
+        var v = pw.value, s = 0;
+        if (v.length >= 6) s++; if (v.length >= 10) s++;
+        if (/[a-zA-Z؀-ۿ]/.test(v) && /\d/.test(v)) s++;
+        if (/[^a-zA-Z0-9؀-ۿ]/.test(v)) s++;
+        var c = ['#dc2626', '#f59e0b', '#84cc16', '#0f766e', '#0f766e'][s], t = ['ضعيفة جداً', 'ضعيفة', 'متوسطة', 'قوية', 'قوية جداً'][s];
+        bar.style.width = (v ? (s + 1) * 20 : 0) + '%'; bar.style.background = c;
+        hint.textContent = v ? 'قوة كلمة المرور: ' + t : '6 أحرف على الأقل، ولا تكون أرقاماً فقط';
+    });
+
+    // تحديث المراجعة
+    var surahInfo = { total: 0, juz: 0 };
+    form.addEventListener('surahs:change', function (e) { surahInfo = e.detail; });
+    function fillReview() {
+        var p0 = form.querySelector('[data-panel="0"]'), p1 = form.querySelector('[data-panel="1"]');
+        var val = function (root, n) { return root.querySelector('[name$="-' + n + '"]').value.trim(); };
+        var set = function (k, v) { form.querySelector('[data-r="' + k + '"]').textContent = v || '—'; };
+        set('parent_name', val(p0, 'first_name') + ' ' + val(p0, 'last_name'));
+        set('phone', val(p0, 'phone')); set('username', val(p0, 'username'));
+        set('student_name', val(p1, 'first_name') + ' ' + val(p1, 'last_name'));
+        var a = calcAge(dob.value); set('age', a === null ? '' : a + ' سنة');
+        set('bus', bus.checked ? 'نعم — ' + $('bus_notes').value : 'لا');
+        var names = Array.prototype.map.call(form.querySelectorAll('.sp-chip input:checked'), function (c) { return c.nextElementSibling.textContent; });
+        set('surahs', names.length ? names.length + ' سورة: ' + names.slice(0, 8).join('، ') + (names.length > 8 ? '…' : '') : 'لم يحفظ بعد');
+        set('juz', String(surahInfo.juz));
+    }
+
+    // كلمة المرور
+    form.querySelectorAll('[data-toggle]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var input = document.getElementById(btn.dataset.toggle), s = input.type === 'password';
+            input.type = s ? 'text' : 'password';
+            btn.querySelector('i').className = s ? 'fa-regular fa-eye-slash' : 'fa-regular fa-eye';
+        });
+    });
+
+    // بعد رجوع الصفحة بأخطاء من السيرفر: افتح أول خطوة فيها خطأ
+    var first = -1;
+    panels.forEach(function (p, k) {
+        var err = Array.prototype.some.call(p.querySelectorAll('.q-error'), function (e) { return e.textContent.trim(); });
+        if (err) { steps[k].classList.add('has-error'); if (first < 0) first = k; }
+        p.querySelectorAll('.q-error').forEach(function (e) {
+            if (e.textContent.trim()) { var f = e.closest('.q-field'); if (f) { var i = f.querySelector('.form-control'); if (i) i.classList.add('is-invalid'); } }
+        });
+    });
+    if (first > 0) show(first);
+})();
+</script>
+</body>
+</html>

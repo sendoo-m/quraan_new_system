@@ -4,6 +4,8 @@ from django.contrib import messages
 from django.views import View
 from django.db.models import Q
 from django.core.paginator import Paginator
+from django.db import transaction
+from django.contrib.auth import login
 
 from accounts.permissions import (
     StaffRequiredMixin,
@@ -18,6 +20,7 @@ from .forms import (
     TransferStudentForm,
     StudentUpdateForm,
     ParentRegisterForm,
+    surahs_grouped_by_juz,
 )
 from .utils import auto_assign_hall, transfer_student
 
@@ -113,6 +116,7 @@ class StudentRegisterView(LoginRequiredMixin, View):
         return render(request, self.template_name, {
             'form':    form,
             'parents': parents,
+            'surah_groups': surahs_grouped_by_juz(),
         })
 
     def post(self, request):
@@ -134,7 +138,9 @@ class StudentRegisterView(LoginRequiredMixin, View):
 
         if not request.user.is_parent and not parent:
             messages.error(request, 'يجب اختيار ولي أمر')
-            return render(request, self.template_name, {'form': form, 'parents': parents})
+            return render(request, self.template_name, {
+                'form': form, 'parents': parents, 'surah_groups': surahs_grouped_by_juz(),
+            })
 
         if form.is_valid():
             student        = form.save(commit=False)
@@ -155,7 +161,10 @@ class StudentRegisterView(LoginRequiredMixin, View):
 
             return redirect('dashboard:parent' if request.user.is_parent else 'students:list')
 
-        return render(request, self.template_name, {'form': form, 'parents': parents})
+        return render(request, self.template_name, {
+            'form': form, 'parents': parents, 'surah_groups': surahs_grouped_by_juz(),
+        })
+
 
 class StudentDetailView(LoginRequiredMixin, View):
 
@@ -273,61 +282,79 @@ class StudentUpdateView(GeneralSupervisorRequiredMixin, View):
 
 
 class PublicRegisterView(View):
+    """صفحة التسجيل العامة: إنشاء حساب ولي الأمر + تسجيل أول طالب في خطوة واحدة"""
     template_name = 'students/public_register.html'
 
+    def _context(self, parent_form, student_form, settings):
+        return {
+            'parent_form':  parent_form,
+            'student_form': student_form,
+            'surah_groups': surahs_grouped_by_juz(),
+            'min_age':      settings.min_age_limit,
+            'max_age':      settings.max_age_limit,
+        }
+
     def get(self, request):
-        if request.user.is_authenticated and not request.user.is_parent:
+        if request.user.is_authenticated:
+            # ولي الأمر المسجل يضيف أبناءه من لوحته، والطاقم يذهب للوحة التحكم
+            if request.user.is_parent:
+                return redirect('students:register')
             return redirect('dashboard')
 
         settings = SiteSettings.get_settings()
         if not settings.allow_registration:
             return render(request, 'students/registration_closed.html')
 
-        parent_form  = ParentRegisterForm()
-        student_form = StudentRegistrationForm()
-
-        return render(request, self.template_name, {
-            'parent_form':  parent_form,
-            'student_form': student_form,
-        })
+        return render(request, self.template_name, self._context(
+            ParentRegisterForm(prefix='parent'), StudentRegistrationForm(prefix='student'), settings
+        ))
 
     def post(self, request):
-        settings = SiteSettings.get_settings()
+        if request.user.is_authenticated:
+            return redirect('dashboard')
 
+        settings = SiteSettings.get_settings()
         if not settings.allow_registration:
             messages.error(request, '❌ التسجيل مغلق حالياً')
             return redirect('home')
 
-        parent_form  = ParentRegisterForm(request.POST)
-        student_form = StudentRegistrationForm(request.POST)
+        # prefix ضروري: النموذجان فيهما first_name/last_name بنفس الاسم،
+        # وبدونه كان اسم ولي الأمر يُستبدل باسم الطالب عند الحفظ
+        parent_form  = ParentRegisterForm(request.POST, prefix='parent')
+        student_form = StudentRegistrationForm(request.POST, prefix='student')
 
         if parent_form.is_valid() and student_form.is_valid():
-            parent = parent_form.save(commit=False)
-            parent.role = User.ROLE_PARENT
-            parent.set_password(parent_form.cleaned_data['password'])
-            parent.save()
+            # كل شيء أو لا شيء: لا نترك حساب ولي أمر بدون طالب إذا فشل الحفظ
+            with transaction.atomic():
+                parent = parent_form.save(commit=False)
+                parent.role = User.ROLE_PARENT
+                parent.set_password(parent_form.cleaned_data['password'])
+                parent.save()
 
-            student = student_form.save(commit=False)
-            student.parent = parent
-            student.status = Student.STATUS_PENDING
-            student.save()
-            student_form.save_m2m()
+                student = student_form.save(commit=False)
+                student.parent = parent
+                student.status = Student.STATUS_PENDING
+                student.save()
+                student_form.save_m2m()
 
-            if settings.auto_assign_halls:
-                auto_assign_hall(student)
+                hall, assign_msg = (None, '')
+                if settings.auto_assign_halls:
+                    hall, assign_msg = auto_assign_hall(student)
 
-            from django.contrib.auth import login
-            login(request, parent)
+            login(request, parent, backend='accounts.backends.UsernameOrPhoneBackend')
             messages.success(
                 request,
                 f'🎉 مرحباً {parent.get_full_name()}! تم تسجيل {student.get_full_name()} بنجاح'
             )
+            if hall:
+                messages.info(request, f'🏫 تم تسكين {student.first_name} في {hall.name}')
+            elif settings.auto_assign_halls:
+                messages.warning(request, f'⏳ {assign_msg} — ستتواصل معكم الإدارة قريباً')
             return redirect('dashboard:parent')
 
-        return render(request, self.template_name, {
-            'parent_form':  parent_form,
-            'student_form': student_form,
-        })
+        return render(request, self.template_name, self._context(
+            parent_form, student_form, settings
+        ))
 
 
 class ManualAssignHallView(GeneralSupervisorRequiredMixin, View):
@@ -362,7 +389,21 @@ class ManualAssignHallView(GeneralSupervisorRequiredMixin, View):
             messages.error(request, 'يجب اختيار قاعة')
             return redirect('students:manual_assign', pk=pk)
 
-        hall     = get_object_or_404(Hall, pk=hall_id)
+        allowed_halls = Hall.objects.filter(is_active=True)
+        if request.user.is_general_supervisor and not request.user.is_general_manager:
+            allowed_halls = allowed_halls.filter(
+                id__in=request.user.hall_assignments.values_list('hall_id', flat=True)
+            )
+        hall = allowed_halls.filter(pk=hall_id).first()
+        if hall is None:
+            messages.error(request, 'هذه القاعة غير متاحة لك')
+            return redirect('students:manual_assign', pk=pk)
+
+        # التسكين اليدوي يتجاوز شروط العمر/الحفظ عمداً، لكن لا يتجاوز السعة
+        if student.hall_id != hall.id and not hall.has_available_seats():
+            messages.error(request, f'❌ {hall.name} مكتملة العدد ({hall.max_students} طالب)')
+            return redirect('students:manual_assign', pk=pk)
+
         old_hall = student.hall.name if student.hall else 'بدون قاعة'
 
         student.hall   = hall

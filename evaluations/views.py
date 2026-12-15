@@ -14,6 +14,12 @@ from .forms import StudentEvaluationForm, DailyFollowUpForm
 # دوال مساعدة
 # ============================================================
 
+def _id_param(value):
+    """قيمة id من الرابط/النموذج: نص أرقام فقط أو '' (يمنع ValueError → خطأ 500)"""
+    value = (value or '').strip()
+    return value if value.isdigit() else ''
+
+
 def get_halls_for_user(user):
     """
     القاعات المسموحة للمستخدم.
@@ -100,7 +106,7 @@ class AddFollowUpView(HallSupervisorRequiredMixin, View):
     def get(self, request):
         halls = self.get_halls_for_user(request.user)
         today = date.today()
-        hall_id = request.GET.get('hall')
+        hall_id = _id_param(request.GET.get('hall'))
         existing = None
 
         if hall_id and halls.filter(pk=hall_id).exists():
@@ -119,8 +125,11 @@ class AddFollowUpView(HallSupervisorRequiredMixin, View):
 
     def post(self, request):
         halls = self.get_halls_for_user(request.user)
-        hall_id = request.POST.get('hall')
+        hall_id = _id_param(request.POST.get('hall'))
         today = date.today()
+        if not hall_id:
+            messages.error(request, 'اختر القاعة أولاً')
+            return redirect('evaluations:add_followup')
         hall = get_object_or_404(halls, pk=hall_id)
 
         existing = DailyFollowUp.objects.filter(
@@ -449,7 +458,7 @@ class AllFollowUpsView(HallSupervisorRequiredMixin, View):
 
     def get(self, request):
         halls = self.get_halls_for_user(request.user)
-        hall_id = request.GET.get('hall')
+        hall_id = _id_param(request.GET.get('hall'))
 
         followups = DailyFollowUp.objects.filter(
             hall__in=halls
@@ -503,7 +512,6 @@ class EditFollowUpView(HallSupervisorRequiredMixin, View):
             updated = form.save(commit=False)
             updated.hall = followup.hall
             updated.date = followup.date
-            updated.created_by = request.user
             updated.save()
 
             messages.success(

@@ -112,18 +112,20 @@ def user_can_access_hall(user, hall):
 def user_can_access_student(user, student):
     if not user.is_authenticated:
         return False
-    if not student.hall_id:
-        return False
     if user.is_general_manager:
         return True
+    if user.is_parent:
+        return student.parent_id == user.id
+    if not student.hall_id:
+        # طالب غير مُسكَّن (في الانتظار / مرفوض):
+        # يراه المشرف العام ليتمكن من تسكينه يدوياً
+        return user.is_general_supervisor
     if user.is_general_supervisor:
         return _is_general_supervisor_for_hall(user, student.hall)
     if user.is_hall_supervisor:
         return student.hall.supervisor_id == user.id
     if user.is_teacher:
         return student.hall.teacher_id == user.id
-    if user.is_parent:
-        return student.parent_id == user.id
     return False
 
 # from django.contrib.auth.mixins import UserPassesTestMixin

@@ -1,4 +1,6 @@
 from datetime import date, datetime
+from django import forms
+from django.db import transaction
 
 from django.contrib import messages
 from django.core.paginator import Paginator
@@ -16,6 +18,26 @@ from .models import StudentAttendance, StaffAttendance
 # ══════════════════════════════════════════
 #  دوال مساعدة عامة
 # ══════════════════════════════════════════
+
+_STUDENT_STATUSES = {c[0] for c in StudentAttendance.STATUS_CHOICES}
+_STAFF_STATUSES = {c[0] for c in StaffAttendance.STATUS_CHOICES}
+
+
+def _parse_time(value):
+    """يحوّل 'HH:MM' إلى time ويتجاهل القيم غير الصالحة بدل خطأ 500"""
+    if not value:
+        return None
+    try:
+        return forms.TimeField().clean(value)
+    except forms.ValidationError:
+        return None
+
+
+def _id_param(value):
+    """قيمة id من الرابط/النموذج: نص أرقام فقط أو '' (يمنع ValueError → خطأ 500)"""
+    value = (value or '').strip()
+    return value if value.isdigit() else ''
+
 
 def parse_date(value, default):
     """
@@ -190,6 +212,7 @@ class TakeAttendanceView(HallSupervisorRequiredMixin, View):
 
         return render(request, self.template_name, context)
 
+    @transaction.atomic
     def post(self, request, hall_id):
         hall = get_object_or_404(
             get_halls_for_user(request.user),
@@ -233,15 +256,18 @@ class TakeAttendanceView(HallSupervisorRequiredMixin, View):
                 ''
             )
 
+            if status not in _STUDENT_STATUSES:
+                status = StudentAttendance.STATUS_ABSENT
+
             StudentAttendance.objects.update_or_create(
                 student=student,
                 date=today,
                 defaults={
                     'hall': hall,
                     'status': status,
-                    'arrival_time': arrival_time,
-                    'departure_time': departure_time,
-                    'notes': notes or '',
+                    'arrival_time': _parse_time(arrival_time),
+                    'departure_time': _parse_time(departure_time),
+                    'notes': (notes or '')[:200],
                     'recorded_by': request.user,
                 }
             )
@@ -380,6 +406,7 @@ class StaffAttendanceMarkView(GeneralSupervisorRequiredMixin, View):
 
         return render(request, 'attendance/staff_mark.html', context)
 
+    @transaction.atomic
     def post(self, request):
         today = date.today()
         target_raw = request.POST.get('date', str(today))
@@ -423,14 +450,17 @@ class StaffAttendanceMarkView(GeneralSupervisorRequiredMixin, View):
                 ''
             )
 
+            if status not in _STAFF_STATUSES:
+                status = StaffAttendance.STATUS_PRESENT
+
             StaffAttendance.objects.update_or_create(
                 staff_id=uid_int,
                 date=target_date,
                 defaults={
                     'status': status,
-                    'check_in': check_in,
-                    'check_out': check_out,
-                    'notes': notes,
+                    'check_in': _parse_time(check_in),
+                    'check_out': _parse_time(check_out),
+                    'notes': notes or '',
                     'recorded_by': request.user,
                 }
             )
@@ -584,7 +614,7 @@ class AttendanceReportView(HallSupervisorRequiredMixin, View):
 
         from_date = parse_date(request.GET.get('from'), first_day)
         to_date = parse_date(request.GET.get('to'), today)
-        hall_id = request.GET.get('hall', '')
+        hall_id = _id_param(request.GET.get('hall', ''))
 
         if from_date > to_date:
             from_date, to_date = to_date, from_date
@@ -650,7 +680,7 @@ class StudentAttendanceSummaryView(HallSupervisorRequiredMixin, View):
 
         from_date = parse_date(request.GET.get('from'), first_day)
         to_date = parse_date(request.GET.get('to'), today)
-        hall_id = request.GET.get('hall', '')
+        hall_id = _id_param(request.GET.get('hall', ''))
         search = request.GET.get('q', '').strip()
 
         if from_date > to_date:
@@ -738,7 +768,7 @@ class DailyAttendanceListView(HallSupervisorRequiredMixin, View):
     def get(self, request):
         today = date.today()
         selected_date = parse_date(request.GET.get('date'), today)
-        hall_id = request.GET.get('hall', '')
+        hall_id = _id_param(request.GET.get('hall', ''))
         status = request.GET.get('status', '')
         search = request.GET.get('q', '')
 
