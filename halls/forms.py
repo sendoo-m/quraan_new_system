@@ -116,6 +116,15 @@ class HallForm(forms.ModelForm):
         self.fields['age_group'].queryset = AgeGroup.objects.filter(is_active=True)
         self.fields['age_group'].empty_label = '— اختر الفئة العمرية —'
 
+        # القاعة الجديدة تتبع الجدول الموحد الافتراضي تلقائياً
+        from .models import ScheduleTemplate
+        self.fields['schedule_template'].queryset = ScheduleTemplate.objects.filter(is_active=True)
+        self.fields['schedule_template'].empty_label = '— جدول خاص بالقاعة —'
+        if not self.instance.pk and not self.is_bound:
+            default = ScheduleTemplate.get_default()
+            if default:
+                self.initial.setdefault('schedule_template', default.pk)
+
         self.fields['general_supervisors'].queryset = User.objects.filter(
             role=User.ROLE_GENERAL_SUPERVISOR,
             is_active=True

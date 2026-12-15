@@ -65,6 +65,15 @@ class Hall(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     # ══════════════════════════════════════════
+    def get_effective_sessions(self):
+        """
+        الحصص الفعلية للقاعة: الجدول الموحد المُسند لها أولاً،
+        وإلا جدولها الخاص القديم — مرتبة بالأيام ثم الوقت.
+        """
+        if self.schedule_template_id:
+            return sort_sessions(self.schedule_template.entries.select_related('subject'))
+        return sort_sessions(self.schedules.select_related('subject'))
+
     def get_current_students_count(self):
         return self.students.filter(status='active').count()
 
@@ -174,12 +183,49 @@ ALL_DAYS = [
 ]
 
 
+# ترتيب الأيام الصحيح (الترتيب الأبجدي للنص يضع الخميس قبل الثلاثاء)
+DAY_ORDER = {key: i for i, (key, _) in enumerate(ALL_DAYS)}
+
+
+def sort_sessions(entries):
+    return sorted(entries, key=lambda e: (DAY_ORDER.get(e.day, 99), e.start_time))
+
+
 class ScheduleTemplate(models.Model):
-    """جدول نموذجي قابل للإسناد لأكثر من قاعة"""
+    """
+    الجدول الموحد: يُنشأ مرة واحدة (الأيام والحصص والمواد) ثم تُضاف إليه القاعات.
+    """
     name        = models.CharField(max_length=100, verbose_name='اسم الجدول')
     description = models.TextField(blank=True, verbose_name='وصف')
     is_active   = models.BooleanField(default=True, verbose_name='نشط')
+    is_default  = models.BooleanField(
+        default=False, verbose_name='الجدول الافتراضي',
+        help_text='يُسند تلقائياً لأي قاعة جديدة',
+    )
     created_at  = models.DateTimeField(auto_now_add=True)
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        if self.is_default:
+            ScheduleTemplate.objects.exclude(pk=self.pk).filter(is_default=True).update(is_default=False)
+
+    @classmethod
+    def get_default(cls):
+        return cls.objects.filter(is_default=True, is_active=True).first()
+
+    def get_periods(self):
+        """
+        الحصص كصفوف: كل وقت (بداية، نهاية) صف، وفيه مادة كل يوم.
+        → [{'start': t, 'end': t, 'cells': {'sunday': entry|None, ...}}]
+        """
+        rows = {}
+        for e in self.entries.select_related('subject'):
+            row = rows.setdefault((e.start_time, e.end_time), {
+                'start': e.start_time, 'end': e.end_time,
+                'cells': {d: None for d, _ in ALL_DAYS},
+            })
+            row['cells'][e.day] = e
+        return [rows[k] for k in sorted(rows)]
 
     def get_halls_count(self):
         return self.halls.count()

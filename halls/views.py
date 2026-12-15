@@ -326,10 +326,7 @@ class AllSchedulesView(StaffRequiredMixin, View):
         timetable = []
 
         for hall in halls:
-            if hall.schedule_template:
-                entries = hall.schedule_template.entries.select_related('subject').order_by('day', 'start_time')
-            else:
-                entries = hall.schedules.select_related('subject').order_by('day', 'start_time')
+            entries = hall.get_effective_sessions()
 
             days_map = {}
 
@@ -359,6 +356,7 @@ class AllSchedulesView(StaffRequiredMixin, View):
                 'active_days': active_days,
                 'total_sch': total,
                 'tmpl': hall.schedule_template,
+                'supervisors': get_general_supervisor_names(hall),
             })
 
         return render(request, 'halls/all_schedules.html', {
@@ -367,6 +365,7 @@ class AllSchedulesView(StaffRequiredMixin, View):
             'all_templates': templates,
             'selected_hall': hall_id,
             'selected_tmpl': tmpl_id,
+            'can_manage_unified': request.user.is_general_manager or request.user.is_general_supervisor,
         })
 
 

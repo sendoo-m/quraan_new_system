@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views
+from . import views, views_unified as uv
 
 app_name = 'halls'
 
@@ -10,6 +10,15 @@ urlpatterns = [
     path('<int:pk>/schedule/',  views.HallScheduleView.as_view(),  name='schedule'),
     path('all-schedules/',      views.AllSchedulesView.as_view(),  name='all_schedules'),  # ✅ جديد
     path('<int:pk>/update/',    views.HallUpdateView.as_view(), name='update'),
+
+    # ══ الجدول الموحد (جدول واحد ← ثم إضافة القاعات) ══
+    path('unified/',                     uv.UnifiedScheduleView.as_view(),  name='unified'),
+    path('unified/new/',                 uv.UnifiedCreateView.as_view(),    name='unified_create'),
+    path('unified/<int:pk>/',            uv.UnifiedScheduleView.as_view(),  name='unified_detail'),
+    path('unified/<int:pk>/grid/',       uv.UnifiedGridSaveView.as_view(),  name='unified_grid'),
+    path('unified/<int:pk>/halls/',      uv.UnifiedHallsSaveView.as_view(), name='unified_halls'),
+    path('unified/<int:pk>/settings/',   uv.UnifiedSettingsView.as_view(),  name='unified_settings'),
+    path('unified/from-hall/<int:hall_pk>/', uv.UnifiedFromHallView.as_view(), name='unified_from_hall'),
 
     # المواد الدراسية ✅
     path('subjects/',                views.SubjectListView.as_view(),    name='subjects'),

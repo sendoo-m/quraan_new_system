@@ -14,6 +14,18 @@
     </div>
 </div>
 
+{% if hall.schedule_template %}
+<div class="alert alert-success rounded-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div><i class="bi bi-calendar3-week ms-1"></i> هذه القاعة تتبع <strong>{{ hall.schedule_template.name }}</strong> — الحصص المعروضة في جداول القاعات تأتي منه، والجدول الخاص أدناه غير مستخدم.</div>
+    <a href="{% url 'halls:unified_detail' hall.schedule_template.pk %}" class="btn btn-success btn-sm">فتح الجدول الموحد</a>
+</div>
+{% else %}
+<div class="alert alert-info rounded-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div><i class="bi bi-lightbulb ms-1"></i> الأفضل: أضف هذه القاعة إلى <strong>الجدول الموحد</strong> بدلاً من إنشاء جدول خاص لكل قاعة.</div>
+    <a href="{% url 'halls:unified' %}" class="btn btn-outline-primary btn-sm">الجدول الموحد</a>
+</div>
+{% endif %}
+
 <div class="row g-4">
     <div class="col-lg-5">
         <div class="page-card p-4">

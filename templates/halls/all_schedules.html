@@ -254,14 +254,20 @@
                             <span>•</span>
                         {% endif %}
                         <span><i class="bi bi-calendar3"></i>{{ item.total_sch }} حصة أسبوعياً</span>
+                        {% if item.supervisors != '—' %}<span>•</span>
+                        <span><i class="bi bi-person-badge"></i>المشرف العام: {{ item.supervisors }}</span>{% endif %}
                     </div>
                 </div>
             </div>
             <div style="display:flex; align-items:center; gap:.6rem; flex-wrap:wrap;">
                 {% if item.tmpl %}
-                <div class="tmpl-badge">
+                <a class="tmpl-badge text-decoration-none" {% if can_manage_unified %}href="{% url 'halls:unified_detail' item.tmpl.pk %}"{% endif %}>
                     <i class="bi bi-layout-text-window-reverse"></i>{{ item.tmpl.name }}
-                </div>
+                </a>
+                {% elif item.total_sch %}
+                <div class="tmpl-badge" style="background:#e0e7ff;color:#3730a3"><i class="bi bi-pin-angle"></i>جدول خاص بالقاعة</div>
+                {% else %}
+                <div class="tmpl-badge" style="background:#f1f5f9;color:#64748b"><i class="bi bi-calendar-x"></i>بدون جدول</div>
                 {% endif %}
                 <div class="hall-sessions-badge">
                     <i class="bi bi-grid-1x2"></i>{{ item.total_sch }} حصة
