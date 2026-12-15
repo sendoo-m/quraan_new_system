@@ -1,0 +1,137 @@
+{% comment %} عرض وسائط متابعة: {% include "evaluations/_media_view.html" with media=fu.media.all %} {% endcomment %}
+{% if media %}
+<div class="mv-wrap">
+  {% for m in media %}
+    {% if m.kind == 'youtube' %}
+    <div class="mv-yt" data-yt="{{ m.youtube_id }}" title="{{ m.title }}">
+      <img src="https://i.ytimg.com/vi/{{ m.youtube_id }}/hqdefault.jpg" alt="" loading="lazy">
+      <span class="mv-play"><i class="bi bi-play-fill"></i></span>
+      {% if m.title %}<span class="mv-cap">{{ m.title }}</span>{% endif %}
+    </div>
+    {% elif m.kind == 'image' %}
+    <a class="mv-img" href="{{ m.image_src }}" target="_blank" rel="noopener">
+      <img src="{{ m.image_src }}" alt="{{ m.title }}" loading="lazy" referrerpolicy="no-referrer">
+      {% if m.title %}<span class="mv-cap">{{ m.title }}</span>{% endif %}
+    </a>
+    {% elif m.kind == 'audio' %}
+    <div class="mv-aud">
+      <div class="mv-aud-t"><i class="bi bi-music-note-beamed"></i> {{ m.title|default:"مقطع صوتي" }}</div>
+      {% if m.drive_id %}
+      <iframe src="https://drive.google.com/file/d/{{ m.drive_id }}/preview" allow="autoplay" loading="lazy"></iframe>
+      {% else %}
+      <audio controls preload="none" src="{{ m.url }}"></audio>
+      {% endif %}
+    </div>
+    {% elif m.kind == 'recitation' %}
+    <div class="rq-player" data-surah="{{ m.surah_number }}" data-from="{{ m.ayah_from }}" data-to="{{ m.ayah_to }}" data-reciter="{{ m.reciter }}">
+      <div class="rq-head">
+        <div><i class="bi bi-book-half"></i> سورة {{ m.surah_name }} <span>الآيات {{ m.ayah_from }}–{{ m.ayah_to }}</span></div>
+        <small>{{ m.title|default:m.reciter_label }}</small>
+      </div>
+      <div class="rq-text">اضغط تشغيل لسماع الآيات آيةً آية</div>
+      <div class="rq-bar"><div></div></div>
+      <div class="rq-ctrl">
+        <button type="button" class="rq-prev" title="السابقة"><i class="bi bi-skip-forward-fill"></i></button>
+        <button type="button" class="rq-toggle" title="تشغيل"><i class="bi bi-play-fill"></i></button>
+        <button type="button" class="rq-next" title="التالية"><i class="bi bi-skip-backward-fill"></i></button>
+        <label>تكرار كل آية
+          <select class="rq-rep"><option>1</option><option selected>3</option><option>5</option><option>10</option></select></label>
+        <label><input type="checkbox" class="rq-loop"> إعادة المقطع</label>
+        <span class="rq-pos"></span>
+      </div>
+    </div>
+    {% endif %}
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if not mv_assets_loaded %}
+<style>
+.mv-wrap{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:10px}
+.mv-yt,.mv-img{position:relative;border-radius:14px;overflow:hidden;background:#0f172a;aspect-ratio:16/9;cursor:pointer;display:block}
+.mv-yt img,.mv-img img{width:100%;height:100%;object-fit:cover;display:block}
+.mv-yt iframe{width:100%;height:100%;border:0;display:block}
+.mv-play{position:absolute;inset:0;margin:auto;width:58px;height:40px;border-radius:12px;background:#dc2626;color:#fff;display:grid;place-items:center;font-size:1.6rem;box-shadow:0 8px 20px rgba(0,0,0,.4)}
+.mv-cap{position:absolute;bottom:0;right:0;left:0;padding:16px 10px 6px;color:#fff;font-size:.8rem;font-weight:700;background:linear-gradient(transparent,rgba(0,0,0,.75))}
+.mv-aud{background:#f5f3ff;border:1px solid #ddd6fe;border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.mv-aud-t{font-weight:700;font-size:.85rem;color:#5b21b6}
+.mv-aud audio{width:100%}.mv-aud iframe{width:100%;height:60px;border:0;border-radius:8px}
+.rq-player{grid-column:1/-1;background:linear-gradient(160deg,#0b3b3c,#0f766e);color:#fff;border-radius:18px;padding:14px 16px}
+.rq-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-weight:800}
+.rq-head span{font-weight:500;opacity:.8;font-size:.85rem;margin-right:6px}.rq-head small{opacity:.75;font-weight:500}
+.rq-text{font-family:'Amiri',serif;font-size:1.55rem;line-height:2.2;text-align:center;background:rgba(255,255,255,.08);border-radius:14px;padding:14px;margin:12px 0 8px;min-height:80px}
+.rq-text .n{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;border:2px solid #f0cf62;color:#f0cf62;font-size:.9rem;font-family:Tajawal,sans-serif;margin:0 6px}
+.rq-bar{height:5px;border-radius:9px;background:rgba(255,255,255,.2);overflow:hidden;margin-bottom:10px}.rq-bar div{height:100%;width:0;background:#f0cf62;transition:width .3s}
+.rq-ctrl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:.82rem}
+.rq-ctrl button{width:42px;height:42px;border-radius:50%;border:0;background:rgba(255,255,255,.15);color:#fff;font-size:1.2rem;display:grid;place-items:center;cursor:pointer}
+.rq-ctrl .rq-toggle{width:52px;height:52px;background:#f0cf62;color:#0b3b3c;font-size:1.6rem}
+.rq-ctrl select{border-radius:8px;border:0;padding:2px 6px;margin-right:4px}
+.rq-pos{margin-right:auto;opacity:.85;font-weight:700}
+</style>
+<script>
+(function () {
+  if (window.__mvInit) return; window.__mvInit = true;
+  var FOLDERS = {husary_muallim:'Husary_Muallim_128kbps', minshawy_teacher:'Minshawy_Teacher_128kbps', husary:'Husary_128kbps', alafasy:'Alafasy_128kbps', abdulbasit:'Abdul_Basit_Murattal_192kbps'};
+  var pad = function (n) { return String(n).padStart(3, '0'); };
+  var toAr = function (n) { return String(n).replace(/\d/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[d]; }); };
+
+  function initAll() {
+    document.querySelectorAll('.mv-yt:not([data-ready])').forEach(function (el) {
+      el.dataset.ready = 1;
+      el.addEventListener('click', function () {
+        el.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + el.dataset.yt + '?autoplay=1&rel=0" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>';
+      });
+    });
+    document.querySelectorAll('.rq-player:not([data-ready])').forEach(setupPlayer);
+  }
+
+  function setupPlayer(el) {
+    el.dataset.ready = 1;
+    var s = +el.dataset.surah, from = +el.dataset.from, to = +el.dataset.to, folder = FOLDERS[el.dataset.reciter] || FOLDERS.husary_muallim;
+    var audio = new Audio(), cur = from, rep = 0, playing = false, texts = null;
+    var $ = function (q) { return el.querySelector(q); };
+    function showText() {
+      var t = texts && texts[cur - from];
+      $('.rq-text').innerHTML = t ? t + ' <span class="n">' + toAr(cur) + '</span>' : 'الآية ' + toAr(cur);
+      $('.rq-pos').textContent = 'الآية ' + cur + ' من ' + from + '–' + to + (rep ? ' — التكرار ' + (rep + 1) : '');
+      $('.rq-bar div').style.width = ((cur - from + 1) / (to - from + 1) * 100) + '%';
+    }
+    function load() { audio.src = 'https://everyayah.com/data/' + folder + '/' + pad(s) + pad(cur) + '.mp3'; showText(); }
+    function play() { playing = true; $('.rq-toggle').innerHTML = '<i class="bi bi-pause-fill"></i>'; audio.play().catch(function () { stop(); $('.rq-text').textContent = 'تعذّر تشغيل الصوت — تحقق من الإنترنت'; }); }
+    function stop() { playing = false; audio.pause(); $('.rq-toggle').innerHTML = '<i class="bi bi-play-fill"></i>'; }
+    audio.addEventListener('ended', function () {
+      var times = +$('.rq-rep').value;
+      if (rep + 1 < times) { rep++; showText(); audio.currentTime = 0; audio.play(); return; }
+      rep = 0;
+      if (cur < to) { cur++; load(); audio.play(); }
+      else if ($('.rq-loop').checked) { cur = from; load(); audio.play(); }
+      else { stop(); cur = from; load(); }
+    });
+    $('.rq-toggle').onclick = function () {
+      if (playing) { stop(); return; }
+      if (!audio.src) load();
+      play();
+      if (!texts) fetchText();
+    };
+    $('.rq-next').onclick = function () { if (cur < to) { cur++; rep = 0; load(); if (playing) audio.play(); } };
+    $('.rq-prev').onclick = function () { if (cur > from) { cur--; rep = 0; load(); if (playing) audio.play(); } };
+    function fetchText() {
+      texts = [];
+      fetch('https://api.alquran.cloud/v1/surah/' + s + '/quran-uthmani?offset=' + (from - 1) + '&limit=' + (to - from + 1))
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          texts = d.data.ayahs.map(function (a) {
+            var t = a.text;
+            if (s !== 1 && s !== 9 && a.numberInSurah === 1) t = t.replace(/^﻿?بِسْمِ\s\S+\s\S+\s\S+\s?/, '');  // البسملة في أول السورة
+            return t;
+          });
+          showText();
+        }).catch(function () {});
+    }
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initAll); else initAll();
+  window.mvInit = initAll;
+})();
+</script>
+{% endif %}

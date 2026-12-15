@@ -12,6 +12,7 @@ class SiteSettingsForm(forms.ModelForm):
             'min_age_months', 'age_reference_date', 'max_age_limit', 'classification_last_juz',
             'attendance_start_time', 'late_threshold_minutes',
             'facebook', 'whatsapp',
+            'media_cloud_name', 'media_upload_preset',
         ]
         widgets = {
             'name':        forms.TextInput(attrs={'class': 'form-control'}),
@@ -30,6 +31,8 @@ class SiteSettingsForm(forms.ModelForm):
             'late_threshold_minutes': forms.NumberInput(attrs={'class': 'form-control'}),
             'facebook':  forms.URLInput(attrs={'class': 'form-control'}),
             'whatsapp':  forms.TextInput(attrs={'class': 'form-control'}),
+            'media_cloud_name':    forms.TextInput(attrs={'class': 'form-control', 'dir': 'ltr', 'placeholder': 'مثال: dxyz123ab'}),
+            'media_upload_preset': forms.TextInput(attrs={'class': 'form-control', 'dir': 'ltr', 'placeholder': 'مثال: quraan_unsigned'}),
         }
 
     def __init__(self, *args, **kwargs):

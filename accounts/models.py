@@ -125,6 +125,10 @@ class SiteSettings(models.Model):
     attendance_start_time = models.TimeField(default='08:00', verbose_name='وقت بداية الحضور')
     late_threshold_minutes = models.PositiveIntegerField(default=15, verbose_name='دقائق التأخير')
 
+    # رفع الصور والصوت مباشرة من المتصفح إلى Cloudinary (مجاني) — لا يُستهلك شيء من مساحة الموقع
+    media_cloud_name    = models.CharField(max_length=80, blank=True, verbose_name='Cloudinary — Cloud name')
+    media_upload_preset = models.CharField(max_length=80, blank=True, verbose_name='Cloudinary — Upload preset (Unsigned)')
+
     facebook = models.URLField(blank=True, verbose_name='فيسبوك')
     whatsapp = models.CharField(max_length=20, blank=True, verbose_name='واتساب')
 

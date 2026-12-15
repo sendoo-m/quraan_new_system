@@ -127,7 +127,7 @@ class ParentDashboard(ParentRequiredMixin, View):
 
             followups = DailyFollowUp.objects.filter(
                 hall=child.hall
-            ).order_by('-date')[:5] if child.hall else []
+            ).prefetch_related('media').order_by('-date')[:5] if child.hall else []
 
             children_data.append({
                 'student': child,
@@ -224,7 +224,7 @@ class ParentStudentReportView(ParentRequiredMixin, View):
 
         followups = DailyFollowUp.objects.filter(
             hall=child.hall
-        ).order_by('-date') if child.hall else []
+        ).prefetch_related('media').order_by('-date') if child.hall else []
 
         context = {
             'child': child,

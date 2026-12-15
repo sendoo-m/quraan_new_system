@@ -570,6 +570,7 @@
                             <span>{{ fu.extra_notes }}</span>
                         </div>
                         {% endif %}
+                        {% include "evaluations/_media_view.html" with media=fu.media.all %}
                     </div>
                     {% endfor %}
                 {% else %}

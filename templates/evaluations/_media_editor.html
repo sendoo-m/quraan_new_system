@@ -1,0 +1,232 @@
+<!-- محرر وسائط المتابعة: يوتيوب، صور، صوت، تلاوة للحفظ — لا يُرفع شيء على سيرفر الموقع -->
+<style>
+.me-box{border:1.5px dashed #cbd5e1;border-radius:18px;padding:16px;background:#f8fafc;margin-top:6px}
+.me-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.me-tab{border:1.5px solid #e2e8f0;background:#fff;border-radius:999px;padding:7px 14px;font-weight:700;font-size:.85rem;cursor:pointer;color:#475569}
+.me-tab.active{background:#0f766e;border-color:#0f766e;color:#fff}
+.me-pane{display:none}.me-pane.active{display:block}
+.me-row{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch}
+.me-row>*{flex:1;min-width:150px}
+.me-hint{font-size:.78rem;color:#64748b;margin-top:6px;line-height:1.6}
+.me-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-top:14px}
+.me-item{background:#fff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;position:relative;font-size:.8rem}
+.me-item .th{height:100px;background:#0f172a center/cover no-repeat;display:grid;place-items:center;color:#fff;font-size:2rem}
+.me-item .th.rec{background:linear-gradient(135deg,#0f766e,#0b3b3c)}
+.me-item .th.aud{background:linear-gradient(135deg,#7c3aed,#4c1d95)}
+.me-item .cap{padding:8px 10px;font-weight:700;line-height:1.4}
+.me-item .cap input{width:100%;border:1px solid #e2e8f0;border-radius:8px;padding:3px 6px;font-size:.78rem;margin-top:4px}
+.me-item .x{position:absolute;top:6px;left:6px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;cursor:pointer}
+.me-progress{height:6px;border-radius:9px;background:#e2e8f0;overflow:hidden;margin-top:8px;display:none}
+.me-progress>div{height:100%;width:0;background:#0f766e;transition:width .2s}
+.rec-btn{display:inline-flex;align-items:center;gap:8px}
+.rec-dot{width:10px;height:10px;border-radius:50%;background:#dc2626;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.2}}
+</style>
+
+<div class="me-box" id="mediaEditor">
+  <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+    <div class="fw-bold"><i class="bi bi-collection-play text-success"></i> وسائط المتابعة <span class="text-muted fw-normal small">— تظهر لولي الأمر مع المتابعة</span></div>
+    <span class="badge bg-light text-dark border" id="meCount">0</span>
+  </div>
+  <div class="me-tabs">
+    <button type="button" class="me-tab active" data-pane="yt"><i class="bi bi-youtube text-danger"></i> فيديو يوتيوب</button>
+    <button type="button" class="me-tab" data-pane="img"><i class="bi bi-images"></i> صور</button>
+    <button type="button" class="me-tab" data-pane="aud"><i class="bi bi-mic"></i> مقطع صوتي</button>
+    <button type="button" class="me-tab" data-pane="rec"><i class="bi bi-book"></i> تلاوة للحفظ</button>
+  </div>
+
+  <div class="me-pane active" data-pane="yt">
+    <div class="me-row">
+      <input type="url" class="form-control" id="ytUrl" placeholder="الصق رابط فيديو يوتيوب (عادي أو Shorts)" dir="ltr">
+      <button type="button" class="btn btn-danger" id="ytAdd" style="flex:0 0 auto"><i class="bi bi-plus-lg"></i> إضافة</button>
+    </div>
+    <div class="me-hint">ارفع الفيديو على قناة المقرأة في يوتيوب (يمكن جعله «غير مدرج» Unlisted) ثم الصق رابطه هنا — يُعرض داخل النظام بدون أي مساحة على الموقع.</div>
+  </div>
+
+  <div class="me-pane" data-pane="img">
+    {% if cloud_name and upload_preset %}
+    <label class="btn btn-success"><i class="bi bi-cloud-arrow-up"></i> اختر صوراً من الجهاز
+      <input type="file" accept="image/*" multiple hidden id="imgFiles"></label>
+    <div class="me-progress" id="imgProg"><div></div></div>
+    <div class="me-hint">تُصغَّر الصورة تلقائياً ثم تُرفع مباشرة إلى Cloudinary (مساحة مجانية 25 جيجا) — لا تُحفظ على سيرفر الموقع.</div>
+    <hr class="my-2"><div class="small fw-bold mb-1">أو الصق رابط صورة</div>
+    {% else %}
+    <div class="alert alert-warning py-2 small mb-2"><i class="bi bi-info-circle"></i> لتفعيل رفع الصور من الجهاز مباشرة: أضف بيانات Cloudinary المجانية في <b>الإعدادات العامة ← بيانات المقرأة</b>. حتى ذلك الحين الصق رابط الصورة.</div>
+    {% endif %}
+    <div class="me-row">
+      <input type="url" class="form-control" id="imgUrl" placeholder="رابط صورة من Google Drive أو أي موقع (https://...)" dir="ltr">
+      <button type="button" class="btn btn-outline-success" id="imgAdd" style="flex:0 0 auto"><i class="bi bi-plus-lg"></i> إضافة</button>
+    </div>
+    <div class="me-hint">من Google Drive: كليك يمين على الصورة ← مشاركة ← «أي شخص لديه الرابط» ← نسخ الرابط.</div>
+  </div>
+
+  <div class="me-pane" data-pane="aud">
+    {% if cloud_name and upload_preset %}
+    <div class="d-flex gap-2 flex-wrap">
+      <button type="button" class="btn btn-outline-danger rec-btn" id="recBtn"><i class="bi bi-mic-fill"></i> <span>تسجيل صوتي الآن</span></button>
+      <label class="btn btn-outline-primary mb-0"><i class="bi bi-file-earmark-music"></i> رفع ملف صوتي
+        <input type="file" accept="audio/*" hidden id="audFile"></label>
+    </div>
+    <div class="me-progress" id="audProg"><div></div></div>
+    <div class="me-hint">سجّل تلاوة المعلم أو نطق الآيات بصوته من الموبايل مباشرة، أو ارفع ملفاً صوتياً — يُرفع على Cloudinary.</div>
+    <hr class="my-2"><div class="small fw-bold mb-1">أو الصق رابط مقطع</div>
+    {% endif %}
+    <div class="me-row">
+      <input type="url" class="form-control" id="audUrl" placeholder="رابط ملف صوتي (Google Drive أو mp3 مباشر)" dir="ltr">
+      <button type="button" class="btn btn-outline-primary" id="audAdd" style="flex:0 0 auto"><i class="bi bi-plus-lg"></i> إضافة</button>
+    </div>
+  </div>
+
+  <div class="me-pane" data-pane="rec">
+    <div class="me-row">
+      <select class="form-select" id="recSurah"></select>
+      <input type="number" class="form-control" id="recFrom" min="1" placeholder="من آية" style="max-width:110px">
+      <input type="number" class="form-control" id="recTo" min="1" placeholder="إلى آية" style="max-width:110px">
+    </div>
+    <div class="me-row mt-2">
+      <select class="form-select" id="recReciter">{% for k, l in reciters %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select>
+      <button type="button" class="btn btn-success" id="recAdd" style="flex:0 0 auto"><i class="bi bi-plus-lg"></i> إضافة التلاوة</button>
+    </div>
+    <div class="me-hint">يظهر لولي الأمر مشغّل آية بآية مع نص الآية وإمكانية تكرار كل آية (3/5/10 مرات) — «المصحف المعلم» يقرأ الآية ثم يترك وقتاً ليرددها الطفل. التلاوات من خوادم القرآن العامة ولا تستهلك أي مساحة.</div>
+  </div>
+
+  <div class="me-list" id="meList"></div>
+  <div id="meInputs"></div>
+</div>
+
+<script>
+(function () {
+  var CLOUD = '{{ cloud_name|escapejs }}', PRESET = '{{ upload_preset|escapejs }}';
+  var SURAHS = {{ surahs_json|safe }};
+  var RECITERS = {}; {% for k, l in reciters %}RECITERS['{{ k }}'] = '{{ l|escapejs }}';{% endfor %}
+  var items = {{ media_json|safe }};
+  var root = document.getElementById('mediaEditor');
+  var list = root.querySelector('#meList'), inputs = root.querySelector('#meInputs');
+  var surahName = function (n) { var s = SURAHS.find(function (x) { return x[0] == n; }); return s ? s[1] : ''; };
+
+  root.querySelectorAll('.me-tab').forEach(function (t) {
+    t.addEventListener('click', function () {
+      root.querySelectorAll('.me-tab').forEach(function (x) { x.classList.toggle('active', x === t); });
+      root.querySelectorAll('.me-pane').forEach(function (p) { p.classList.toggle('active', p.dataset.pane === t.dataset.pane); });
+    });
+  });
+
+  function ytId(u) { var m = /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/.exec(u || ''); return m && m[1]; }
+  function driveId(u) { var m = /drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:.*&)?id=|thumbnail\?id=)([A-Za-z0-9_-]{20,})/.exec(u || ''); return m && m[1]; }
+  function esc(s) { var d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
+
+  function render() {
+    list.innerHTML = ''; inputs.innerHTML = '';
+    items.forEach(function (it, i) {
+      var th = '', label = '';
+      if (it.kind === 'youtube') { th = '<div class="th" style="background-image:url(https://i.ytimg.com/vi/' + ytId(it.url) + '/mqdefault.jpg)"><i class="bi bi-play-circle-fill"></i></div>'; label = 'فيديو'; }
+      else if (it.kind === 'image') { var d = driveId(it.url); th = '<div class="th" style="background-image:url(\'' + (d ? 'https://drive.google.com/thumbnail?id=' + d + '&sz=w400' : it.url) + '\')"></div>'; label = 'صورة'; }
+      else if (it.kind === 'audio') { th = '<div class="th aud"><i class="bi bi-music-note-beamed"></i></div>'; label = 'مقطع صوتي'; }
+      else { th = '<div class="th rec"><i class="bi bi-book-half"></i></div>'; label = 'سورة ' + surahName(it.surah) + ' (' + it.from + '–' + it.to + ')'; }
+      var el = document.createElement('div'); el.className = 'me-item';
+      el.innerHTML = th + '<button type="button" class="x" title="حذف">&times;</button><div class="cap">' + esc(label) +
+        '<input placeholder="عنوان (اختياري)" value="' + esc(it.title) + '"></div>';
+      el.querySelector('.x').onclick = function () { items.splice(i, 1); render(); };
+      el.querySelector('input').oninput = function (e) { it.title = e.target.value; sync(); };
+      list.appendChild(el);
+    });
+    sync();
+    root.querySelector('#meCount').textContent = items.length;
+  }
+  function sync() {
+    inputs.innerHTML = '';
+    items.forEach(function (it) {
+      ['kind', 'url', 'title', 'surah', 'from', 'to', 'reciter'].forEach(function (k) {
+        var h = document.createElement('input'); h.type = 'hidden'; h.name = 'media_' + k; h.value = it[k] == null ? '' : it[k]; inputs.appendChild(h);
+      });
+    });
+  }
+  function add(it) { items.push(it); render(); }
+
+  root.querySelector('#ytAdd').onclick = function () {
+    var u = root.querySelector('#ytUrl'); if (!ytId(u.value)) { alert('رابط يوتيوب غير صحيح'); return; }
+    add({ kind: 'youtube', url: u.value.trim(), title: '' }); u.value = '';
+  };
+  function addLink(kind, inputId) {
+    var u = root.querySelector(inputId), v = u.value.trim();
+    if (!/^https:\/\//.test(v)) { alert('الرابط يجب أن يبدأ بـ https://'); return; }
+    add({ kind: kind, url: v, title: '' }); u.value = '';
+  }
+  root.querySelector('#imgAdd').onclick = function () { addLink('image', '#imgUrl'); };
+  root.querySelector('#audAdd').onclick = function () { addLink('audio', '#audUrl'); };
+
+  // —— التلاوة ——
+  var sSel = root.querySelector('#recSurah');
+  SURAHS.forEach(function (s) { var o = document.createElement('option'); o.value = s[0]; o.textContent = s[0] + '. ' + s[1] + ' (' + s[2] + ' آية)'; sSel.appendChild(o); });
+  function surahChanged() { var s = SURAHS.find(function (x) { return x[0] == sSel.value; }); root.querySelector('#recFrom').value = 1; root.querySelector('#recTo').value = s ? s[2] : 1; root.querySelector('#recTo').max = root.querySelector('#recFrom').max = s ? s[2] : 1; }
+  sSel.onchange = surahChanged; surahChanged();
+  root.querySelector('#recAdd').onclick = function () {
+    var s = SURAHS.find(function (x) { return x[0] == sSel.value; });
+    var a = Math.max(1, Math.min(+root.querySelector('#recFrom').value || 1, s[2])), b = Math.max(1, Math.min(+root.querySelector('#recTo').value || s[2], s[2]));
+    if (a > b) { var t = a; a = b; b = t; }
+    add({ kind: 'recitation', surah: s[0], from: a, to: b, reciter: root.querySelector('#recReciter').value, title: '' });
+  };
+
+  // —— الرفع إلى Cloudinary مباشرة من المتصفح ——
+  function upload(fileOrBlob, type, prog) {
+    return new Promise(function (resolve, reject) {
+      var fd = new FormData(); fd.append('file', fileOrBlob); fd.append('upload_preset', PRESET); fd.append('folder', 'quraan');
+      var x = new XMLHttpRequest(); x.open('POST', 'https://api.cloudinary.com/v1_1/' + CLOUD + '/' + type + '/upload');
+      var bar = prog.querySelector('div'); prog.style.display = 'block'; bar.style.width = '0';
+      x.upload.onprogress = function (e) { if (e.lengthComputable) bar.style.width = (e.loaded / e.total * 100) + '%'; };
+      x.onload = function () { prog.style.display = 'none'; try { var r = JSON.parse(x.responseText); r.secure_url ? resolve(r.secure_url) : reject(r.error && r.error.message); } catch (e) { reject('فشل الرفع'); } };
+      x.onerror = function () { prog.style.display = 'none'; reject('تعذّر الاتصال'); };
+      x.send(fd);
+    });
+  }
+  function shrink(file) {   // تصغير الصورة إلى 1600px وجودة 82%
+    return new Promise(function (resolve) {
+      var img = new Image(), url = URL.createObjectURL(file);
+      img.onload = function () {
+        var k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        c.toBlob(function (b) { resolve(b || file); }, 'image/jpeg', 0.82);
+      };
+      img.onerror = function () { resolve(file); }; img.src = url;
+    });
+  }
+  var imgFiles = root.querySelector('#imgFiles');
+  if (imgFiles) imgFiles.onchange = async function () {
+    for (var f of Array.from(imgFiles.files)) {
+      try { add({ kind: 'image', url: await upload(await shrink(f), 'image', root.querySelector('#imgProg')), title: '' }); }
+      catch (e) { alert('تعذّر رفع ' + f.name + ': ' + e); }
+    }
+    imgFiles.value = '';
+  };
+  var audFile = root.querySelector('#audFile');
+  if (audFile) audFile.onchange = async function () {
+    var f = audFile.files[0]; if (!f) return;
+    if (f.size > 15 * 1024 * 1024) { alert('الملف أكبر من 15 ميجا'); return; }
+    try { add({ kind: 'audio', url: await upload(f, 'video', root.querySelector('#audProg')), title: f.name.replace(/\.[^.]+$/, '') }); }
+    catch (e) { alert('تعذّر الرفع: ' + e); }
+    audFile.value = '';
+  };
+  var recBtn = root.querySelector('#recBtn'), rec = null, chunks = [];
+  if (recBtn) recBtn.onclick = async function () {
+    if (rec && rec.state === 'recording') { rec.stop(); return; }
+    if (!navigator.mediaDevices || !window.MediaRecorder) { alert('المتصفح لا يدعم التسجيل — استخدم رفع ملف'); return; }
+    try {
+      var stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      rec = new MediaRecorder(stream); chunks = [];
+      rec.ondataavailable = function (e) { chunks.push(e.data); };
+      rec.onstop = async function () {
+        stream.getTracks().forEach(function (t) { t.stop(); });
+        recBtn.innerHTML = '<i class="bi bi-mic-fill"></i> <span>تسجيل صوتي الآن</span>';
+        var blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
+        try { add({ kind: 'audio', url: await upload(blob, 'video', root.querySelector('#audProg')), title: 'تسجيل صوتي' }); }
+        catch (e) { alert('تعذّر رفع التسجيل: ' + e); }
+      };
+      rec.start();
+      recBtn.innerHTML = '<span class="rec-dot"></span> <span>إيقاف وحفظ التسجيل</span>';
+    } catch (e) { alert('لم يُسمح باستخدام الميكروفون'); }
+  };
+
+  render();
+})();
+</script>

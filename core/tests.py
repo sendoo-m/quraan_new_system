@@ -410,3 +410,55 @@ class RegistrationRulesTests(BaseData):
         p2.refresh_from_db()
         self.assertFalse(p2.is_active)
         self.assertTrue(self.parent.children.filter(first_name='مريم').exists())
+
+
+class FollowUpMediaTests(BaseData):
+    """وسائط المتابعة: روابط فقط (يوتيوب/درايف/Cloudinary) وتلاوات — لا رفع على سيرفر الموقع."""
+
+    def test_parse_and_save_and_parent_sees_it(self):
+        from django.http import QueryDict
+        from evaluations.media import parse_media, save_media
+        from evaluations.models import DailyFollowUp
+        q = QueryDict(mutable=True)
+        for k, vals in {
+            'media_kind': ['youtube', 'youtube', 'image', 'audio', 'recitation', 'image'],
+            'media_url': ['https://youtu.be/dQw4w9WgXcQ', 'https://example.com/x', 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz/view?usp=sharing',
+                          'https://res.cloudinary.com/demo/video/upload/a.webm', '', 'http://insecure.com/a.jpg'],
+            'media_title': ['درس', '', 'لوحة', 'تسجيل', '', ''],
+            'media_surah': ['', '', '', '', '67', ''],
+            'media_from': ['', '', '', '', '1', ''],
+            'media_to': ['', '', '', '', '999', ''],
+            'media_reciter': ['', '', '', '', 'husary_muallim', ''],
+        }.items():
+            q.setlist(k, vals)
+        items, errors = parse_media(q)
+        self.assertEqual([i['kind'] for i in items], ['youtube', 'image', 'audio', 'recitation'])
+        self.assertEqual(len(errors), 2)
+        self.assertEqual(items[3]['ayah_to'], 30)       # سورة الملك 30 آية
+        fu = DailyFollowUp.objects.create(hall=self.hall, homework='حفظ', created_by=self.hs)
+        save_media(fu, items)
+        self.assertEqual(fu.media.count(), 4)
+        img = fu.media.get(kind='image')
+        self.assertIn('drive.google.com/thumbnail?id=1AbCdEfGhIjKlMnOpQrStUvWxYz', img.image_src)
+
+        child = Student.objects.create(first_name='يحيى', last_name='ب', parent=self.parent,
+                                       date_of_birth=years_ago(7), hall=self.hall, status=Student.STATUS_ACTIVE)
+        self.client.force_login(self.parent)
+        r = self.client.get(reverse('dashboard:parent'))
+        self.assertContains(r, 'data-yt="dQw4w9WgXcQ"')
+        self.assertContains(r, 'rq-player')
+        self.assertContains(r, 'res.cloudinary.com/demo/video/upload/a.webm')
+
+    def test_supervisor_saves_media_with_followup(self):
+        self.client.force_login(self.hs)
+        r = self.client.get(reverse('evaluations:add_followup') + f'?hall={self.hall.pk}')
+        self.assertContains(r, 'mediaEditor')
+        self.client.post(reverse('evaluations:add_followup'), {
+            'hall': self.hall.pk, 'homework': 'مراجعة', 'memorization_task': '', 'extra_notes': '',
+            'media_kind': ['recitation'], 'media_url': [''], 'media_title': ['ورد اليوم'],
+            'media_surah': ['78'], 'media_from': ['1'], 'media_to': ['16'], 'media_reciter': ['alafasy'],
+        })
+        from evaluations.models import DailyFollowUp
+        fu = DailyFollowUp.objects.get(hall=self.hall)
+        m = fu.media.get()
+        self.assertEqual((m.surah_number, m.ayah_from, m.ayah_to, m.reciter), (78, 1, 16, 'alafasy'))

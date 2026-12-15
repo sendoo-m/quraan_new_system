@@ -126,6 +126,22 @@
                     <div class="text-danger small mt-1">{{ form.late_threshold_minutes.errors }}</div>
                 </div>
 
+                <div class="col-12">
+                    <div class="border rounded-4 p-3" style="background:#f8fafc">
+                        <div class="fw-bold mb-1"><i class="bi bi-cloud-arrow-up text-success"></i> رفع الصور والتسجيلات الصوتية (اختياري — مجاني)</div>
+                        <div class="small text-muted mb-2" style="line-height:1.8">
+                            الصور والصوت تُرفع من متصفح المشرف مباشرة إلى <b>Cloudinary</b> (25 جيجا مجاناً) فلا تستهلك شيئاً من مساحة PythonAnywhere.
+                            الإعداد مرة واحدة: ① سجّل في cloudinary.com ② انسخ <b>Cloud name</b> من الصفحة الرئيسية
+                            ③ Settings ← Upload ← Upload presets ← Add upload preset ← اجعل Signing mode = <b>Unsigned</b> واحفظ ثم انسخ اسمه.
+                            بدون هذا الإعداد يمكن لصق روابط الصور من Google Drive. الفيديو دائماً على يوتيوب.
+                        </div>
+                        <div class="row g-2">
+                            <div class="col-md-6"><label class="form-label small fw-semibold">{{ form.media_cloud_name.label }}</label>{{ form.media_cloud_name }}</div>
+                            <div class="col-md-6"><label class="form-label small fw-semibold">{{ form.media_upload_preset.label }}</label>{{ form.media_upload_preset }}</div>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="col-md-6">
                     <label class="form-label fw-semibold">{{ form.facebook.label }}</label>
                     {{ form.facebook }}
