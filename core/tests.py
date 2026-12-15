@@ -197,3 +197,138 @@ class DashboardUrlTests(BaseData):
         self.client.force_login(self.parent)
         r = self.client.get('/dashboard/')
         self.assertRedirects(r, reverse('dashboard:parent'), fetch_redirect_response=False)
+
+
+class UnifiedScheduleTests(BaseData):
+    """الجدول الموحد: إنشاء، حفظ الحصص، اختيار القاعات، الصلاحيات."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.quran = Subject.objects.create(name='حفظ')
+        cls.tajweed = Subject.objects.create(name='تجويد')
+        cls.hall2 = Hall.objects.create(name='قاعة 2', location='ب', age_group=cls.group)
+        GeneralSupervisorHallAssignment.objects.create(hall=cls.hall2, supervisor=cls.gs2)
+
+    def grid(self, tmpl, rows):
+        data = {'start': [], 'end': [], 'cell_sunday': [], 'cell_tuesday': [], 'cell_thursday': []}
+        for start, end, sun, tue, thu in rows:
+            data['start'].append(start); data['end'].append(end)
+            data['cell_sunday'].append(sun); data['cell_tuesday'].append(tue); data['cell_thursday'].append(thu)
+        return self.client.post(reverse('halls:unified_grid', args=[tmpl.pk]), data)
+
+    def test_full_flow_and_ordering(self):
+        self.client.force_login(self.manager)
+        self.client.post(reverse('halls:unified_create'), {'name': 'الموحد'})
+        tmpl = ScheduleTemplate.objects.get(name='الموحد')
+        q, t = str(self.quran.pk), str(self.tajweed.pk)
+        self.grid(tmpl, [('17:00', '17:45', t, t, ''), ('16:00', '16:45', q, q, q)])
+        self.assertEqual(tmpl.entries.count(), 5)
+        periods = tmpl.get_periods()
+        self.assertEqual([str(p['start'])[:5] for p in periods], ['16:00', '17:00'])
+        self.assertIsNone(periods[1]['cells']['thursday'])
+
+        self.client.post(reverse('halls:unified_halls', args=[tmpl.pk]), {'halls': [self.hall.pk, self.hall2.pk]})
+        self.hall.refresh_from_db()
+        self.assertEqual(self.hall.schedule_template, tmpl)
+        days = [e.day for e in self.hall.get_effective_sessions()]
+        self.assertEqual(days, sorted(days, key=['sunday', 'tuesday', 'thursday'].index))
+        r = self.client.get(reverse('halls:unified_detail', args=[tmpl.pk]))
+        self.assertEqual(r.status_code, 200)
+
+    def test_overlap_rejected_and_nothing_saved(self):
+        self.client.force_login(self.manager)
+        tmpl = ScheduleTemplate.objects.create(name='س')
+        q = str(self.quran.pk)
+        self.grid(tmpl, [('16:00', '16:45', q, q, q)])
+        self.grid(tmpl, [('16:00', '16:45', q, q, q), ('16:30', '17:00', q, '', '')])
+        self.assertEqual(tmpl.entries.count(), 3)  # بقي الحفظ السابق كما هو
+        self.grid(tmpl, [('17:00', '16:00', q, '', '')])
+        self.assertEqual(tmpl.entries.count(), 3)
+
+    def test_default_template_is_unique_and_preselected(self):
+        a = ScheduleTemplate.objects.create(name='أ', is_default=True)
+        b = ScheduleTemplate.objects.create(name='ب', is_default=True)
+        a.refresh_from_db()
+        self.assertFalse(a.is_default)
+        self.assertEqual(ScheduleTemplate.get_default(), b)
+        from halls.forms import HallForm
+        self.assertEqual(HallForm(user=self.manager).initial.get('schedule_template'), b.pk)
+
+    def test_supervisor_scope(self):
+        tmpl = ScheduleTemplate.objects.create(name='س')
+        self.client.force_login(self.gs1)  # gs1 مسؤول عن hall فقط
+        self.client.post(reverse('halls:unified_halls', args=[tmpl.pk]), {'halls': [self.hall.pk, self.hall2.pk]})
+        self.assertEqual(list(tmpl.halls.all()), [self.hall])
+        # لا يستطيع حذف الجدول
+        self.client.post(reverse('halls:unified_settings', args=[tmpl.pk]), {'action': 'delete'})
+        self.assertTrue(ScheduleTemplate.objects.filter(pk=tmpl.pk).exists())
+        # جدول تتبعه قاعة خارج صلاحياته لا يُعدّل
+        self.hall2.schedule_template = tmpl; self.hall2.save()
+        self.grid(tmpl, [('16:00', '16:45', str(self.quran.pk), '', '')])
+        self.assertEqual(tmpl.entries.count(), 0)
+        # المشرف على قاعة ومعلم لا يصلون للصفحة
+        self.client.force_login(self.hs)
+        r = self.client.get(reverse('halls:unified'))
+        self.assertNotEqual(r.status_code, 200)
+
+    def test_convert_hall_schedule(self):
+        from datetime import time
+        from halls.models import HallSchedule
+        HallSchedule.objects.create(hall=self.hall, subject=self.quran, day='sunday',
+                                    start_time=time(16), end_time=time(16, 45))
+        self.client.force_login(self.manager)
+        self.client.post(reverse('halls:unified_from_hall', args=[self.hall.pk]))
+        self.hall.refresh_from_db()
+        self.assertIsNotNone(self.hall.schedule_template)
+        self.assertEqual(self.hall.schedule_template.entries.count(), 1)
+
+
+class AdvancedClassificationTests(BaseData):
+    """من حفظ بعد آخر جزء في التصنيف (افتراضياً جزء 23 — الزمر) يذهب لقاعة مستوى أعلى."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.group.max_age = 15; cls.group.save()
+        cls.normal = Hall.objects.create(name='عادية', location='أ', age_group=cls.group,
+                                         current_juz=22, required_completed_juz_count=0)
+        cls.adv = Hall.objects.create(name='مستوى أعلى', location='أ', age_group=cls.group,
+                                      current_juz=25, required_completed_juz_count=5, is_advanced=True)
+
+    def student_with(self, juz_from):
+        s = Student.objects.create(first_name='ط', last_name='ب', parent=self.parent, date_of_birth=years_ago(9))
+        s.memorized_surahs.set(Surah.objects.filter(juz__gte=juz_from))
+        return s
+
+    def test_threshold(self):
+        from students.utils import auto_assign_hall, is_beyond_classification
+        self.assertFalse(is_beyond_classification(7, 23))
+        self.assertTrue(is_beyond_classification(8, 23))
+        beyond = self.student_with(23)      # أتمّ 30..23 (8 أجزاء) → بعد الزمر
+        hall, _ = auto_assign_hall(beyond)
+        self.assertEqual(hall, self.adv)
+
+    def test_beyond_never_goes_to_normal_hall(self):
+        from students.utils import auto_assign_hall
+        self.adv.is_active = False; self.adv.save()
+        s = self.student_with(23)
+        hall, msg = auto_assign_hall(s)
+        self.assertIsNone(hall)
+        self.assertIn('مستوى أعلى', msg)
+        self.assertEqual(s.status, Student.STATUS_REJECTED)
+
+    def test_setting_changes_threshold(self):
+        from students.utils import auto_assign_hall
+        st = SiteSettings.get_settings(); st.classification_last_juz = 25; st.save()
+        s = self.student_with(25)           # أتمّ 30..25 → بعد جزء الشورى
+        hall, _ = auto_assign_hall(s)
+        self.assertEqual(hall, self.adv)
+
+    def test_migration_marks_named_halls(self):
+        from importlib import import_module
+        from django.apps import apps
+        h = Hall.objects.create(name='جزء "مستوى أعلى من الحفظ" قاعة 9', location='أ')
+        import_module('halls.migrations.0007_hall_is_advanced').mark_existing_advanced_halls(apps, None)
+        h.refresh_from_db()
+        self.assertTrue(h.is_advanced)

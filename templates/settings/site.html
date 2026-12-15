@@ -83,6 +83,13 @@
                     </div>
                 </div>
 
+                <div class="col-md-12">
+                    <label class="form-label fw-semibold">{{ form.classification_last_juz.label }}</label>
+                    {{ form.classification_last_juz }}
+                    <div class="form-text">{{ form.classification_last_juz.help_text }} — علّم هذه القاعات بخيار «قاعة مستوى أعلى» في صفحة تعديل القاعة.</div>
+                    <div class="text-danger small mt-1">{{ form.classification_last_juz.errors }}</div>
+                </div>
+
                 <div class="col-md-6">
                     <label class="form-label fw-semibold">{{ form.min_age_limit.label }}</label>
                     {{ form.min_age_limit }}

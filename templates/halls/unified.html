@@ -1,0 +1,290 @@
+{% extends "base.html" %}
+{% block title %}الجدول الموحد | {{ SITE_NAME }}{% endblock %}
+{% block page_title %}الجدول الموحد{% endblock %}
+
+{% block content %}
+<style>
+:root{--u-primary:#0f766e;--u-ink:#0b3b3c;--u-gold:#c9a227;--u-mint:#ecfdf8;--u-border:#e3e9e7}
+.u-hero{background:linear-gradient(135deg,var(--u-ink),var(--u-primary));color:#fff;border-radius:20px;padding:22px 26px;margin-bottom:20px}
+.u-hero h2{font-weight:800;margin:0 0 4px;font-size:1.45rem}
+.u-hero p{margin:0;opacity:.8}
+.u-steps{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.u-steps span{background:rgba(255,255,255,.12);border-radius:999px;padding:6px 14px;font-size:.85rem;font-weight:700}
+.u-steps b{background:var(--u-gold);color:var(--u-ink);border-radius:50%;width:22px;height:22px;display:inline-grid;place-items:center;margin-left:6px;font-size:.8rem}
+
+.u-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.u-tab{border:1.5px solid var(--u-border);background:#fff;border-radius:14px;padding:8px 14px;text-decoration:none;color:#0f172a;font-weight:700;display:flex;align-items:center;gap:8px}
+.u-tab small{color:#64748b;font-weight:500}
+.u-tab.active{border-color:var(--u-primary);background:var(--u-mint);color:var(--u-primary)}
+.u-tab .star{color:var(--u-gold)}
+
+.u-card{background:#fff;border-radius:18px;border:1px solid var(--u-border);box-shadow:0 2px 12px rgba(15,23,42,.04);margin-bottom:20px}
+.u-card-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:16px 20px;border-bottom:1px solid var(--u-border);flex-wrap:wrap}
+.u-card-head h3{font-size:1.05rem;font-weight:800;margin:0;display:flex;align-items:center;gap:10px}
+.u-card-head h3 .n{background:var(--u-primary);color:#fff;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:.85rem}
+.u-card-body{padding:18px 20px}
+
+.grid-table{width:100%;border-collapse:separate;border-spacing:0 8px}
+.grid-table th{font-size:.85rem;color:#475569;font-weight:800;padding:0 6px;text-align:center}
+.grid-table td{padding:0 4px;vertical-align:middle}
+.grid-table tr.row-item td{background:#fafcfb}
+.grid-table tr.row-item td:first-child{border-radius:0 12px 12px 0}
+.grid-table tr.row-item td:last-child{border-radius:12px 0 0 12px}
+.p-num{font-weight:800;color:var(--u-primary);white-space:nowrap;padding:10px 10px!important}
+.grid-table input[type=time]{min-width:110px}
+.grid-table .form-select,.grid-table .form-control{border-radius:10px;min-height:42px}
+.form-select.has-val{background-color:var(--u-mint);border-color:rgba(15,118,110,.4);font-weight:700}
+.icon-btn{border:0;background:transparent;width:36px;height:36px;border-radius:10px;color:#94a3b8}
+.icon-btn:hover{background:#fef2f2;color:#dc2626}
+.icon-btn.copy:hover{background:var(--u-mint);color:var(--u-primary)}
+
+.hall-groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px 16px;margin-bottom:14px}
+.hall-group{background:#f8fafc;border-radius:16px;padding:10px 12px}
+.hall-group h4{font-size:.9rem;font-weight:800;color:#475569;display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.hall-list{display:grid;gap:8px}
+.hall-item{display:flex;gap:10px;align-items:flex-start;border:1.5px solid var(--u-border);border-radius:14px;padding:12px 14px;cursor:pointer;background:#fff;transition:border-color .15s,background .15s}
+.hall-item:has(input:checked){border-color:var(--u-primary);background:var(--u-mint)}
+.hall-item .form-check-input{margin-top:.25rem;flex:none}
+.hall-item .nm{font-weight:700;font-size:.92rem;line-height:1.4}
+.hall-item .st{font-size:.78rem;margin-top:4px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.badge-soft{border-radius:999px;padding:2px 9px;font-weight:700}
+.b-here{background:#d1fae5;color:#065f46}.b-other{background:#fef3c7;color:#92400e}.b-own{background:#e0e7ff;color:#3730a3}.b-none{background:#f1f5f9;color:#64748b}
+.empty{border:2px dashed var(--u-border);border-radius:18px;padding:40px;text-align:center;color:#64748b}
+.sticky-save{position:sticky;bottom:12px;z-index:5;display:flex;justify-content:flex-end;gap:10px;margin-top:12px}
+.sticky-save .btn{box-shadow:0 10px 24px -10px rgba(15,118,110,.7)}
+@media (max-width:768px){.grid-wrap{overflow-x:auto}.grid-table{min-width:720px}}
+</style>
+
+<div class="u-hero">
+    <h2><i class="bi bi-calendar3-week ms-2"></i>الجدول الموحد للمقرأة</h2>
+    <p>جدول واحد ثابت لأيام الأحد والثلاثاء والخميس — تنشئه مرة واحدة ثم تضيف إليه القاعات</p>
+    <div class="u-steps"><span><b>1</b>حدّد أوقات الحصص والمواد</span><span><b>2</b>اختر القاعات التي تتبعه</span><span><b>3</b>يظهر تلقائياً في جداول القاعات</span></div>
+</div>
+
+
+<div class="u-tabs">
+    {% for t in templates %}
+        <a href="{% url 'halls:unified_detail' t.pk %}" class="u-tab {% if tmpl and t.pk == tmpl.pk %}active{% endif %}">
+            {% if t.is_default %}<i class="bi bi-star-fill star" title="الجدول الافتراضي"></i>{% endif %}
+            {{ t.name }} <small>{{ t.halls_count }} قاعة · {{ t.entries_count }} حصة</small>
+        </a>
+    {% endfor %}
+    <button class="u-tab" type="button" data-bs-toggle="collapse" data-bs-target="#newTmpl"><i class="bi bi-plus-circle"></i> جدول جديد</button>
+</div>
+
+<div class="collapse {% if not tmpl %}show{% endif %}" id="newTmpl">
+    <form method="post" action="{% url 'halls:unified_create' %}" class="u-card u-card-body d-flex gap-2 flex-wrap align-items-end">
+        {% csrf_token %}
+        <div class="flex-grow-1">
+            <label class="form-label fw-bold small">اسم الجدول</label>
+            <input name="name" class="form-control" required placeholder="مثال: الجدول الموحد — الفترة المسائية" value="{% if not templates %}الجدول الموحد{% endif %}">
+        </div>
+        {% if templates %}
+        <div>
+            <label class="form-label fw-bold small">نسخ الحصص من</label>
+            <select name="copy_from" class="form-select">
+                <option value="">— جدول فارغ —</option>
+                {% for t in templates %}<option value="{{ t.pk }}">{{ t.name }}</option>{% endfor %}
+            </select>
+        </div>
+        {% endif %}
+        <button class="btn btn-success"><i class="bi bi-plus-lg ms-1"></i> إنشاء</button>
+    </form>
+</div>
+
+{% if not tmpl %}
+    <div class="empty"><i class="bi bi-calendar-plus fs-1 d-block mb-2"></i>لا يوجد جدول موحد بعد — أنشئ أول جدول من الأعلى</div>
+{% else %}
+
+<!-- ① الحصص -->
+<form method="post" action="{% url 'halls:unified_grid' tmpl.pk %}" class="u-card" id="gridForm">
+    {% csrf_token %}
+    <div class="u-card-head">
+        <h3><span class="n">1</span> الحصص والمواد — {{ tmpl.name }}
+            {% if tmpl.is_default %}<span class="badge-soft b-here small"><i class="bi bi-star-fill"></i> افتراضي للقاعات الجديدة</span>{% endif %}
+        </h3>
+        {% if can_edit %}
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="addRow"><i class="bi bi-plus-lg"></i> إضافة حصة</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="copyAll" title="انسخ مواد الأحد للثلاثاء والخميس"><i class="bi bi-copy"></i> نفس المواد لكل الأيام</button>
+        </div>
+        {% endif %}
+    </div>
+    <div class="u-card-body grid-wrap">
+        {% if not can_edit %}
+            <div class="alert alert-warning rounded-4"><i class="bi bi-lock"></i> هذا الجدول تتبعه قاعات خارج صلاحياتك — يمكنك العرض وإضافة قاعاتك فقط.</div>
+        {% endif %}
+        <table class="grid-table">
+            <thead><tr>
+                <th></th><th>من</th><th>إلى</th>
+                {% for key, label in days %}<th>{{ label }}</th>{% endfor %}
+                <th></th>
+            </tr></thead>
+            <tbody id="rows">
+            {% for p in periods %}
+                <tr class="row-item">
+                    <td class="p-num">الحصة <span class="idx">{{ forloop.counter }}</span></td>
+                    <td><input type="time" name="start" class="form-control" value="{{ p.start|time:'H:i' }}" {% if not can_edit %}disabled{% endif %}></td>
+                    <td><input type="time" name="end" class="form-control" value="{{ p.end|time:'H:i' }}" {% if not can_edit %}disabled{% endif %}></td>
+                    {% for key, label in days %}
+                    <td>
+                        <select name="cell_{{ key }}" class="form-select subj" {% if not can_edit %}disabled{% endif %}>
+                            <option value="">—</option>
+                            {% for s in subjects %}
+                                <option value="{{ s.pk }}" {% for k, e in p.cells.items %}{% if k == key and e and e.subject_id == s.pk %}selected{% endif %}{% endfor %}>{{ s.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </td>
+                    {% endfor %}
+                    <td class="text-nowrap">
+                        {% if can_edit %}
+                        <button type="button" class="icon-btn copy copy-row" title="نفس مادة الأحد لكل الأيام"><i class="bi bi-arrow-left-right"></i></button>
+                        <button type="button" class="icon-btn del-row" title="حذف الحصة"><i class="bi bi-trash3"></i></button>
+                        {% endif %}
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% if not periods %}<p class="text-muted text-center my-3" id="noRows">لا توجد حصص بعد — اضغط «إضافة حصة»</p>{% endif %}
+        {% if not subjects %}<div class="alert alert-info rounded-4 mt-3">لا توجد مواد — <a href="{% url 'halls:subject_create' %}">أضف المواد الدراسية</a> أولاً.</div>{% endif %}
+        {% if can_edit %}
+        <div class="sticky-save"><button class="btn btn-success px-4"><i class="bi bi-check2-circle ms-1"></i> حفظ الحصص</button></div>
+        {% endif %}
+    </div>
+</form>
+
+<template id="rowTpl">
+    <tr class="row-item">
+        <td class="p-num">الحصة <span class="idx"></span></td>
+        <td><input type="time" name="start" class="form-control"></td>
+        <td><input type="time" name="end" class="form-control"></td>
+        {% for key, label in days %}
+        <td><select name="cell_{{ key }}" class="form-select subj"><option value="">—</option>{% for s in subjects %}<option value="{{ s.pk }}">{{ s.name }}</option>{% endfor %}</select></td>
+        {% endfor %}
+        <td class="text-nowrap">
+            <button type="button" class="icon-btn copy copy-row" title="نفس مادة الأحد لكل الأيام"><i class="bi bi-arrow-left-right"></i></button>
+            <button type="button" class="icon-btn del-row" title="حذف الحصة"><i class="bi bi-trash3"></i></button>
+        </td>
+    </tr>
+</template>
+
+<!-- ② القاعات -->
+<form method="post" action="{% url 'halls:unified_halls' tmpl.pk %}" class="u-card">
+    {% csrf_token %}
+    <div class="u-card-head">
+        <h3><span class="n">2</span> القاعات التي تتبع هذا الجدول <span class="badge-soft b-here small" id="selCount">{{ assigned_count }}</span></h3>
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-check="all"><i class="bi bi-check2-all"></i> تحديد الكل</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-check="none">إلغاء التحديد</button>
+        </div>
+    </div>
+    <div class="u-card-body">
+        <div class="hall-groups">
+        {% for label, halls in hall_groups.items %}
+        <div class="hall-group">
+            <h4><i class="bi bi-people"></i> {{ label }}
+                <button type="button" class="btn btn-link btn-sm p-0" data-check-group>تحديد المجموعة</button></h4>
+            <div class="hall-list">
+            {% for h in halls %}
+                <label class="hall-item">
+                    <input type="checkbox" class="form-check-input" name="halls" value="{{ h.pk }}" {% if h.schedule_template_id == tmpl.pk %}checked{% endif %}>
+                    <div>
+                        <div class="nm">{{ h.name }}</div>
+                        <div class="st">
+                        {% if h.schedule_template_id == tmpl.pk %}
+                            <span class="badge-soft b-here">تتبع هذا الجدول</span>
+                        {% elif h.schedule_template_id %}
+                            <span class="badge-soft b-other">تتبع: {{ h.schedule_template.name }}</span>
+                        {% elif h.own_count %}
+                            <span class="badge-soft b-own">جدول خاص ({{ h.own_count }} حصص)</span>
+                            <button type="submit" form="fromHall{{ h.pk }}" class="btn btn-link btn-sm p-0" title="إنشاء جدول موحد من جدول هذه القاعة">تحويله لجدول موحد</button>
+                        {% else %}
+                            <span class="badge-soft b-none">بدون جدول</span>
+                        {% endif %}
+                        </div>
+                    </div>
+                </label>
+            {% endfor %}
+            </div>
+        </div>
+        {% empty %}
+            <p class="text-muted">لا توجد قاعات متاحة لك.</p>
+        {% endfor %}
+        </div>
+        <p class="small text-muted mb-0"><i class="bi bi-info-circle"></i> اختيار قاعة تتبع جدولاً آخر ينقلها لهذا الجدول. القاعات ذات «جدول خاص» تتبع الجدول الموحد بمجرد إضافتها، ويبقى جدولها القديم محفوظاً.</p>
+        <div class="sticky-save"><button class="btn btn-success px-4"><i class="bi bi-check2-circle ms-1"></i> حفظ القاعات</button></div>
+    </div>
+</form>
+{% for label, halls in hall_groups.items %}{% for h in halls %}{% if h.own_count and not h.schedule_template_id %}
+<form id="fromHall{{ h.pk }}" method="post" action="{% url 'halls:unified_from_hall' h.pk %}" class="d-none">{% csrf_token %}</form>
+{% endif %}{% endfor %}{% endfor %}
+
+<!-- ③ إعدادات -->
+<div class="u-card">
+    <div class="u-card-head"><h3><span class="n">3</span> إعدادات الجدول</h3>
+        <a href="{% url 'halls:all_schedules' %}?template={{ tmpl.pk }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-eye"></i> عرض في جداول القاعات</a></div>
+    <div class="u-card-body d-flex flex-wrap gap-3 align-items-end">
+        {% if can_edit %}
+        <form method="post" action="{% url 'halls:unified_settings' tmpl.pk %}" class="d-flex gap-2 align-items-end">
+            {% csrf_token %}<input type="hidden" name="action" value="rename">
+            <div><label class="form-label small fw-bold">الاسم</label><input name="name" class="form-control" value="{{ tmpl.name }}"></div>
+            <button class="btn btn-outline-secondary">حفظ الاسم</button>
+        </form>
+        {% endif %}
+        {% if user.is_general_manager %}
+            {% if not tmpl.is_default %}
+            <form method="post" action="{% url 'halls:unified_settings' tmpl.pk %}">{% csrf_token %}<input type="hidden" name="action" value="default">
+                <button class="btn btn-outline-warning"><i class="bi bi-star"></i> اجعله الافتراضي للقاعات الجديدة</button></form>
+            {% endif %}
+            <form method="post" action="{% url 'halls:unified_settings' tmpl.pk %}" onsubmit="return confirm('حذف هذا الجدول نهائياً؟')">{% csrf_token %}<input type="hidden" name="action" value="delete">
+                <button class="btn btn-outline-danger"><i class="bi bi-trash3"></i> حذف الجدول</button></form>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+
+<script>
+(function(){
+    const rows = document.getElementById('rows'); if (!rows) return;
+    const tpl = document.getElementById('rowTpl');
+    const renumber = () => rows.querySelectorAll('.idx').forEach((s,i)=>s.textContent=i+1);
+    const paint = sel => sel.classList.toggle('has-val', !!sel.value);
+    const addMinutes = (t, m) => { if(!t) return ''; let [h,mm]=t.split(':').map(Number); mm+=m; h+=Math.floor(mm/60); mm%=60; return String(h%24).padStart(2,'0')+':'+String(mm).padStart(2,'0'); };
+    document.querySelectorAll('select.subj').forEach(paint);
+    document.addEventListener('change', e => { if (e.target.matches('select.subj')) paint(e.target); });
+
+    const add = document.getElementById('addRow');
+    if (add) add.addEventListener('click', () => {
+        const last = rows.querySelector('tr.row-item:last-child');
+        const tr = tpl.content.firstElementChild.cloneNode(true);
+        if (last) {   // الحصة الجديدة تبدأ بعد السابقة مباشرة وبنفس المدة
+            const s = last.querySelector('[name=start]').value, e = last.querySelector('[name=end]').value;
+            if (s && e) { const d=(+e.slice(0,2)*60+ +e.slice(3))-(+s.slice(0,2)*60+ +s.slice(3));
+                tr.querySelector('[name=start]').value = e; tr.querySelector('[name=end]').value = addMinutes(e, d>0?d:45); }
+        }
+        rows.appendChild(tr); renumber();
+        const nr = document.getElementById('noRows'); if (nr) nr.remove();
+        tr.querySelector('[name=start]').focus();
+    });
+    rows.addEventListener('click', e => {
+        const del = e.target.closest('.del-row'), cp = e.target.closest('.copy-row');
+        if (del) { del.closest('tr').remove(); renumber(); }
+        if (cp) { const sels = cp.closest('tr').querySelectorAll('select.subj'); sels.forEach(s=>{ s.value = sels[0].value; paint(s); }); }
+    });
+    const ca = document.getElementById('copyAll');
+    if (ca) ca.addEventListener('click', () => rows.querySelectorAll('tr').forEach(tr => {
+        const sels = tr.querySelectorAll('select.subj'); sels.forEach(s=>{ s.value = sels[0].value; paint(s); });
+    }));
+
+    // القاعات
+    const boxes = () => document.querySelectorAll('input[name=halls]');
+    const count = () => { const c=document.getElementById('selCount'); if(c) c.textContent=[...boxes()].filter(b=>b.checked).length; };
+    document.querySelectorAll('[data-check]').forEach(b => b.addEventListener('click', () => { boxes().forEach(x=>x.checked = b.dataset.check==='all'); count(); }));
+    document.querySelectorAll('[data-check-group]').forEach(b => b.addEventListener('click', () => {
+        const items = b.closest('.hall-group').querySelectorAll('input[name=halls]');
+        const all = [...items].every(x=>x.checked); items.forEach(x=>x.checked=!all); count(); }));
+    document.addEventListener('change', e => { if (e.target.name === 'halls') count(); });
+})();
+</script>
+{% endblock %}

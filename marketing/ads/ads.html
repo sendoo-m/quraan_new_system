@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<!-- قالب إعلانات فيسبوك — يُفتح بـ ?ad=1..5&size=sq|pt|st ويُصوَّر بـ render_ads.js -->
+<!-- قالب إعلانات فيسبوك — يُفتح بـ ?ad=1..6&size=sq|pt|st ويُصوَّر بـ render_ads.js -->
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&family=Amiri:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <style>
@@ -65,6 +65,21 @@ h1 em{font-style:normal;color:var(--gold2)}
 .roles{display:grid;grid-template-columns:repeat(5,1fr);gap:16px}
 .role{background:rgba(255,255,255,.07);border:1.5px solid rgba(255,255,255,.14);border-radius:22px;padding:20px 10px;text-align:center;font-size:24px;font-weight:700}
 .role i{display:block;font-size:34px;color:var(--gold2);margin-bottom:10px}
+.seller{display:flex;align-items:center;justify-content:space-between;gap:20px;background:rgba(255,255,255,.08);border:1.5px solid rgba(240,207,98,.35);border-radius:26px;padding:18px 26px;margin-top:22px}
+.light .seller{background:#fff;border-color:rgba(15,118,110,.25);box-shadow:0 14px 30px -20px rgba(11,59,60,.5)}
+.seller .who{font-size:26px;font-weight:700;opacity:.85}.seller .who b{display:block;font-size:34px;font-weight:900;opacity:1}
+.seller .num{display:flex;align-items:center;gap:14px;font-size:40px;font-weight:900;letter-spacing:1px}
+.seller .num i{width:58px;height:58px;border-radius:16px;display:grid;place-items:center;background:#25d366;color:#fff;font-size:32px}
+.plans{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.plan{background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.14);border-radius:30px;padding:30px 24px;display:flex;flex-direction:column;gap:14px}
+.plan.hot{background:linear-gradient(160deg,rgba(201,162,39,.28),rgba(201,162,39,.08));border-color:var(--gold2)}
+.plan .ic{width:76px;height:76px;border-radius:22px;display:grid;place-items:center;background:linear-gradient(145deg,var(--gold),#e8c65a);color:var(--ink);font-size:34px}
+.plan h3{font-size:44px;font-weight:900}
+.plan p{font-size:24px;line-height:1.55;opacity:.85}
+.plan ul{list-style:none;display:flex;flex-direction:column;gap:10px;font-size:23px;font-weight:600}
+.plan li i{color:var(--gold2);margin-left:8px}
+.st .plans{grid-template-columns:1fr;gap:26px}.st .plan{flex-direction:row;flex-wrap:wrap;align-items:center;column-gap:24px}
+.st .plan .txt{flex:1}
 .badge{display:inline-flex;align-items:center;gap:10px;background:var(--mint);color:#065f46;border-radius:16px;padding:12px 18px;font-size:26px;font-weight:800}
 [data-ad]{display:none}
 </style>
@@ -73,7 +88,10 @@ h1 em{font-style:normal;color:var(--gold2)}
 <script>
 const q=new URLSearchParams(location.search), AD=q.get('ad')||'1', SIZE=q.get('size')||'sq';
 document.body.className=SIZE;
+// إعلانات 1–3: إعلانات الكُتّاب (رقم المقرأة)
 const PHONE='01276323317', NAME='كُتّاب المنار الصيفي', FULL='كُتّاب المنار الصيفي لحفظ القرآن الكريم';
+// إعلانات 4–6: بيع / إيجار / تشغيل النظام (رقم صاحب النظام)
+const S_PHONE='01288599281', S_NAME='محمد جمال';
 </script>
 
 <!-- ① التسجيل مفتوح — لأولياء الأمور -->
@@ -144,6 +162,8 @@ const PHONE='01276323317', NAME='كُتّاب المنار الصيفي', FULL='
     <div class="role"><i class="fa-solid fa-chalkboard-user"></i>معلم</div>
     <div class="role"><i class="fa-solid fa-people-roof"></i>ولي أمر</div>
   </div>
+  <div class="seller"><div class="who">بيع • إيجار • تشغيل — تواصل مع<b class="sn"></b></div>
+    <div class="num"><i class="fa-brands fa-whatsapp"></i><span dir="ltr" class="sp"></span></div></div>
 </div></div>
 
 <!-- ⑤ وداعاً للورق — للمراكز -->
@@ -160,16 +180,38 @@ const PHONE='01276323317', NAME='كُتّاب المنار الصيفي', FULL='
     <div class="badge" style="background:#fef2f2;color:#991b1b;font-size:30px;padding:22px"><i class="fa-solid fa-xmark"></i> تقارير تأخذ أياماً</div>
     <div class="badge" style="font-size:30px;padding:22px"><i class="fa-solid fa-check"></i> تقارير وExcel في ثوانٍ</div>
   </div>
-  <div class="row" style="justify-content:space-between">
-    <span class="cta"><i class="fa-solid fa-comments"></i> اطلب عرضاً تجريبياً</span>
-    <div class="contact"><span><i class="fa-brands fa-whatsapp"></i> <span dir="ltr" class="p"></span></span></div>
-  </div>
+  <span class="cta"><i class="fa-solid fa-comments"></i> اطلب عرضاً تجريبياً مجاناً</span>
+  <div class="seller"><div class="who">للبيع أو الإيجار أو التشغيل<b class="sn"></b></div>
+    <div class="num"><i class="fa-brands fa-whatsapp"></i><span dir="ltr" class="sp"></span></div></div>
+</div></div>
+
+<!-- ⑥ بيع / إيجار / تشغيل — للمراكز -->
+<div class="ad pattern" data-ad="6"><div class="footer-strip"></div><div class="pad">
+  <span class="kicker"><i class="fa-solid fa-laptop-code"></i> نظام إدارة مقارئ ومراكز التحفيظ</span>
+  <h1 style="margin-top:26px">نظام مقرأتك جاهز…<br><em>اختر الطريقة التي تناسبك</em></h1>
+  <div class="grow" style="display:flex;flex-direction:column;justify-content:center;margin:30px 0">
+  <div class="plans">
+    <div class="plan"><div class="ic"><i class="fa-solid fa-key"></i></div><div class="txt"><h3>شراء</h3>
+      <p>نسخة كاملة باسم مقرأتك وشعارها، ملك لك على سيرفرك.</p></div>
+      <ul><li><i class="fa-solid fa-check"></i>ملكية دائمة</li><li><i class="fa-solid fa-check"></i>تخصيص كامل</li></ul></div>
+    <div class="plan hot"><div class="ic"><i class="fa-solid fa-calendar-check"></i></div><div class="txt"><h3>إيجار</h3>
+      <p>اشتراك موسمي أو سنوي — ابدأ فوراً بدون تكلفة سيرفر.</p></div>
+      <ul><li><i class="fa-solid fa-check"></i>جاهز خلال أيام</li><li><i class="fa-solid fa-check"></i>تحديثات مستمرة</li></ul></div>
+    <div class="plan"><div class="ic"><i class="fa-solid fa-headset"></i></div><div class="txt"><h3>تشغيل</h3>
+      <p>نُشغّل النظام لك: إعداد القاعات والجداول وتدريب فريقك.</p></div>
+      <ul><li><i class="fa-solid fa-check"></i>تدريب المشرفين</li><li><i class="fa-solid fa-check"></i>دعم طوال الموسم</li></ul></div>
+  </div></div>
+  <p class="lead" style="text-align:center">تسجيل أونلاين • تسكين تلقائي • جدول موحد • حضور وتقييمات • بوابة ولي الأمر</p>
+  <div class="seller"><div class="who">تواصل الآن مع<b class="sn"></b></div>
+    <div class="num"><i class="fa-brands fa-whatsapp"></i><span dir="ltr" class="sp"></span></div></div>
 </div></div>
 
 <script>
 document.querySelector('[data-ad="'+AD+'"]').style.display='flex';
 document.querySelectorAll('.n').forEach(e=>e.textContent=NAME);
 document.querySelectorAll('.p').forEach(e=>e.textContent=PHONE);
+document.querySelectorAll('.sn').forEach(e=>e.textContent=S_NAME);
+document.querySelectorAll('.sp').forEach(e=>e.textContent=S_PHONE);
 // تكبير الموبايل في البورتريه والستوري
 if (SIZE!=='sq'){
   document.querySelectorAll('.phone').forEach(p=>{p.style.width=SIZE==='st'?'480px':'430px';p.querySelector('.scr').style.height=SIZE==='st'?'860px':'860px'});
@@ -177,7 +219,12 @@ if (SIZE!=='sq'){
 }
 // المربع: لابتوب أصغر حتى يظهر صف الأدوار
 if (SIZE==='sq'){ document.querySelectorAll('.laptop').forEach(l=>{l.style.width='700px';l.querySelector('.scr').style.height='400px'});
-  document.querySelectorAll('[data-ad="4"] h1').forEach(h=>h.style.fontSize='66px'); }
+  document.querySelectorAll('[data-ad="4"] h1').forEach(h=>h.style.fontSize='62px');
+  document.querySelectorAll('[data-ad="4"] .laptop').forEach(l=>{l.style.width='560px';l.querySelector('.scr').style.height='310px'});
+  document.querySelectorAll('[data-ad="4"] .grow').forEach(g=>g.style.margin='18px 0');
+  document.querySelectorAll('[data-ad="4"] .role').forEach(r=>{r.style.padding='12px 8px';r.style.fontSize='22px'});
+  document.querySelectorAll('[data-ad="4"] .role i').forEach(r=>{r.style.fontSize='28px';r.style.marginBottom='6px'});
+  document.querySelectorAll('[data-ad="4"] .seller').forEach(r=>{r.style.marginTop='16px';r.style.padding='12px 24px'}); }
 // في الستوري: صفوف عمودية
 if (SIZE==='st'){
   document.querySelectorAll('[data-ad="1"] .row.grow, [data-ad="2"] .row.grow').forEach(r=>{

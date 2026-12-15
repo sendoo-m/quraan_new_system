@@ -9,7 +9,7 @@ class SiteSettingsForm(forms.ModelForm):
         fields = [
             'name', 'logo', 'address', 'phone', 'email', 'description',
             'allow_registration', 'auto_assign_halls',
-            'min_age_limit', 'max_age_limit',
+            'min_age_limit', 'max_age_limit', 'classification_last_juz',
             'attendance_start_time', 'late_threshold_minutes',
             'facebook', 'whatsapp',
         ]
@@ -23,12 +23,36 @@ class SiteSettingsForm(forms.ModelForm):
             'allow_registration':    forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             'auto_assign_halls':     forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             'min_age_limit':         forms.NumberInput(attrs={'class': 'form-control'}),
+            'classification_last_juz': forms.Select(attrs={'class': 'form-select'}),
             'max_age_limit':         forms.NumberInput(attrs={'class': 'form-control'}),
             'attendance_start_time': forms.TimeInput(attrs={'class': 'form-control', 'type': 'time'}),
             'late_threshold_minutes': forms.NumberInput(attrs={'class': 'form-control'}),
             'facebook':  forms.URLInput(attrs={'class': 'form-control'}),
             'whatsapp':  forms.TextInput(attrs={'class': 'form-control'}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # قائمة الأجزاء مع أسماء سورها حتى يختار المدير "جزء الزمر" مثلاً بالاسم
+        from quran.models import Surah
+        names = {}
+        for s in Surah.objects.order_by('number'):
+            names.setdefault(s.juz, []).append(s.name_arabic)
+        choices = []
+        for j in range(30, 0, -1):
+            label = f'جزء {j}'
+            if names.get(j):
+                label += ' — ' + '، '.join(names[j][:4]) + ('…' if len(names[j]) > 4 else '')
+            choices.append((j, label))
+        f = self.fields['classification_last_juz']
+        f.widget.choices = choices
+        f.validators = []
+
+    def clean_classification_last_juz(self):
+        v = self.cleaned_data.get('classification_last_juz')
+        if v is None or not 1 <= v <= 30:
+            raise forms.ValidationError('اختر جزءاً من 1 إلى 30')
+        return v
 
     def clean(self):
         cleaned = super().clean()

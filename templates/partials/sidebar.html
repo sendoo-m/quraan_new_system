@@ -93,8 +93,8 @@
 
                 {# الجداول النموذجية: للمدير والمشرف العام فقط #}
                 {% if user.is_general_manager or user.is_general_supervisor %}
-                    <a class="nav-link text-white rounded-3 px-3 py-2" href="{% url 'halls:templates' %}">
-                        <i class="bi bi-calendar3-week ms-2"></i>الجداول النموذجية
+                    <a class="nav-link text-white rounded-3 px-3 py-2" href="{% url 'halls:unified' %}">
+                        <i class="bi bi-calendar3-week ms-2"></i>الجدول الموحد
                     </a>
                 {% endif %}
 

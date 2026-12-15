@@ -106,6 +106,11 @@ class SiteSettings(models.Model):
     auto_assign_halls = models.BooleanField(default=True, verbose_name='التسكين التلقائي')
     max_age_limit = models.PositiveIntegerField(default=15, verbose_name='الحد الأقصى للسن')
     min_age_limit = models.PositiveIntegerField(default=3, verbose_name='الحد الأدنى للسن')
+    classification_last_juz = models.PositiveIntegerField(
+        default=23,
+        verbose_name='التصنيف بالأجزاء حتى جزء',
+        help_text='من أتمّ حفظ هذا الجزء (من جزء عمّ نزولاً) يُسكَّن في قاعة «مستوى أعلى»'
+    )
 
     attendance_start_time = models.TimeField(default='08:00', verbose_name='وقت بداية الحضور')
     late_threshold_minutes = models.PositiveIntegerField(default=15, verbose_name='دقائق التأخير')

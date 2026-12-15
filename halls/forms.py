@@ -93,7 +93,7 @@ class HallForm(forms.ModelForm):
         fields = [
             'name', 'location', 'age_group', 'max_students',
             'teacher', 'supervisor',
-            'current_juz', 'required_completed_juz_count',
+            'current_juz', 'required_completed_juz_count', 'is_advanced',
             'schedule_template', 'is_active',
         ]
         widgets = {
@@ -107,6 +107,7 @@ class HallForm(forms.ModelForm):
             'required_completed_juz_count': forms.NumberInput(attrs={'class': 'form-control'}),
             'schedule_template': forms.Select(attrs={'class': 'form-select'}),
             'is_active': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'is_advanced': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
 
     def __init__(self, *args, **kwargs):
@@ -115,6 +116,15 @@ class HallForm(forms.ModelForm):
 
         self.fields['age_group'].queryset = AgeGroup.objects.filter(is_active=True)
         self.fields['age_group'].empty_label = '— اختر الفئة العمرية —'
+
+        # القاعة الجديدة تتبع الجدول الموحد الافتراضي تلقائياً
+        from .models import ScheduleTemplate
+        self.fields['schedule_template'].queryset = ScheduleTemplate.objects.filter(is_active=True)
+        self.fields['schedule_template'].empty_label = '— جدول خاص بالقاعة —'
+        if not self.instance.pk and not self.is_bound:
+            default = ScheduleTemplate.get_default()
+            if default:
+                self.initial.setdefault('schedule_template', default.pk)
 
         self.fields['general_supervisors'].queryset = User.objects.filter(
             role=User.ROLE_GENERAL_SUPERVISOR,

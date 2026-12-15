@@ -159,6 +159,18 @@ em{font-style:normal;color:var(--gold2)}
 
 <script>
 const VERT = new URLSearchParams(location.search).get('v') === '1';
+// ?mode=system: نسخة بيع/إيجار/تشغيل النظام (رقم صاحب النظام) بدل نسخة الكُتّاب
+if (new URLSearchParams(location.search).get('mode') === 'system') {
+  const set = (id, html) => { document.getElementById(id).innerHTML = html; };
+  set('s1t', 'نظام إدارة <em>المقارئ</em>');
+  set('s1s', 'لمراكز ومقارئ تحفيظ القرآن الكريم');
+  set('s8t', 'نظام مقرأتك <em>جاهز</em>');
+  set('s8s', 'بيع • إيجار • تشغيل — ونجهّزه باسم مقرأتك');
+  set('s8c', '<span class="cta"><i class="fa-brands fa-whatsapp"></i> <span dir="ltr">01288599281</span></span>');
+  set('s8u', 'تواصل مع: محمد جمال');
+  document.getElementById('s8u').style.direction = 'rtl';
+  document.getElementById('s8u').style.fontWeight = '800';
+}
 if (VERT) document.body.classList.add('v');
 
 // المشاهد: [id, بداية, نهاية] بالثواني
