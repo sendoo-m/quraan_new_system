@@ -1,4 +1,5 @@
 // تصدير الفيديو: node render_video.js [fps] [out.mp4]
+// نسخة بيع النظام: MODE=system node render_video.js 30 quraan_system.mp4
 // يلتقط كل إطار بـ render(t) ويمرره مباشرة إلى ffmpeg
 const { chromium } = require('playwright'); const path = require('path'); const { spawn } = require('child_process');
 let open; try { open = require(process.env.SHOT_HELPER).open; } catch (e) { open = null; }
@@ -8,7 +9,7 @@ const PREVIEW = process.env.PREVIEW; // مثال: PREVIEW=1,7,14 لالتقاط 
   const b = await chromium.launch();
   const ctx = open ? await open(b, 1080, 1080) : await b.newContext({ viewport: { width: 1080, height: 1080 } });
   const p = await ctx.newPage();
-  await p.goto('file://' + path.join(__dirname, 'motion.html'), { waitUntil: 'networkidle' });
+  await p.goto('file://' + path.join(__dirname, 'motion.html') + (process.env.MODE ? '?mode=' + process.env.MODE : ''), { waitUntil: 'networkidle' });
   await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(500);
   if (PREVIEW) {
     for (const s of PREVIEW.split(',')) { await p.evaluate(t => render(t), +s);
