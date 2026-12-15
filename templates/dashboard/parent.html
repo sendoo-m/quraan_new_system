@@ -202,6 +202,10 @@
     .par-hero { padding:1.5rem 1.25rem 0; border-radius:16px; }
     .par-hero h1 { font-size:1.25rem; }
     .followup-row { grid-template-columns:1fr; }
+    /* على الموبايل: الاسم في سطر والأزرار في سطر تحته بدل خروجها خارج الكارت */
+    .child-card-header { flex-wrap:wrap; padding:1rem; gap:.75rem; }
+    .child-card-header > .flex-grow-1 { flex-basis:calc(100% - 70px); }
+    .child-surah-badge { margin-right:0; }
 }
 </style>
 

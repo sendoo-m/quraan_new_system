@@ -190,3 +190,10 @@ class ParentHallChangeTests(BaseData):
         self.assertEqual(r.status_code, 200)
         s.refresh_from_db()
         self.assertEqual(s.hall, self.hall)
+
+
+class DashboardUrlTests(BaseData):
+    def test_dashboard_with_trailing_slash_redirects_by_role(self):
+        self.client.force_login(self.parent)
+        r = self.client.get('/dashboard/')
+        self.assertRedirects(r, reverse('dashboard:parent'), fetch_redirect_response=False)

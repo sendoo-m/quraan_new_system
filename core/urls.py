@@ -25,6 +25,8 @@ urlpatterns = [
     path('',           PublicRegisterView.as_view(), name='home'),
     path('admin/',     admin.site.urls),
     path('dashboard',  DashboardView.as_view(),      name='dashboard'),  # ← redirect view
+    # /dashboard/ (بالشرطة) كان يعطي 404 رغم أنه LOGIN_REDIRECT_URL
+    path('dashboard/', DashboardView.as_view(),      name='dashboard_slash'),
     path('accounts/',  include('accounts.urls',             namespace='accounts')),
     path('dashboard/', include('accounts.urls_dashboard',   namespace='dashboard')),
     path('students/',  include('students.urls',             namespace='students')),
