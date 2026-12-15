@@ -462,3 +462,116 @@ class FollowUpMediaTests(BaseData):
         fu = DailyFollowUp.objects.get(hall=self.hall)
         m = fu.media.get()
         self.assertEqual((m.surah_number, m.ayah_from, m.ayah_to, m.reciter), (78, 1, 16, 'alafasy'))
+
+
+class CertificateTests(BaseData):
+    """الشهادات: الصيغ، الإصدار، الصلاحيات، والبحث العام"""
+
+    def setUp(self):
+        super().setUp()
+        from certificates.models import CertificateTemplate, CertificateWording
+        from certificates.defaults import BUILTIN_WORDINGS
+        for t, b, a in BUILTIN_WORDINGS:  # بيانات الترحيل لا تبقى في قاعدة الاختبار دائماً
+            CertificateWording.objects.get_or_create(title=t, is_builtin=True, defaults={'before_name': b, 'after_name': a})
+        self.girl = Student.objects.create(first_name='مريم', last_name='خالد', parent=self.parent,
+                                           date_of_birth=years_ago(7), hall=self.hall, status=Student.STATUS_ACTIVE)
+        self.girl.memorized_surahs.set(Surah.objects.filter(number__gte=78))  # جزء عمّ
+        self.client.force_login(self.manager)
+        self.client.post(reverse('certificates:create'), {'theme': 'gold', 'name': 'صيف'})
+        self.tpl = CertificateTemplate.objects.get(name='صيف')
+
+    def test_text_helpers(self):
+        from certificates.text import fill, guess_gender, memorization_text, hijri_year, count_ar
+        self.assertEqual(fill('{أتمّ|أتمّت} {الحفظ}', {'الحفظ': 'جزء عمّ'}, 'f'), 'أتمّت جزء عمّ')
+        self.assertEqual(fill('{أتمّ|أتمّت}', {}, 'm'), 'أتمّ')
+        self.assertEqual(guess_gender('فاطمة'), 'f')
+        self.assertEqual(guess_gender('حمزة'), 'm')
+        self.assertEqual(guess_gender('مريم'), 'f')
+        self.assertEqual(memorization_text(self.girl), 'جزء عمّ')
+        self.assertEqual(hijri_year(date(2026, 12, 15)), 1448)
+        self.assertEqual(count_ar(10, 'سورة', 'سورتين', 'سور', 'سورة'), '10 سور')
+        self.assertEqual(count_ar(11, 'سورة', 'سورتين', 'سور', 'سورة'), '11 سورة')
+
+    def test_designer_save_and_issue(self):
+        import json
+        r = self.client.get(reverse('certificates:design', args=[self.tpl.pk]))
+        self.assertEqual(r.status_code, 200)
+        layout = {'landscape': {'name': {'x': 40, 'y': 50, 'w': 60, 'size': 44, 'align': 'center', 'show': True}}}
+        r = self.client.post(reverse('certificates:design', args=[self.tpl.pk]), {
+            'name': 'صيف', 'orientation': 'portrait', 'bg_color': '#ffffff', 'accent_color': '#123456',
+            'text_color': '#000000', 'name_color': '#0f766e', 'frame': 'classic', 'font_title': 'Amiri',
+            'font_body': 'Amiri', 'title_text': 'شهادة تفوق', 'before_name': 'تمنح {الطالب|الطالبة}',
+            'after_name': '{لإتمامه|لإتمامها} حفظ {الحفظ}', 'sig_count': '3', 'sig_title_1': 'المدير',
+            'layout': json.dumps(layout), 'background_opacity': '70'})
+        self.assertEqual(r.status_code, 302)
+        self.tpl.refresh_from_db()
+        self.assertEqual(self.tpl.orientation, 'portrait')
+        self.assertEqual(len(self.tpl.signatures), 3)
+        self.assertEqual(self.tpl.layout['landscape']['name']['x'], 40)
+        self.assertTrue(self.tpl.layout['portrait']['sig3']['show'])
+        self.assertFalse(self.tpl.layout['portrait']['sig4']['show'])
+
+        r = self.client.post(reverse('certificates:issue', args=[self.tpl.pk]), {'action': 'all', 'publish': '1'})
+        self.assertEqual(r.status_code, 302)
+        c = self.girl.certificates.get()
+        self.assertEqual(c.gender, 'f')
+        self.assertEqual(c.memorization_text, 'جزء عمّ')
+        self.assertEqual(c.hall_name, 'قاعة 1')
+        r = self.client.get(reverse('certificates:view', args=[c.pk]))
+        self.assertContains(r, 'لإتمامها حفظ جزء عمّ')
+        self.assertContains(r, 'تمنح الطالبة')
+        # إعادة الإصدار تحدّث نفس الشهادة برقمها ورمزها
+        code = c.code
+        self.client.post(reverse('certificates:issue', args=[self.tpl.pk]),
+                         {'action': 'selected', 'ids': [self.girl.pk], f'mem_{self.girl.pk}': 'جزأي عمّ وتبارك'})
+        c.refresh_from_db()
+        self.assertEqual((c.code, c.memorization_text), (code, 'جزأي عمّ وتبارك'))
+
+    def _issue(self, publish):
+        from certificates.models import IssuedCertificate
+        self.tpl.is_published = publish
+        self.tpl.save()
+        return IssuedCertificate.objects.create(template=self.tpl, student=self.girl, student_name='مريم خالد',
+                                                gender='f', memorization_text='جزء عمّ', hall_name='قاعة 1')
+
+    def test_parent_sees_only_published(self):
+        c = self._issue(publish=False)
+        self.client.force_login(self.parent)
+        self.assertEqual(self.client.get(reverse('certificates:view', args=[c.pk])).status_code, 404)
+        self.assertEqual(self.client.get(reverse('certificates:public_view', args=[c.code])).status_code, 404)
+        self.tpl.is_published = True
+        self.tpl.save()
+        self.assertEqual(self.client.get(reverse('certificates:view', args=[c.pk])).status_code, 200)
+        self.assertContains(self.client.get(reverse('certificates:mine')), 'مريم خالد')
+        # ولي أمر آخر لا يرى شهادة ليست لابنه
+        self.client.force_login(make_user('other', User.ROLE_PARENT, phone='01099998888'))
+        self.assertEqual(self.client.get(reverse('certificates:view', args=[c.pk])).status_code, 404)
+
+    def test_public_find(self):
+        c = self._issue(publish=True)
+        self.client.logout()
+        url = reverse('certificates:find')
+        self.assertContains(self.client.get(url, {'q': '٠١٠١١١١٢٢٢٢'}), c.code)      # الهاتف بأرقام عربية
+        self.assertContains(self.client.get(url, {'q': 'مريم  خالد'}), c.code)       # الاسم بعد التوحيد
+        self.assertNotContains(self.client.get(url, {'q': 'مريم'}), c.code)          # كلمة واحدة لا تكفي
+        self.assertNotContains(self.client.get(url, {'q': '01000000000'}), c.code)
+        r = self.client.get(reverse('certificates:public_view', args=[c.code]))
+        self.assertContains(r, 'شهادة موثّقة')
+
+    def test_staff_only_designer(self):
+        self.client.force_login(self.parent)
+        r = self.client.get(reverse('certificates:home'))
+        self.assertNotEqual(r.status_code, 200)
+        self.client.force_login(self.hs)
+        self.assertNotEqual(self.client.get(reverse('certificates:design', args=[self.tpl.pk])).status_code, 200)
+
+    def test_custom_wording(self):
+        from certificates.models import CertificateWording
+        r = self.client.post(reverse('certificates:wording_add'),
+                             {'title': 'صيغتي', 'before': 'إلى', 'after': '{حفظ|حفظت} {الحفظ}'})
+        self.assertTrue(r.json()['ok'])
+        w = CertificateWording.objects.get(title='صيغتي')
+        self.client.post(reverse('certificates:wording_delete', args=[w.pk]))
+        self.assertFalse(CertificateWording.objects.filter(pk=w.pk).exists())
+        builtin = CertificateWording.objects.filter(is_builtin=True).first()
+        self.assertEqual(self.client.post(reverse('certificates:wording_delete', args=[builtin.pk])).status_code, 404)

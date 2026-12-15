@@ -1,0 +1,122 @@
+{% extends 'base.html' %}
+{% load cert_tags %}
+{% block title %}الشهادات | {{ SITE_NAME }}{% endblock %}
+{% block page_title %}الشهادات{% endblock %}
+{% block extra_css %}
+<style>
+.ch-hero{background:linear-gradient(135deg,#0b2a2b,#0f766e 60%,#b8902a);color:#fff;border-radius:22px;padding:1.6rem 1.8rem;position:relative;overflow:hidden}
+.ch-hero::after{content:"";position:absolute;inset:auto -60px -90px auto;width:260px;height:260px;border-radius:50%;border:36px solid rgba(255,255,255,.07)}
+.ch-hero h1{font-size:1.55rem;font-weight:800;margin:0 0 .35rem}
+.ch-stat{background:rgba(255,255,255,.12);border-radius:14px;padding:.55rem 1rem;font-weight:700}
+.theme-card{border:2px solid #e5e7eb;border-radius:16px;padding:.7rem;cursor:pointer;transition:.15s;background:#fff;height:100%}
+.theme-card:hover{transform:translateY(-2px);box-shadow:0 10px 26px -14px rgba(0,0,0,.35)}
+.theme-radio:checked+.theme-card{border-color:#0f766e;box-shadow:0 0 0 3px rgba(15,118,110,.18)}
+.theme-swatch{height:74px;border-radius:10px;position:relative;display:grid;place-items:center;font-family:'Aref Ruqaa','Amiri',serif;font-size:1.35rem}
+.theme-swatch::before{content:"";position:absolute;inset:6px;border:2px solid var(--a);border-radius:6px;opacity:.85}
+.tpl-card{border:0;border-radius:18px;box-shadow:0 6px 24px -14px rgba(15,23,42,.35);overflow:hidden}
+.tpl-thumb{height:120px;display:grid;place-items:center;position:relative}
+.tpl-thumb .b{position:absolute;inset:9px;border:2px solid var(--a);border-radius:6px}
+.tpl-thumb .t{font-family:'Aref Ruqaa','Amiri',serif;font-size:1.5rem;color:var(--a)}
+.badge-pub{position:absolute;top:10px;left:10px}
+.wd-item{border:1px solid #e5e7eb;border-radius:12px;padding:.65rem .8rem;background:#fff}
+.wd-item p{font-family:'Amiri',serif;font-size:.98rem;margin:0;color:#475569}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&family=Amiri&display=swap" rel="stylesheet">
+{% endblock %}
+{% block content %}
+<div class="ch-hero mb-4">
+  <h1><i class="bi bi-award-fill ms-2"></i>شهادات الطلاب</h1>
+  <p class="mb-3 opacity-75">صمّم الشهادة بنفسك ← اختر الصيغة ← أصدرها لكل الطلاب بضغطة ← تظهر لولي الأمر في حسابه وفي صفحة البحث العامة.</p>
+  <div class="d-flex flex-wrap gap-2">
+    <span class="ch-stat"><i class="bi bi-palette ms-1"></i>{{ templates|length|ar_count:'تصميم,تصميمان,تصاميم' }}</span>
+    <span class="ch-stat"><i class="bi bi-patch-check ms-1"></i>{{ issued_total|ar_count:'شهادة صادرة,شهادتان صادرتان,شهادات صادرة' }}</span>
+    <span class="ch-stat"><i class="bi bi-people ms-1"></i>{{ students_total|ar_count:'طالب,طالبان,طلاب' }}</span>
+    <a class="ch-stat text-white text-decoration-none" href="{% url 'certificates:find' %}" target="_blank"><i class="bi bi-box-arrow-up-left ms-1"></i>صفحة أولياء الأمور العامة</a>
+  </div>
+</div>
+
+<div class="card border-0 shadow-sm rounded-4 mb-4">
+  <div class="card-body p-4">
+    <h5 class="fw-bold mb-3"><i class="bi bi-magic ms-2 text-success"></i>تصميم جديد — اختر نقطة البداية</h5>
+    <form method="post" action="{% url 'certificates:create' %}">
+      {% csrf_token %}
+      <div class="row g-3 mb-3">
+        {% for key, th in themes.items %}
+        <div class="col-6 col-md-4 col-xl-2">
+          <label class="d-block h-100">
+            <input type="radio" name="theme" value="{{ key }}" class="theme-radio d-none" {% if forloop.first %}checked{% endif %}>
+            <div class="theme-card">
+              <div class="theme-swatch" style="background:{{ th.bg_color }};color:{{ th.name_color }};--a:{{ th.accent_color }}">شهادة</div>
+              <div class="text-center fw-bold small mt-2">{{ th.label }}</div>
+            </div>
+          </label>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="row g-2 align-items-end">
+        <div class="col-md-5"><label class="form-label small fw-bold">اسم التصميم</label>
+          <input name="name" class="form-control" placeholder="مثال: شهادة الصيف {% now 'Y' %}"></div>
+        <div class="col-md-4"><label class="form-label small fw-bold">الاتجاه</label>
+          <select name="orientation" class="form-select"><option value="landscape">أفقي (عرضي)</option><option value="portrait">عمودي (طولي)</option></select></div>
+        <div class="col-md-3"><button class="btn btn-success w-100 fw-bold"><i class="bi bi-brush ms-1"></i>ابدأ التصميم</button></div>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% if templates %}
+<h5 class="fw-bold mb-3">التصاميم</h5>
+<div class="row g-3 mb-4">
+  {% for t in templates %}
+  <div class="col-md-6 col-xl-4">
+    <div class="card tpl-card h-100">
+      <div class="tpl-thumb" style="background:{{ t.bg_color }};--a:{{ t.accent_color }}">
+        <div class="b"></div><div class="t">{{ t.title_text }}</div>
+        <span class="badge badge-pub {% if t.is_published %}bg-success{% else %}bg-secondary{% endif %}">{% if t.is_published %}ظاهرة لأولياء الأمور{% else %}مسودة — مخفية{% endif %}</span>
+      </div>
+      <div class="card-body">
+        <div class="fw-bold">{{ t.name }}</div>
+        <div class="small text-muted mb-3">{{ t.get_orientation_display }} · {{ t.n|ar_count:'شهادة صادرة,شهادتان صادرتان,شهادات صادرة' }} · آخر تعديل {{ t.updated_at|date:"d/m/Y" }}</div>
+        <div class="d-flex flex-wrap gap-2">
+          <a href="{% url 'certificates:design' t.pk %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-brush"></i> تصميم</a>
+          <a href="{% url 'certificates:issue' t.pk %}" class="btn btn-sm btn-success"><i class="bi bi-send-check"></i> إصدار</a>
+          {% if t.n %}<a href="{% url 'certificates:print_all' t.pk %}" class="btn btn-sm btn-outline-dark"><i class="bi bi-printer"></i> طباعة الكل</a>{% endif %}
+          <form method="post" action="{% url 'certificates:publish' t.pk %}" class="d-inline">{% csrf_token %}
+            <input type="hidden" name="publish" value="{% if t.is_published %}0{% else %}1{% endif %}">
+            <button class="btn btn-sm {% if t.is_published %}btn-outline-secondary{% else %}btn-outline-success{% endif %}">
+              <i class="bi {% if t.is_published %}bi-eye-slash{% else %}bi-eye{% endif %}"></i> {% if t.is_published %}إخفاء{% else %}نشر{% endif %}</button></form>
+          <form method="post" action="{% url 'certificates:duplicate' t.pk %}" class="d-inline">{% csrf_token %}
+            <button class="btn btn-sm btn-outline-secondary" title="نسخ"><i class="bi bi-copy"></i></button></form>
+          <form method="post" action="{% url 'certificates:delete' t.pk %}" class="d-inline" onsubmit="return confirm('حذف التصميم وكل الشهادات الصادرة منه؟')">{% csrf_token %}
+            <button class="btn btn-sm btn-outline-danger" title="حذف"><i class="bi bi-trash"></i></button></form>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="card border-0 shadow-sm rounded-4">
+  <div class="card-body p-4">
+    <h5 class="fw-bold mb-1"><i class="bi bi-chat-quote ms-2 text-warning"></i>الصيغ المتاحة</h5>
+    <p class="small text-muted">الصيغ الجاهزة + ما أضفته. تُختار وتُعدّل وتُضاف من داخل المصمم.</p>
+    <div class="row g-2">
+      {% for w in wordings %}
+      <div class="col-md-6">
+        <div class="wd-item h-100">
+          <div class="d-flex justify-content-between align-items-start mb-1">
+            <span class="fw-bold">{{ w.title }} {% if w.is_builtin %}<span class="badge bg-light text-secondary border">جاهزة</span>{% endif %}</span>
+            {% if not w.is_builtin %}
+            <form method="post" action="{% url 'certificates:wording_delete' w.pk %}" onsubmit="return confirm('حذف الصيغة؟')">{% csrf_token %}
+              <button class="btn btn-sm btn-link text-danger p-0"><i class="bi bi-trash"></i></button></form>
+            {% endif %}
+          </div>
+          <p>{{ w.preview_before }} <b class="text-success">«اسم الطالب»</b> {{ w.preview_after }}</p>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

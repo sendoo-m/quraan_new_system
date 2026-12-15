@@ -1,0 +1,476 @@
+{% extends 'base.html' %}
+{% load static cert_tags %}
+{% block title %}مصمم الشهادة — {{ t.name }}{% endblock %}
+{% block page_title %}مصمم الشهادة{% endblock %}
+{% block extra_css %}
+<link href="{{ fonts_url }}" rel="stylesheet">
+<link href="{% static 'certificates/cert.css' %}" rel="stylesheet">
+<style>
+.dz-top{background:#fff;border-radius:18px;box-shadow:0 4px 18px -10px rgba(15,23,42,.3);padding:.75rem 1rem;position:sticky;top:.5rem;z-index:20}
+.dz-name{border:0;font-weight:800;font-size:1.1rem;background:transparent;min-width:0;flex:1 1 160px}
+.dz-name:focus{outline:2px solid #99f6e4;border-radius:8px}
+.seg{display:inline-flex;background:#f1f5f9;border-radius:12px;padding:3px;gap:2px}
+.seg input{display:none}
+.seg label{padding:.35rem .8rem;border-radius:9px;cursor:pointer;font-weight:700;font-size:.85rem;color:#475569;white-space:nowrap}
+.seg input:checked+label{background:#fff;color:#0f766e;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.dz-panel{max-height:calc(100vh - 140px);overflow-y:auto;padding-left:.25rem}
+.dz-panel .accordion-item{border:0;border-radius:16px!important;overflow:hidden;margin-bottom:.6rem;box-shadow:0 2px 12px -6px rgba(15,23,42,.25)}
+.dz-panel .accordion-button{font-weight:800;padding:.8rem 1rem;gap:.5rem}
+.dz-panel .accordion-button:not(.collapsed){background:#f0fdfa;color:#0f766e;box-shadow:none}
+.dz-panel .accordion-body{padding:.9rem 1rem}
+.dz-panel label.small{font-weight:700;color:#475569;margin-bottom:.2rem}
+.th-btn{border:2px solid #e2e8f0;border-radius:12px;padding:.35rem;background:#fff;width:100%;font-size:.75rem;font-weight:700}
+.th-btn i{display:block;height:26px;border-radius:7px;margin-bottom:.25rem;border:2px solid var(--a);background:var(--b)}
+.th-btn:hover{border-color:#0f766e}
+.clr{display:flex;align-items:center;gap:.5rem;border:1px solid #e2e8f0;border-radius:12px;padding:.3rem .5rem;background:#fff}
+.clr input[type=color]{width:34px;height:30px;border:0;padding:0;background:none;cursor:pointer}
+.clr span{font-size:.8rem;font-weight:700;color:#475569}
+.fr-chip input{display:none}
+.fr-chip span{display:block;border:2px solid #e2e8f0;border-radius:10px;padding:.35rem .5rem;font-size:.78rem;font-weight:700;cursor:pointer;text-align:center;background:#fff}
+.fr-chip input:checked+span{border-color:#0f766e;background:#f0fdfa;color:#0f766e}
+.ph-chip{font-size:.75rem;border:1px dashed #94a3b8;border-radius:20px;padding:.15rem .55rem;background:#f8fafc;cursor:pointer;font-weight:700;color:#334155}
+.ph-chip:hover{background:#ecfeff;border-color:#0891b2}
+.img-slot{border:1.5px dashed #cbd5e1;border-radius:12px;padding:.5rem;display:flex;gap:.6rem;align-items:center;background:#f8fafc}
+.img-slot .pv{width:48px;height:48px;border-radius:9px;background:#fff center/contain no-repeat;border:1px solid #e2e8f0;flex-shrink:0}
+.sig-row{border:1px solid #e2e8f0;border-radius:12px;padding:.6rem;margin-bottom:.5rem;background:#fff}
+.el-row{display:flex;align-items:center;justify-content:space-between;padding:.35rem .5rem;border-radius:9px;cursor:pointer}
+.el-row:hover,.el-row.sel{background:#f0fdfa}
+.stage{background:radial-gradient(circle at 30% 20%,#e2e8f0,#cbd5e1);border-radius:20px;padding:1.5rem;min-height:300px}
+.tool{background:#fff;border-radius:14px;padding:.5rem .75rem;box-shadow:0 2px 10px -6px rgba(0,0,0,.25);display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;margin-bottom:.75rem;min-height:50px}
+.tool .lbl{font-weight:800;color:#0f766e;white-space:nowrap}
+.tool input[type=range]{width:110px}
+.cert.designing .cel{cursor:grab;touch-action:none}
+.cert.designing .cel:hover{outline:1px dashed rgba(14,165,233,.7);outline-offset:1.5mm}
+.cert.designing .cel.sel{outline:2px solid #0ea5e9;outline-offset:1.5mm;cursor:grabbing}
+.cert.designing .cel.off{display:block!important;opacity:.18}
+.guide{position:absolute;background:#ec4899;z-index:5;display:none;pointer-events:none}
+.guide.v{top:0;bottom:0;width:.4mm;left:50%}
+.guide.h{left:0;right:0;height:.4mm;top:50%}
+@media (max-width:1199px){.dz-panel{max-height:none}}
+</style>
+{% endblock %}
+{% block content %}
+<form id="dz" method="post" enctype="multipart/form-data">
+{% csrf_token %}
+<input type="hidden" name="layout" id="f-layout">
+<input type="hidden" name="theme" id="f-theme" value="{{ t.theme }}">
+<input type="hidden" name="then" id="f-then" value="">
+
+<div class="dz-top d-flex flex-wrap align-items-center gap-2 mb-3">
+  <a href="{% url 'certificates:home' %}" class="btn btn-sm btn-light" title="رجوع"><i class="bi bi-arrow-right"></i></a>
+  <i class="bi bi-pencil text-muted"></i>
+  <input class="dz-name flex-grow-1" name="name" value="{{ t.name }}" maxlength="120">
+  <div class="seg">
+    <input type="radio" name="orientation" value="landscape" id="o-l" {% if t.orientation == 'landscape' %}checked{% endif %}><label for="o-l"><i class="bi bi-file-earmark-richtext" style="display:inline-block;transform:rotate(90deg)"></i> أفقي</label>
+    <input type="radio" name="orientation" value="portrait" id="o-p" {% if t.orientation == 'portrait' %}checked{% endif %}><label for="o-p"><i class="bi bi-file-earmark-richtext"></i> عمودي</label>
+  </div>
+  <button class="btn btn-success fw-bold"><i class="bi bi-floppy ms-1"></i>حفظ</button>
+  <button class="btn btn-primary fw-bold" onclick="document.getElementById('f-then').value='issue'"><i class="bi bi-send-check ms-1"></i>حفظ ثم إصدار</button>
+</div>
+
+<div class="row g-3">
+<div class="col-xl-4 order-2 order-xl-1">
+ <div class="dz-panel">
+ <div class="accordion" id="acc">
+
+  {# ═══ الألوان ═══ #}
+  <div class="accordion-item"><h2 class="accordion-header"><button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#a1"><i class="bi bi-palette2"></i>الثيم والألوان والإطار</button></h2>
+  <div id="a1" class="accordion-collapse collapse show"><div class="accordion-body">
+    <label class="small d-block">ثيمات جاهزة <span class="text-muted fw-normal">(نقطة بداية، ثم عدّل ما تريد)</span></label>
+    <div class="row g-2 mb-3">
+      {% for key, th in themes.items %}
+      <div class="col-4"><button type="button" class="th-btn" data-theme="{{ key }}" style="--a:{{ th.accent_color }};--b:{{ th.bg_color }}"><i></i>{{ th.label }}</button></div>
+      {% endfor %}
+    </div>
+    <div class="row g-2 mb-3">
+      <div class="col-6"><label class="clr"><input type="color" name="bg_color" value="{{ t.bg_color }}" data-var="--bg"><span>الخلفية</span></label></div>
+      <div class="col-6"><label class="clr"><input type="color" name="accent_color" value="{{ t.accent_color }}" data-var="--accent"><span>الإطار والزخرفة</span></label></div>
+      <div class="col-6"><label class="clr"><input type="color" name="text_color" value="{{ t.text_color }}" data-var="--text"><span>النص</span></label></div>
+      <div class="col-6"><label class="clr"><input type="color" name="name_color" value="{{ t.name_color }}" data-var="--name"><span>اسم الطالب</span></label></div>
+    </div>
+    <label class="small d-block">الإطار</label>
+    <div class="row g-2 mb-3">
+      {% for k, lbl in frames %}
+      <div class="col-4"><label class="fr-chip d-block"><input type="radio" name="frame" value="{{ k }}" {% if t.frame == k %}checked{% endif %}><span>{{ lbl }}</span></label></div>
+      {% endfor %}
+    </div>
+    <div class="row g-2">
+      <div class="col-6"><label class="small">خط العنوان والاسم</label>
+        <select name="font_title" class="form-select form-select-sm" data-var="--ft">{% for k, l in fonts %}<option value="{{ k }}" style="font-family:'{{ k }}'" {% if t.font_title == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+      <div class="col-6"><label class="small">خط النص</label>
+        <select name="font_body" class="form-select form-select-sm" data-var="--fb">{% for k, l in fonts %}<option value="{{ k }}" style="font-family:'{{ k }}'" {% if t.font_body == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    </div>
+  </div></div></div>
+
+  {# ═══ الخلفية ═══ #}
+  <div class="accordion-item"><h2 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#a2"><i class="bi bi-image"></i>صورة الخلفية</button></h2>
+  <div id="a2" class="accordion-collapse collapse"><div class="accordion-body">
+    <div class="form-check form-switch mb-2">
+      <input class="form-check-input" type="checkbox" name="use_background" id="use-bg" {% if t.use_background %}checked{% endif %}>
+      <label class="form-check-label fw-bold" for="use-bg">استخدام صورة خلفية</label>
+    </div>
+    <div class="img-slot mb-2">
+      <div class="pv" id="pv-background_image" {% if t.background_image %}style="background-image:url('{{ t.background_image.url }}')"{% endif %}></div>
+      <div class="flex-grow-1 min-w-0">
+        <input type="file" name="background_image" accept="image/*" class="form-control form-control-sm img-in" data-target="background_image">
+        <div class="small text-muted mt-1">يُفضّل صورة A4 ({% if t.orientation == 'portrait' %}2480×3508{% else %}3508×2480{% endif %}) — تُصغّر تلقائياً للحفاظ على المساحة.</div>
+      </div>
+      <button type="button" class="btn btn-sm btn-outline-danger img-clear" data-target="background_image" title="إزالة"><i class="bi bi-x-lg"></i></button>
+      <input type="hidden" name="clear_background_image" value="0">
+    </div>
+    <label class="small d-block">وضوح الصورة: <b id="op-val">{{ t.background_opacity }}%</b></label>
+    <input type="range" class="form-range" name="background_opacity" min="5" max="100" value="{{ t.background_opacity }}" id="op">
+    <div class="small text-muted">💡 لو الصورة فيها إطار جاهز، اختر «بدون إطار» من القسم الأول.</div>
+  </div></div></div>
+
+  {# ═══ الشعارات ═══ #}
+  <div class="accordion-item"><h2 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#a3"><i class="bi bi-shield-check"></i>الشعاران</button></h2>
+  <div id="a3" class="accordion-collapse collapse"><div class="accordion-body">
+    <label class="small">شعار المقرأة <span class="text-muted fw-normal">(إن لم ترفع، يُستخدم شعار الإعدادات)</span></label>
+    <div class="img-slot mb-3">
+      <div class="pv" id="pv-logo1" {% if logo1 %}style="background-image:url('{{ logo1 }}')"{% endif %}></div>
+      <input type="file" name="logo1" accept="image/*" class="form-control form-control-sm img-in" data-target="logo1">
+      <button type="button" class="btn btn-sm btn-outline-danger img-clear" data-target="logo1"><i class="bi bi-x-lg"></i></button>
+      <input type="hidden" name="clear_logo1" value="0">
+    </div>
+    <label class="small">الشعار الثاني <span class="text-muted fw-normal">(الجهة المشرفة / الأزهر / الجمعية…)</span></label>
+    <div class="img-slot">
+      <div class="pv" id="pv-logo2" {% if logo2 %}style="background-image:url('{{ logo2 }}')"{% endif %}></div>
+      <input type="file" name="logo2" accept="image/*" class="form-control form-control-sm img-in" data-target="logo2">
+      <button type="button" class="btn btn-sm btn-outline-danger img-clear" data-target="logo2"><i class="bi bi-x-lg"></i></button>
+      <input type="hidden" name="clear_logo2" value="0">
+    </div>
+    <div class="small text-muted mt-2">💡 صورة PNG بخلفية شفافة تعطي أجمل نتيجة. اسحب الشعار في المعاينة لتغيير مكانه.</div>
+  </div></div></div>
+
+  {# ═══ النصوص والصيغة ═══ #}
+  <div class="accordion-item"><h2 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#a4"><i class="bi bi-chat-quote"></i>النصوص والصيغة</button></h2>
+  <div id="a4" class="accordion-collapse collapse"><div class="accordion-body">
+    <label class="small">النص العلوي</label>
+    <input class="form-control form-control-sm mb-2 live" name="top_text" data-el="top" value="{{ t.top_text }}">
+    <label class="small">عنوان الشهادة</label>
+    <input class="form-control form-control-sm mb-3 live" name="title_text" data-el="title" value="{{ t.title_text }}" list="titles">
+    <datalist id="titles"><option>شهادة تقدير</option><option>شهادة إتمام حفظ</option><option>شهادة تفوق</option><option>شهادة شكر وتقدير</option><option>شهادة حافظ</option><option>إجازة</option></datalist>
+
+    <label class="small">اختر صيغة جاهزة</label>
+    <select class="form-select form-select-sm mb-2" name="wording" id="wording">
+      <option value="">— صيغة مخصصة —</option>
+      {% for w in wordings %}<option value="{{ w.pk }}" {% if t.wording_id == w.pk %}selected{% endif %}>{{ w.title }}{% if not w.is_builtin %} ★{% endif %}</option>{% endfor %}
+    </select>
+    <label class="small">النص قبل اسم الطالب</label>
+    <textarea class="form-control form-control-sm mb-2 live tok" name="before_name" data-el="intro" rows="2">{{ t.before_name }}</textarea>
+    <label class="small">النص بعد اسم الطالب</label>
+    <textarea class="form-control form-control-sm mb-2 live tok" name="after_name" data-el="body" rows="4">{{ t.after_name }}</textarea>
+    <div class="d-flex flex-wrap gap-1 mb-2">
+      {% for tok, help in placeholders %}<span class="ph-chip" data-tok="{{ tok }}" title="{{ help }}">{{ tok }}</span>{% endfor %}
+    </div>
+    <div class="small text-muted mb-2">اضغط الرمز ليُضاف عند المؤشر. <b>{مذكر|مؤنث}</b> مثل <code>{أتمّ|أتمّت}</code> تُكتب مرة واحدة وتتغير تلقائياً حسب الطالب أو الطالبة.</div>
+    <button type="button" class="btn btn-sm btn-outline-warning w-100 fw-bold mb-3" data-bs-toggle="modal" data-bs-target="#wdModal"><i class="bi bi-plus-circle ms-1"></i>حفظ النص الحالي كصيغة جديدة</button>
+    <label class="small">قبل التاريخ</label>
+    <input class="form-control form-control-sm live" name="date_prefix" data-el="date" value="{{ t.date_prefix }}">
+  </div></div></div>
+
+  {# ═══ التوقيعات ═══ #}
+  <div class="accordion-item"><h2 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#a5"><i class="bi bi-vector-pen"></i>التوقيعات</button></h2>
+  <div id="a5" class="accordion-collapse collapse"><div class="accordion-body">
+    <label class="small d-block">عدد التوقيعات</label>
+    <div class="seg mb-3">
+      {% for n in "01234" %}<input type="radio" name="sig_count" value="{{ n }}" id="sc{{ n }}" {% if sig_count|stringformat:"s" == n %}checked{% endif %}><label for="sc{{ n }}">{{ n }}</label>{% endfor %}
+    </div>
+    {% for i, s, img in sig_rows %}
+    <div class="sig-row" data-sig="{{ i }}">
+      <div class="fw-bold small mb-2 text-success">التوقيع {{ i }}</div>
+      <div class="row g-2">
+        <div class="col-6"><input class="form-control form-control-sm sig-in" name="sig_title_{{ i }}" data-part="title" placeholder="الصفة: مدير المقرأة" value="{{ s.title|default:'' }}"></div>
+        <div class="col-6"><input class="form-control form-control-sm sig-in" name="sig_name_{{ i }}" data-part="name" placeholder="الاسم (اختياري)" value="{{ s.name|default:'' }}"></div>
+        <div class="col-12"><div class="img-slot py-1">
+          <div class="pv" id="pv-sig_image_{{ i }}" style="width:38px;height:38px;{% if img %}background-image:url('{{ img.url }}'){% endif %}"></div>
+          <input type="file" name="sig_image_{{ i }}" accept="image/*" class="form-control form-control-sm img-in" data-target="sig_image_{{ i }}">
+          <button type="button" class="btn btn-sm btn-outline-danger img-clear" data-target="sig_image_{{ i }}"><i class="bi bi-x-lg"></i></button>
+          <input type="hidden" name="clear_sig_image_{{ i }}" value="0">
+        </div><div class="small text-muted">صورة التوقيع أو الختم (اختياري) — PNG شفاف</div></div>
+      </div>
+    </div>
+    {% endfor %}
+  </div></div></div>
+
+  {# ═══ العناصر ═══ #}
+  <div class="accordion-item"><h2 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#a6"><i class="bi bi-layers"></i>العناصر وإظهارها</button></h2>
+  <div id="a6" class="accordion-collapse collapse"><div class="accordion-body">
+    {% for key, info in elements.items %}{% if info.1 != 'sig' %}
+    <div class="el-row" data-pick="{{ key }}">
+      <span><i class="bi {% if info.1 == 'image' %}bi-image{% elif info.1 == 'qr' %}bi-qr-code{% else %}bi-fonts{% endif %} ms-2 text-muted"></i>{{ info.0 }}</span>
+      <div class="form-check form-switch m-0"><input class="form-check-input el-show" type="checkbox" data-el="{{ key }}"></div>
+    </div>
+    {% endif %}{% endfor %}
+    <div class="small text-muted mt-2">التوقيعات تظهر حسب عددها في قسم التوقيعات.</div>
+  </div></div></div>
+ </div>
+ </div>
+</div>
+
+<div class="col-xl-8 order-1 order-xl-2">
+  <div class="tool" id="tool">
+    <div class="text-muted small" id="tool-empty"><i class="bi bi-hand-index-thumb ms-1"></i>اضغط أي عنصر في الشهادة لتحريكه وتغيير حجمه — أو اسحبه بالماوس/الإصبع. الأسهم للتحريك الدقيق.</div>
+    <div class="d-none align-items-center flex-wrap gap-3" id="tool-body">
+      <span class="lbl" id="tool-name"></span>
+      <span class="small" id="tool-size-wrap">حجم الخط <input type="range" id="t-size" min="6" max="90" step="1"> <b id="t-size-v"></b></span>
+      <span class="small">العرض <input type="range" id="t-w" min="4" max="96" step="0.5"></span>
+      <span class="seg" id="t-align">
+        <input type="radio" name="_al" id="al-r" value="right"><label for="al-r"><i class="bi bi-text-right"></i></label>
+        <input type="radio" name="_al" id="al-c" value="center"><label for="al-c"><i class="bi bi-text-center"></i></label>
+        <input type="radio" name="_al" id="al-l" value="left"><label for="al-l"><i class="bi bi-text-left"></i></label>
+        <input type="radio" name="_al" id="al-j" value="justify"><label for="al-j"><i class="bi bi-justify"></i></label>
+      </span>
+      <button type="button" class="btn btn-sm btn-outline-secondary" id="t-center" title="توسيط أفقي"><i class="bi bi-distribute-horizontal"></i> توسيط</button>
+      <button type="button" class="btn btn-sm btn-outline-danger" id="t-hide" title="إخفاء"><i class="bi bi-eye-slash"></i></button>
+    </div>
+  </div>
+  <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+    <span class="small fw-bold text-muted">معاينة باسم:</span>
+    <select class="form-select form-select-sm w-auto" id="sample" style="max-width:min(100%,420px);min-width:0;flex:1 1 160px">{% for s in samples %}<option value="{{ forloop.counter0 }}">{{ s.name }}{% if s.hall %} — {{ s.hall }}{% endif %}</option>{% endfor %}</select>
+    <span class="seg"><input type="radio" name="_g" id="g-m" value="m"><label for="g-m">طالب</label><input type="radio" name="_g" id="g-f" value="f"><label for="g-f">طالبة</label></span>
+    <button type="button" class="btn btn-sm btn-light ms-auto" id="reset-layout"><i class="bi bi-arrow-counterclockwise"></i> إعادة ترتيب العناصر</button>
+  </div>
+  <div class="stage"><div class="cert-scale" data-max-scale="1">
+    {% include 'certificates/_page.html' %}
+  </div></div>
+</div>
+</div>
+</form>
+
+<div class="modal fade" id="wdModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content rounded-4">
+  <div class="modal-header"><h5 class="modal-title fw-bold"><i class="bi bi-chat-quote ms-2 text-warning"></i>صيغة جديدة</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <p class="small text-muted">سيُحفظ النص الحالي (قبل الاسم وبعده) كصيغة تختارها لاحقاً في أي تصميم.</p>
+    <label class="small fw-bold">اسم الصيغة</label>
+    <input class="form-control" id="wd-title" placeholder="مثال: شهادة الحفظ الصيفي">
+    <div class="text-danger small mt-2" id="wd-err"></div>
+  </div>
+  <div class="modal-footer"><button type="button" class="btn btn-warning fw-bold" id="wd-save"><i class="bi bi-check2 ms-1"></i>حفظ الصيغة</button></div>
+</div></div></div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'vendor/qrcode.js' %}"></script>
+<script src="{% static 'certificates/cert.js' %}"></script>
+<script>
+(function () {
+  var form = document.getElementById('dz'), cert = document.querySelector('.cert');
+  cert.classList.add('designing');
+  var LAYOUTS = {{ layouts_json|safe }}, SIG_ROWS = {{ sig_rows_json|safe }}, DEFAULTS = {{ defaults_json|safe }}, THEMES = {{ themes_json|safe }};
+  var WORDINGS = {{ wordings_json|safe }}, SAMPLES = {{ samples_json|safe }}, DATA = {{ data_json|safe }};
+  var NAMES = { {% for k, i in elements.items %}'{{ k }}': '{{ i.0 }}',{% endfor %} };
+  var sample = SAMPLES[0], gender = sample.gender, sel = null;
+  var orient = function () { return form.querySelector('[name=orientation]:checked').value; };
+  var L = function () { return LAYOUTS[orient()]; };
+  var sigCount = function () { return +form.querySelector('[name=sig_count]:checked').value; };
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var cel = function (k) { return cert.querySelector('.cel[data-el="' + k + '"]'); };
+
+  // ── المواضع ──
+  function place(k) {
+    var e = L()[k], n = cel(k); if (!e || !n) return;
+    n.style.left = e.x + '%'; n.style.top = e.y + '%'; n.style.width = e.w + '%';
+    if (e.size) { n.style.fontSize = e.size + 'pt'; n.dataset.base = e.size + 'pt'; }
+    n.style.textAlign = e.align;
+    var show = /^sig/.test(k) ? (+k.slice(3) <= sigCount()) : e.show;
+    n.style.display = show ? '' : 'none';
+    n.classList.remove('off');
+    if (!show && !/^sig/.test(k) && sel === k) { n.style.display = ''; n.classList.add('off'); }
+  }
+  function placeAll() {
+    Object.keys(L()).forEach(place);
+    document.querySelectorAll('.el-show').forEach(function (c) { c.checked = !!L()[c.dataset.el].show; });
+    Cert.fitText(cert);
+  }
+
+  // ── النصوص ──
+  function data() {
+    return Object.assign({}, DATA, { 'الاسم': sample.name, 'الحفظ': sample.mem, 'القاعة': sample.hall || 'المقرأة' });
+  }
+  function renderText() {
+    var d = data(), v = function (n) { return form.elements[n].value; };
+    cel('top').textContent = v('top_text');
+    cel('title').textContent = Cert.fill(v('title_text'), d, gender);
+    cel('intro').textContent = Cert.fill(v('before_name'), d, gender);
+    cel('name').textContent = sample.name;
+    cel('body').textContent = Cert.fill(v('after_name'), d, gender);
+    cel('date').textContent = (v('date_prefix') + ' ' + d['التاريخ']).trim();
+    for (var i = 1; i <= 4; i++) {
+      var s = cel('sig' + i); if (!s) continue;
+      s.querySelector('.sig-title').textContent = form.elements['sig_title_' + i].value;
+      s.querySelector('.sig-name').textContent = form.elements['sig_name_' + i].value;
+    }
+    Cert.fitText(cert);
+  }
+  form.querySelectorAll('.live, .sig-in').forEach(function (i) { i.addEventListener('input', function () {
+    if (i.classList.contains('tok')) $('#wording').value = '';
+    renderText();
+  }); });
+
+  // رموز الصيغة: تُدرج في آخر مربع نص نشط
+  var lastTok = form.elements['after_name'];
+  form.querySelectorAll('.tok').forEach(function (t) { t.addEventListener('focus', function () { lastTok = t; }); });
+  document.querySelectorAll('.ph-chip').forEach(function (c) { c.addEventListener('click', function () {
+    var t = lastTok, s = t.selectionStart || t.value.length, tok = c.dataset.tok;
+    t.value = t.value.slice(0, s) + tok + t.value.slice(t.selectionEnd || s);
+    t.focus(); t.selectionStart = t.selectionEnd = s + tok.length; $('#wording').value = ''; renderText();
+  }); });
+  $('#wording').addEventListener('change', function () {
+    var w = WORDINGS[this.value]; if (!w) return;
+    form.elements['before_name'].value = w.before; form.elements['after_name'].value = w.after; renderText();
+  });
+
+  // ── الألوان والخطوط والإطار ──
+  function setVar(name, val) { cert.style.setProperty(name, name === '--ft' || name === '--fb' ? "'" + val + "'" : val); }
+  form.querySelectorAll('[data-var]').forEach(function (i) { i.addEventListener('input', function () {
+    setVar(i.dataset.var, i.value);
+    if (i.dataset.var === '--accent') { cert.dataset.accent = i.value; Cert.drawFrame(cert); }
+    if (i.dataset.var === '--ft' || i.dataset.var === '--fb') setTimeout(function () { Cert.fitText(cert); }, 300);
+  }); });
+  form.querySelectorAll('[name=frame]').forEach(function (r) { r.addEventListener('change', function () { cert.dataset.frame = r.value; Cert.drawFrame(cert); }); });
+  document.querySelectorAll('[data-theme]').forEach(function (b) { b.addEventListener('click', function () {
+    var th = THEMES[b.dataset.theme]; $('#f-theme').value = b.dataset.theme;
+    ['bg_color', 'accent_color', 'text_color', 'name_color', 'font_title', 'font_body'].forEach(function (f) {
+      var el = form.elements[f]; el.value = th[f]; el.dispatchEvent(new Event('input'));
+    });
+    var fr = form.querySelector('[name=frame][value="' + th.frame + '"]'); fr.checked = true; fr.dispatchEvent(new Event('change'));
+  }); });
+
+  // ── الاتجاه ──
+  form.querySelectorAll('[name=orientation]').forEach(function (r) { r.addEventListener('change', function () {
+    cert.classList.toggle('cert-portrait', orient() === 'portrait');
+    cert.classList.toggle('cert-landscape', orient() === 'landscape');
+    cert.dataset.orientation = orient(); Cert.drawFrame(cert); placeAll(); Cert.scaleAll(); select(sel);
+  }); });
+
+  // ── الصور ──
+  function setImage(target, url) {
+    var pv = $('#pv-' + target); if (pv) pv.style.backgroundImage = url ? 'url("' + url + '")' : '';
+    if (target === 'background_image') { $('.cert-bgimg', cert).style.backgroundImage = url ? 'url("' + url + '")' : ''; return bgState(); }
+    var key = target.indexOf('sig_image_') === 0 ? 'sig' + target.slice(-1) : target, n = cel(key); if (!n) return;
+    var box = n.querySelector('.sig-img') || n;
+    if (key.indexOf('logo') === 0) box.innerHTML = url ? '<img src="' + url + '" alt="">' : '<div class="ph">' + NAMES[key] + '</div>';
+    else box.innerHTML = url ? '<img src="' + url + '" alt="">' : '';
+  }
+  function bgState() {
+    var bg = $('.cert-bgimg', cert), on = form.elements['use_background'].checked;
+    if (!bg.style.backgroundImage) { var pv = $('#pv-background_image'); bg.style.backgroundImage = pv.style.backgroundImage; }
+    bg.style.display = on ? '' : 'none'; bg.style.opacity = form.elements['background_opacity'].value / 100;
+    $('#op-val').textContent = form.elements['background_opacity'].value + '%';
+  }
+  form.querySelectorAll('.img-in').forEach(function (i) { i.addEventListener('change', function () {
+    if (!i.files[0]) return;
+    form.elements['clear_' + i.dataset.target].value = '0';
+    setImage(i.dataset.target, URL.createObjectURL(i.files[0]));
+    if (i.dataset.target === 'background_image' && !form.elements['use_background'].checked) { form.elements['use_background'].checked = true; bgState(); }
+  }); });
+  form.querySelectorAll('.img-clear').forEach(function (b) { b.addEventListener('click', function () {
+    var t = b.dataset.target; form.elements['clear_' + t].value = '1'; form.elements[t].value = ''; setImage(t, '');
+  }); });
+  form.elements['use_background'].addEventListener('change', bgState);
+  form.elements['background_opacity'].addEventListener('input', bgState);
+
+  // ── التوقيعات ──
+  function sigRows() {
+    document.querySelectorAll('.sig-row').forEach(function (r) { r.style.display = +r.dataset.sig <= sigCount() ? '' : 'none'; });
+    for (var i = 1; i <= 4; i++) place('sig' + i);
+  }
+  // تغيير العدد يعيد توزيع التوقيعات صفاً واحداً من اليمين (ثم اسحب أيّاً منها كما تريد)
+  function arrangeSigs() {
+    var n = sigCount(), row = SIG_ROWS[orient()][n]; if (!row) return;
+    var y = L().sig1.y;
+    row[0].forEach(function (x, i) { var e = L()['sig' + (i + 1)]; e.x = x; e.y = y; e.w = row[1]; });
+  }
+  form.querySelectorAll('[name=sig_count]').forEach(function (r) { r.addEventListener('change', function () { arrangeSigs(); sigRows(); }); });
+
+  // ── اختيار وسحب العناصر ──
+  function select(k) {
+    sel = k;
+    cert.querySelectorAll('.cel').forEach(function (n) { n.classList.toggle('sel', n.dataset.el === k); });
+    document.querySelectorAll('.el-row').forEach(function (r) { r.classList.toggle('sel', r.dataset.pick === k); });
+    $('#tool-empty').classList.toggle('d-none', !!k); $('#tool-body').classList.toggle('d-none', !k); $('#tool-body').classList.toggle('d-flex', !!k);
+    if (!k) return;
+    var e = L()[k], isText = !!e.size || /^sig|^qr/.test(k);
+    $('#tool-name').textContent = NAMES[k];
+    $('#tool-size-wrap').style.display = /^logo/.test(k) ? 'none' : '';
+    $('#t-align').style.display = /^(top|title|intro|name|body|date)$/.test(k) ? '' : 'none';
+    $('#t-hide').style.display = /^sig/.test(k) ? 'none' : '';
+    $('#t-size').value = e.size; $('#t-size-v').textContent = e.size + 'pt'; $('#t-w').value = e.w;
+    var a = form.querySelector('[name=_al][value="' + e.align + '"]'); if (a) a.checked = true;
+    $('#t-hide').innerHTML = e.show ? '<i class="bi bi-eye-slash"></i> إخفاء' : '<i class="bi bi-eye"></i> إظهار';
+    place(k);
+  }
+  var gv = document.createElement('div'), gh = document.createElement('div');
+  gv.className = 'guide v'; gh.className = 'guide h'; cert.appendChild(gv); cert.appendChild(gh);
+  var drag = null;
+  cert.addEventListener('pointerdown', function (ev) {
+    var n = ev.target.closest('.cel'); if (!n) { select(null); return; }
+    ev.preventDefault(); var prev = sel; select(n.dataset.el); if (prev && prev !== sel) place(prev);
+    var r = cert.getBoundingClientRect(), e = L()[sel];
+    drag = { x: ev.clientX, y: ev.clientY, ox: e.x, oy: e.y, w: r.width, h: r.height };
+    n.setPointerCapture(ev.pointerId);
+  });
+  cert.addEventListener('pointermove', function (ev) {
+    if (!drag || !sel) return;
+    var e = L()[sel];
+    // الصفحة RTL لكن left بالنسبة المئوية من اليسار دائماً
+    var x = drag.ox + (ev.clientX - drag.x) / drag.w * 100, y = drag.oy + (ev.clientY - drag.y) / drag.h * 100;
+    var snapX = Math.abs(x - 50) < 1.2, snapY = Math.abs(y - 50) < 1.2;
+    e.x = +(snapX ? 50 : Math.max(0, Math.min(100, x))).toFixed(1); e.y = +(snapY ? 50 : Math.max(0, Math.min(100, y))).toFixed(1);
+    gv.style.display = snapX ? 'block' : 'none'; gh.style.display = snapY ? 'block' : 'none';
+    place(sel);
+  });
+  ['pointerup', 'pointercancel'].forEach(function (t) { cert.addEventListener(t, function () { drag = null; gv.style.display = gh.style.display = 'none'; }); });
+  document.addEventListener('keydown', function (ev) {
+    if (!sel || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+    var d = ev.shiftKey ? 2 : 0.3, e = L()[sel], m = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] }[ev.key];
+    if (ev.key === 'Escape') { var p = sel; select(null); place(p); return; }
+    if (!m) return; ev.preventDefault(); e.x = +(e.x + m[0]).toFixed(1); e.y = +(e.y + m[1]).toFixed(1); place(sel);
+  });
+  $('#t-size').addEventListener('input', function () { L()[sel].size = +this.value; $('#t-size-v').textContent = this.value + 'pt'; place(sel); Cert.fitText(cert); });
+  $('#t-w').addEventListener('input', function () { L()[sel].w = +this.value; place(sel); Cert.fitText(cert); });
+  form.querySelectorAll('[name=_al]').forEach(function (r) { r.addEventListener('change', function () { L()[sel].align = r.value; place(sel); }); });
+  $('#t-center').addEventListener('click', function () { L()[sel].x = 50; place(sel); });
+  $('#t-hide').addEventListener('click', function () { var e = L()[sel]; e.show = !e.show; placeAll(); select(sel); });
+  document.querySelectorAll('.el-row').forEach(function (r) { r.addEventListener('click', function (ev) {
+    if (ev.target.classList.contains('el-show')) return; var p = sel; select(r.dataset.pick); if (p) place(p);
+    cel(r.dataset.pick).scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }); });
+  document.querySelectorAll('.el-show').forEach(function (c) { c.addEventListener('change', function () { L()[c.dataset.el].show = c.checked; placeAll(); if (sel) select(sel); }); });
+  $('#reset-layout').addEventListener('click', function () {
+    if (!confirm('إرجاع كل العناصر لأماكنها الافتراضية في هذا الاتجاه؟')) return;
+    LAYOUTS[orient()] = JSON.parse(JSON.stringify(DEFAULTS[orient()])); placeAll(); select(null);
+  });
+
+  // ── المعاينة ──
+  $('#sample').addEventListener('change', function () { sample = SAMPLES[this.value]; gender = sample.gender; $('#g-' + gender).checked = true; renderText(); });
+  form.querySelectorAll('[name=_g]').forEach(function (r) { r.addEventListener('change', function () { gender = r.value; renderText(); }); });
+  $('#g-' + gender).checked = true;
+
+  // ── صيغة جديدة ──
+  $('#wd-save').addEventListener('click', function () {
+    var fd = new FormData(); fd.append('title', $('#wd-title').value);
+    fd.append('before', form.elements['before_name'].value); fd.append('after', form.elements['after_name'].value);
+    fd.append('csrfmiddlewaretoken', form.elements['csrfmiddlewaretoken'].value);
+    fetch('{% url "certificates:wording_add" %}', { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+      .then(function (r) { return r.json(); }).then(function (j) {
+        if (!j.ok) { $('#wd-err').textContent = j.error; return; }
+        WORDINGS[j.id] = { title: j.title, before: j.before, after: j.after };
+        var o = new Option(j.title + ' ★', j.id, true, true); $('#wording').add(o);
+        bootstrap.Modal.getInstance($('#wdModal')).hide(); $('#wd-title').value = '';
+      });
+  });
+
+  // ── الحفظ ──
+  form.addEventListener('submit', function () {
+    // الأحجام تُحفظ كما ضبطها المستخدم، لا كما صغّرها الملاءمة التلقائية
+    $('#f-layout').value = JSON.stringify(LAYOUTS);
+  });
+
+  Cert.render(cert); renderText(); placeAll(); sigRows(); bgState(); Cert.scaleAll();
+  if (document.fonts) document.fonts.ready.then(function () { Cert.fitText(cert); });
+})();
+</script>
+{% endblock %}

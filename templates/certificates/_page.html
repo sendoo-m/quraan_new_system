@@ -1,0 +1,41 @@
+{% comment %}
+صفحة شهادة A4 واحدة. السياق: t (التصميم)، L (المواضع)، c (النصوص الجاهزة)، sigs (التوقيعات)
+تُستخدم في المصمم والعرض والطباعة — الأبعاد بالمليمتر لتُطبع A4 بدقة.
+{% endcomment %}{% load cert_tags l10n %}{% localize off %}
+<div class="cert cert-{{ t.orientation }} frame-{{ t.frame }}" data-orientation="{{ t.orientation }}" data-frame="{{ t.frame }}"
+     data-accent="{{ t.accent_color }}" data-code="{{ c.code }}" data-verify="{{ c.verify_url }}"
+     style="--bg:{{ t.bg_color }};--accent:{{ t.accent_color }};--text:{{ t.text_color }};--name:{{ t.name_color }};--ft:'{{ t.font_title }}';--fb:'{{ t.font_body }}'">
+  <div class="cert-bgimg" {% if t.use_background and t.background_image %}style="background-image:url('{{ t.background_image.url }}');opacity:{{ t.background_opacity }}%"{% endif %}></div>
+  <svg class="cert-frame" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none"></svg>
+
+  <div class="cel cimg" data-el="logo1" style="{% with e=L.logo1 %}left:{{ e.x }}%;top:{{ e.y }}%;width:{{ e.w }}%;{% if not e.show %}display:none{% endif %}{% endwith %}">
+    {% if logo1 %}<img src="{{ logo1 }}" alt="">{% else %}<div class="ph">شعار 1</div>{% endif %}</div>
+  <div class="cel cimg" data-el="logo2" style="{% with e=L.logo2 %}left:{{ e.x }}%;top:{{ e.y }}%;width:{{ e.w }}%;{% if not e.show %}display:none{% endif %}{% endwith %}">
+    {% if logo2 %}<img src="{{ logo2 }}" alt="">{% else %}<div class="ph">شعار 2</div>{% endif %}</div>
+
+  {% for key in text_keys %}
+  {% with e=L|get_item:key %}
+  <div class="cel ctext ct-{{ key }}" data-el="{{ key }}"
+       style="left:{{ e.x }}%;top:{{ e.y }}%;width:{{ e.w }}%;font-size:{{ e.size }}pt;text-align:{{ e.align }};{% if not e.show %}display:none{% endif %}">{{ c|get_item:key }}</div>
+  {% endwith %}
+  {% endfor %}
+
+  {% for s in sigs %}
+  {% with e=L|get_item:s.key %}
+  <div class="cel csig" data-el="{{ s.key }}" style="left:{{ e.x }}%;top:{{ e.y }}%;width:{{ e.w }}%;font-size:{{ e.size }}pt;{% if not e.show %}display:none{% endif %}">
+    <div class="sig-title">{{ s.title }}</div>
+    <div class="sig-img">{% if s.image %}<img src="{{ s.image }}" alt="">{% endif %}</div>
+    <div class="sig-line"></div>
+    <div class="sig-name">{{ s.name }}</div>
+  </div>
+  {% endwith %}
+  {% endfor %}
+
+  {% with e=L.qr %}
+  <div class="cel cqr" data-el="qr" style="left:{{ e.x }}%;top:{{ e.y }}%;width:{{ e.w }}%;font-size:{{ e.size }}pt;{% if not e.show %}display:none{% endif %}">
+    <div class="qr-box"></div>
+    <div class="qr-code">رقم {{ c.serial }} · {{ c.code }}</div>
+  </div>
+  {% endwith %}
+</div>
+{% endlocalize %}

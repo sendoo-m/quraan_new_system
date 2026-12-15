@@ -1,0 +1,99 @@
+{% load static cert_tags %}<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }} | {{ site.name }}</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.rtl.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet">
+<link href="{{ fonts_url }}" rel="stylesheet">
+<link href="{% static 'certificates/cert.css' %}" rel="stylesheet">
+<style>
+@page{size:A4 {{ orientation }};margin:0}
+body{background:#e9eef3;font-family:Tajawal,sans-serif}
+.vbar{position:sticky;top:0;z-index:30;background:rgba(15,23,42,.92);backdrop-filter:blur(8px);color:#fff}
+.vbar .btn{border-radius:12px;font-weight:700}
+.verified{background:linear-gradient(90deg,#ecfdf5,#f0fdfa);border:1px solid #a7f3d0;color:#065f46;border-radius:16px}
+.pagewrap{padding:1.25rem .75rem 2.5rem;max-width:1180px;margin:0 auto}
+.page-item{margin-bottom:1.6rem}
+.page-item .cap{font-size:.85rem;color:#475569;margin-bottom:.35rem;display:flex;gap:.5rem;align-items:center}
+@media print{.pagewrap{padding:0;max-width:none}.page-item{margin:0}}
+</style>
+</head>
+<body class="cert-view">
+<div class="vbar no-print">
+  <div class="container-xl d-flex flex-wrap align-items-center gap-2 py-2">
+    {% if back %}<a href="{{ back }}" class="btn btn-sm btn-outline-light"><i class="bi bi-arrow-right"></i></a>{% endif %}
+    <div class="fw-bold flex-grow-1 text-truncate"><i class="bi bi-award-fill text-warning ms-1"></i>{{ title }}</div>
+    <button class="btn btn-sm btn-warning" onclick="window.print()"><i class="bi bi-printer ms-1"></i>طباعة / حفظ PDF</button>
+    {% if pages|length == 1 %}<button class="btn btn-sm btn-light" id="png"><i class="bi bi-download ms-1"></i>حفظ كصورة</button>{% endif %}
+  </div>
+</div>
+
+<div class="pagewrap">
+  {% if verified %}
+  <div class="verified p-3 mb-3 d-flex align-items-center gap-3 no-print">
+    <i class="bi bi-patch-check-fill fs-2"></i>
+    <div><div class="fw-bold">شهادة موثّقة صادرة من {{ site.name }}</div>
+      <div class="small">رقم {{ certs.0.serial }} · رمز التحقق {{ certs.0.code }} · بتاريخ {{ certs.0.issued_on|date:"d/m/Y" }}</div></div>
+  </div>
+  {% endif %}
+  {% if pages|length == 1 %}
+  <div class="small text-muted mb-2 no-print"><i class="bi bi-lightbulb ms-1"></i>للحفظ كملف PDF: اضغط «طباعة / حفظ PDF» ثم اختر «حفظ بتنسيق PDF» من قائمة الطابعة.</div>
+  {% endif %}
+
+  {% for p in pages %}
+  <div class="page-item {% if not forloop.last %}cert-pagebreak{% endif %}">
+    {% if pages|length > 1 %}<div class="cap no-print"><b>{{ forloop.counter }}.</b> {{ p.c.name }} <span class="text-muted">— {{ p.t.name }}</span></div>{% endif %}
+    <div class="cert-scale" data-max-scale="1">
+      {% with t=p.t L=p.L c=p.c sigs=p.sigs text_keys=p.text_keys logo1=p.logo1 logo2=p.logo2 %}
+        {% include 'certificates/_page.html' %}
+      {% endwith %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<script src="{% static 'vendor/qrcode.js' %}"></script>
+<script src="{% static 'certificates/cert.js' %}"></script>
+<script>
+Cert.initAll();
+(function () {
+  var b = document.getElementById('png'); if (!b) return;
+  b.addEventListener('click', function () {
+    b.disabled = true; b.innerHTML = '<span class="spinner-border spinner-border-sm"></span> جارِ التجهيز…';
+    function done() { b.disabled = false; b.innerHTML = '<i class="bi bi-download ms-1"></i>حفظ كصورة'; }
+    var s = document.createElement('script'); s.src = '{% static "vendor/html2canvas.min.js" %}';
+    s.onload = function () {
+      var cert = document.querySelector('.cert'), keep = cert.style.transform;
+      cert.style.transform = 'none';
+      var c0 = cert.getBoundingClientRect(), imgs = [];
+      cert.querySelectorAll('.qr-box img').forEach(function (im) {
+        if (im.offsetParent && im.complete && im.naturalWidth) { var r = im.getBoundingClientRect(); imgs.push([im, r.left - c0.left, r.top - c0.top, r.width, r.height]); }
+      });
+      html2canvas(cert, { scale: 2, useCORS: true, backgroundColor: null }).then(function (cv) {
+        cert.style.transform = keep;
+        // html2canvas يُسقط صورة رمز QR — نرسمها فوق موضعها (مع إلغاء التحجيم الذي يتركه على اللوحة)
+        var ctx = cv.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0);
+        imgs.forEach(function (a) {
+          var im = a[0]; ctx.imageSmoothingEnabled = false;
+          var w = a[3], h = a[4], nw = im.naturalWidth, nh = im.naturalHeight, k = Math.min(w / nw, h / nh);
+          var dw = nw * k, dh = nh * k;  // object-fit: contain
+          try { ctx.drawImage(im, (a[1] + (w - dw) / 2) * 2, (a[2] + (h - dh) / 2) * 2, dw * 2, dh * 2); } catch (e) {}
+        });
+        var a = document.createElement('a'); a.download = 'شهادة - {{ title|escapejs }}.png';
+        a.href = cv.toDataURL('image/png'); a.click();
+        done();
+      }).catch(function (e) {
+        cert.style.transform = keep; done();
+        alert('تعذّر حفظ الصورة على هذا المتصفح — استخدم «طباعة / حفظ PDF».');
+      });
+    };
+    document.body.appendChild(s);
+  });
+})();
+</script>
+</body>
+</html>

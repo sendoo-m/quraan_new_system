@@ -135,6 +135,7 @@ class ParentDashboard(ParentRequiredMixin, View):
                 'today_attend': today_attend,
                 'followups': followups,
                 'surahs_count': child.memorized_surahs.count(),
+                'certificates': child.certificates.filter(template__is_published=True).select_related('template'),
             })
 
         context = {

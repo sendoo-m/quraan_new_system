@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% block title %}شهادات أبنائي | {{ SITE_NAME }}{% endblock %}
+{% block page_title %}شهادات أبنائي{% endblock %}
+{% block content %}
+<div class="row g-3">
+  {% for c in certs %}
+  <div class="col-md-6 col-xl-4">
+    <a href="{% url 'certificates:view' c.pk %}" class="card border-0 shadow-sm rounded-4 text-decoration-none h-100" style="overflow:hidden">
+      <div style="background:{{ c.template.bg_color }};height:110px;display:grid;place-items:center;position:relative">
+        <div style="position:absolute;inset:8px;border:2px solid {{ c.template.accent_color }};border-radius:8px"></div>
+        <i class="bi bi-award-fill" style="font-size:2.6rem;color:{{ c.template.accent_color }}"></i>
+      </div>
+      <div class="card-body">
+        <div class="fw-bold text-dark">{{ c.student_name }}</div>
+        <div class="small text-muted">{{ c.template.title_text }} · {{ c.memorization_text }}</div>
+        <div class="small text-success mt-2 fw-bold"><i class="bi bi-eye"></i> عرض وطباعة الشهادة</div>
+      </div>
+    </a>
+  </div>
+  {% empty %}
+  <div class="col-12"><div class="text-center text-muted py-5 bg-white rounded-4">
+    <i class="bi bi-award fs-1 d-block mb-2"></i>لا توجد شهادات بعد — ستظهر هنا عند إصدارها من إدارة المقرأة بإذن الله.</div></div>
+  {% endfor %}
+</div>
+{% endblock %}
