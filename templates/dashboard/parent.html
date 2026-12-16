@@ -280,6 +280,16 @@
                     <i class="bi bi-bar-chart-fill"></i>
                     <span class="d-none d-sm-inline">التقرير</span>
                 </a>
+                {% for cert in item.certificates %}
+                <a href="{% url 'certificates:view' cert.pk %}"
+                   style="background:#f0cf62; color:#3b2f16; border:1.5px solid #e0b84f; border-radius:10px;
+                          padding:.35rem .85rem; font-size:.78rem; font-weight:800; text-decoration:none;
+                          display:flex; align-items:center; gap:.35rem; white-space:nowrap; flex-shrink:0;"
+                   title="{{ cert.template.title_text }}">
+                    <i class="bi bi-award-fill"></i>
+                    <span class="d-none d-sm-inline">الشهادة</span>
+                </a>
+                {% endfor %}
             </div>
             <!-- تابز -->
             <div class="child-tabs" id="tabs-{{ forloop.counter }}">
@@ -487,6 +497,7 @@
                             <span>{{ fu.extra_notes }}</span>
                         </div>
                         {% endif %}
+                        {% include "evaluations/_media_view.html" with media=fu.media.all %}
                     </div>
                     {% endfor %}
                 {% else %}

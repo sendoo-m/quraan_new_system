@@ -108,6 +108,17 @@
                 </a>
             {% endif %}
 
+            {% if user.is_general_manager or user.is_general_supervisor %}
+                <a class="nav-link text-white rounded-3 px-3 py-2" href="{% url 'certificates:home' %}">
+                    <i class="bi bi-award ms-2"></i>الشهادات
+                </a>
+            {% endif %}
+            {% if user.is_parent %}
+                <a class="nav-link text-white rounded-3 px-3 py-2" href="{% url 'certificates:mine' %}">
+                    <i class="bi bi-award ms-2"></i>شهادات أبنائي
+                </a>
+            {% endif %}
+
         </nav>
 
         {# ════ المتابعة اليومية ════ #}

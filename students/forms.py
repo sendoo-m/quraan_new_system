@@ -14,6 +14,29 @@ def surahs_grouped_by_juz():
     return list(groups.items())
 
 
+def find_duplicate_student(first_name, last_name, dob, exclude_pk=None):
+    """طالب مسجل بنفس الاسم (بعد توحيد الكتابة) ونفس تاريخ الميلاد، غير محذوف من الكشوف"""
+    from accounts.utils import normalize_ar_name
+    key = normalize_ar_name(f'{first_name} {last_name}')
+    qs = Student.objects.filter(date_of_birth=dob).exclude(status=Student.STATUS_WITHDRAWN).select_related('parent')
+    if exclude_pk:
+        qs = qs.exclude(pk=exclude_pk)
+    for s in qs:
+        if normalize_ar_name(s.get_full_name()) == key:
+            return s
+    return None
+
+
+def duplicate_message(dup, current_parent=None):
+    when = dup.registration_date.strftime('%d/%m/%Y') if dup.registration_date else ''
+    if current_parent and dup.parent_id == current_parent.pk:
+        return f'«{dup.get_full_name()}» مسجل بالفعل في حسابك منذ {when} — لا داعي للتسجيل مرة أخرى'
+    phone = (dup.parent.phone or '') if dup.parent_id else ''
+    masked = f' برقم ينتهي بـ {phone[-3:]}' if len(phone) >= 3 else ''
+    return (f'«{dup.get_full_name()}» مسجل بالفعل بتاريخ {when}{masked}. '
+            'تم استلام تسجيلك السابق — سجّل الدخول بحسابك لمتابعته، أو تواصل مع الإدارة إن كان هناك خطأ')
+
+
 def _clean_optional_phone(value):
     phone = normalize_phone(value)
     if phone and not is_valid_phone(phone):
@@ -76,18 +99,11 @@ class StudentRegistrationForm(forms.ModelForm):
         return _clean_optional_phone(self.cleaned_data.get('emergency_phone'))
 
     def clean_date_of_birth(self):
-        from datetime import date
-        dob   = self.cleaned_data.get('date_of_birth')
-        today = date.today()
-        if dob > today:
-            raise forms.ValidationError('تاريخ الميلاد لا يمكن أن يكون في المستقبل')
-        age   = today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day))
-        settings = SiteSettings.get_settings()
-        if age < settings.min_age_limit or age > settings.max_age_limit:
-            raise forms.ValidationError(
-                f'عمر الطالب يجب أن يكون بين {settings.min_age_limit} '
-                f'و {settings.max_age_limit} سنة'
-            )
+        from .age_policy import check_registration_age
+        dob = self.cleaned_data.get('date_of_birth')
+        error = check_registration_age(dob) if dob else None
+        if error:
+            raise forms.ValidationError(error)
         return dob
 
     def clean(self):
@@ -102,7 +118,14 @@ class StudentRegistrationForm(forms.ModelForm):
         if uses_bus and not bus_notes:
             self.add_error('bus_notes', 'اكتب ملاحظات الباص أو اترك الاشتراك غير مفعل')
 
-        # ← جديد: منع تكرار اسم الطالب لنفس ولي الأمر
+        # منع التسجيل المكرر: نفس الاسم (بعد توحيد الكتابة) ونفس تاريخ الميلاد — من أي حساب
+        dob = cleaned.get('date_of_birth')
+        if first_name and last_name and dob:
+            dup = find_duplicate_student(first_name, last_name, dob, exclude_pk=self.instance.pk)
+            if dup:
+                raise forms.ValidationError(duplicate_message(dup, self._parent))
+
+        # منع تكرار اسم الطالب لنفس ولي الأمر
         if self._parent and first_name and last_name:
             exists = Student.objects.filter(
                 parent=self._parent,
@@ -263,7 +286,7 @@ class ParentRegisterForm(forms.ModelForm):
         if not phone:
             raise forms.ValidationError('رقم الهاتف مطلوب للتواصل مع ولي الأمر')
         if User.objects.filter(phone=phone).exists():
-            raise forms.ValidationError('رقم الهاتف مسجل بالفعل لحساب آخر')
+            raise forms.ValidationError('هذا الرقم مسجل بالفعل — يبدو أنك سجلت من قبل. سجّل الدخول برقم الهاتف وأضف أبناءك من حسابك بدلاً من تسجيل جديد')
         return phone
 
     def clean(self):

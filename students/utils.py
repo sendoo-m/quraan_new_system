@@ -70,6 +70,10 @@ def auto_assign_hall(student):
                        f'الطالب أتمّ {completed_juz} أجزاء (بعد جزء {last_juz}) — '
                        'لا توجد قاعة «مستوى أعلى» مناسبة لعمره أو اكتمل عددها')
 
+    # قاعات المستوى الأعلى بدون شرط أجزاء (مثل «الإجازات والختمة») لا تستقبل إلا من حفظ بعد آخر جزء؛
+    # أما التي لها شرط أجزاء (مثل «مستوى أعلى» جزء 25 بعد 5 أجزاء) فتستقبل من حقق شرطها.
+    base = base.exclude(is_advanced=True, required_completed_juz_count=0)
+
     # ② قاعة تبدأ من الجزء المستحق للطالب تماماً
     hall = _place_in_first_accepting(
         student, base.filter(current_juz=target_juz).order_by('-required_completed_juz_count', 'name'))

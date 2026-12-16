@@ -34,4 +34,5 @@ urlpatterns = [
     path('attendance/',include('attendance.urls',           namespace='attendance')),
     path('evaluations/',include('evaluations.urls',         namespace='evaluations')),
     path('settings/',  include('accounts.urls_settings',    namespace='settings')),
+    path('certificates/', include('certificates.urls',     namespace='certificates')),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

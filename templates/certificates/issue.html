@@ -1,0 +1,113 @@
+{% extends 'base.html' %}
+{% load cert_tags %}
+{% block title %}إصدار الشهادات — {{ t.name }}{% endblock %}
+{% block page_title %}إصدار الشهادات{% endblock %}
+{% block extra_css %}
+<style>
+.is-head{background:#fff;border-radius:18px;box-shadow:0 4px 18px -10px rgba(15,23,42,.3);padding:1rem 1.25rem}
+.is-table td{vertical-align:middle}
+.is-table .mem{min-width:260px;font-size:.88rem}
+.g-seg{display:inline-flex;background:#f1f5f9;border-radius:10px;padding:2px}
+.g-seg input{display:none}.g-seg label{padding:.2rem .55rem;border-radius:8px;cursor:pointer;font-size:.78rem;font-weight:700;color:#64748b}
+.g-seg input:checked+label{background:#fff;color:#0f766e;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.st-done{color:#16a34a;font-weight:700;font-size:.8rem;white-space:nowrap}
+.bar{position:sticky;bottom:.75rem;z-index:10;background:#0f172a;color:#fff;border-radius:16px;padding:.7rem 1rem;box-shadow:0 12px 30px -10px rgba(0,0,0,.5)}
+</style>
+{% endblock %}
+{% block content %}
+<div class="is-head mb-3">
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+    <a href="{% url 'certificates:home' %}" class="btn btn-sm btn-light"><i class="bi bi-arrow-right"></i></a>
+    <h5 class="fw-bold m-0 flex-grow-1"><i class="bi bi-award text-warning ms-1"></i>{{ t.name }}</h5>
+    <a href="{% url 'certificates:design' t.pk %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-brush"></i> تعديل التصميم</a>
+    {% if issued_count %}<a href="{% url 'certificates:print_all' t.pk %}{% if hall %}?hall={{ hall }}{% endif %}" class="btn btn-sm btn-dark" target="_blank"><i class="bi bi-printer"></i> طباعة {% if hall %}شهادات القاعة{% else %}الكل{% endif %}</a>{% endif %}
+    <form method="post" action="{% url 'certificates:publish' t.pk %}">{% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <input type="hidden" name="publish" value="{% if t.is_published %}0{% else %}1{% endif %}">
+      <button class="btn btn-sm {% if t.is_published %}btn-success{% else %}btn-outline-success{% endif %}">
+        <i class="bi {% if t.is_published %}bi-eye{% else %}bi-eye-slash{% endif %}"></i>
+        {% if t.is_published %}ظاهرة لأولياء الأمور — إخفاء{% else %}مخفية — انشرها لأولياء الأمور{% endif %}</button>
+    </form>
+  </div>
+  <form class="row g-2 align-items-end" method="get">
+    <div class="col-md-4"><label class="small fw-bold">القاعة</label>
+      <select name="hall" class="form-select form-select-sm" onchange="this.form.submit()">
+        <option value="">كل القاعات</option>
+        {% for h in halls %}<option value="{{ h.pk }}" {% if hall == h.pk|stringformat:"s" %}selected{% endif %}>{{ h.name }}</option>{% endfor %}
+        <option value="none" {% if hall == 'none' %}selected{% endif %}>غير مُسكّنين</option>
+      </select></div>
+    <div class="col-md-4"><label class="small fw-bold">الحالة</label>
+      <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
+        <option value="">النشطون فقط</option><option value="all" {% if status == 'all' %}selected{% endif %}>كل المسجلين (عدا المحذوفين)</option>
+      </select></div>
+    <div class="col-md-4 small text-muted">{{ rows|length|ar_count:'طالب,طالبان,طلاب' }} · صدر {{ issued_count|ar_count:'شهادة,شهادتان,شهادات' }} من هذا التصميم</div>
+  </form>
+</div>
+
+<div class="alert alert-info rounded-4 small">
+  <i class="bi bi-info-circle ms-1"></i>
+  «الحفظ» محسوب تلقائياً من السور المحفوظة لكل طالب، ويمكنك تعديله قبل الإصدار. «طالب/طالبة» مقترحة من الاسم لضبط الصيغة ({أتمّ|أتمّت}) — راجعها.
+  إعادة الإصدار تحدّث الشهادة بنفس رقمها ورمزها.
+</div>
+
+<form method="post" id="isf">
+{% csrf_token %}
+<input type="hidden" name="hall_filter" value="{{ hall|default:'' }}">
+<input type="hidden" name="status_filter" value="{{ status }}">
+<div class="card border-0 shadow-sm rounded-4 mb-3">
+<div class="table-responsive">
+<table class="table is-table mb-0">
+  <thead class="table-light"><tr>
+    <th style="width:36px"><input type="checkbox" class="form-check-input" id="all"></th>
+    <th>الطالب</th><th>القاعة</th><th>الحفظ (يظهر في الشهادة)</th><th>الصيغة</th><th>الشهادة</th>
+  </tr></thead>
+  <tbody>
+  {% for r in rows %}
+  <tr>
+    <td><input type="checkbox" class="form-check-input pick" name="ids" value="{{ r.s.pk }}"></td>
+    <td class="fw-bold">{{ r.s.get_full_name }}<div class="small text-muted fw-normal">{{ r.s.age_display }}</div></td>
+    <td class="small">{{ r.s.hall.name|default:"—" }}</td>
+    <td><input class="form-control form-control-sm mem" name="mem_{{ r.s.pk }}" value="{{ r.mem }}" maxlength="300"></td>
+    <td><span class="g-seg">
+      <input type="radio" name="gender_{{ r.s.pk }}" value="m" id="gm{{ r.s.pk }}" {% if r.gender == 'm' %}checked{% endif %}><label for="gm{{ r.s.pk }}">طالب</label>
+      <input type="radio" name="gender_{{ r.s.pk }}" value="f" id="gf{{ r.s.pk }}" {% if r.gender == 'f' %}checked{% endif %}><label for="gf{{ r.s.pk }}">طالبة</label>
+    </span></td>
+    <td>{% if r.cert %}<span class="st-done"><i class="bi bi-patch-check-fill"></i> رقم {{ r.cert.serial }}</span>
+      <a href="{% url 'certificates:view' r.cert.pk %}" class="btn btn-sm btn-link p-0 ms-1" target="_blank">عرض</a>
+      {% else %}<span class="small text-muted">لم تصدر</span>{% endif %}</td>
+  </tr>
+  {% empty %}
+  <tr><td colspan="6" class="text-center text-muted py-5">لا يوجد طلاب بهذا الفلتر.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+</div>
+
+{% if rows %}
+<div class="bar d-flex flex-wrap align-items-center gap-2">
+  <span class="fw-bold"><span id="cnt">0</span> محدد</span>
+  <div class="form-check form-switch m-0 ms-2"><input class="form-check-input" type="checkbox" name="publish" value="1" id="pub" {% if t.is_published %}checked{% endif %}><label class="form-check-label small" for="pub">إظهارها لأولياء الأمور</label></div>
+  <div class="ms-auto d-flex flex-wrap gap-2">
+    <button class="btn btn-sm btn-outline-danger" name="action" value="revoke" onclick="return confirm('إلغاء شهادات الطلاب المحددين؟')"><i class="bi bi-x-circle"></i> إلغاء المحدد</button>
+    <button class="btn btn-sm btn-light fw-bold" name="action" value="selected"><i class="bi bi-check2-square"></i> إصدار للمحددين</button>
+    <button class="btn btn-sm btn-warning fw-bold" name="action" value="all" onclick="return confirm('إصدار الشهادة لكل الطلاب الظاهرين ({{ rows|length }})؟')"><i class="bi bi-stars"></i> إصدار للجميع ({{ rows|length }})</button>
+  </div>
+</div>
+{% endif %}
+</form>
+{% endblock %}
+{% block extra_js %}
+<script>
+(function () {
+  var picks = document.querySelectorAll('.pick'), cnt = document.getElementById('cnt');
+  function upd() { if (cnt) cnt.textContent = document.querySelectorAll('.pick:checked').length; }
+  picks.forEach(function (p) { p.addEventListener('change', upd); });
+  var all = document.getElementById('all');
+  if (all) all.addEventListener('change', function () { picks.forEach(function (p) { p.checked = all.checked; }); upd(); });
+  // تعديل الحفظ أو الصيغة يحدد الصف تلقائياً
+  document.querySelectorAll('.mem, .g-seg input').forEach(function (i) { i.addEventListener('change', function () {
+    i.closest('tr').querySelector('.pick').checked = true; upd(); }); });
+})();
+</script>
+{% endblock %}

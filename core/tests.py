@@ -29,6 +29,10 @@ def years_ago(n):
 class BaseData(TestCase):
     fixtures = ['surahs']
 
+    def setUp(self):
+        from students.age_policy import clear_cache
+        clear_cache()
+
     @classmethod
     def setUpTestData(cls):
         SiteSettings.get_settings()
@@ -332,3 +336,242 @@ class AdvancedClassificationTests(BaseData):
         import_module('halls.migrations.0007_hall_is_advanced').mark_existing_advanced_halls(apps, None)
         h.refresh_from_db()
         self.assertTrue(h.is_advanced)
+
+
+class RegistrationRulesTests(BaseData):
+    """منع التكرار، حد السن 3 سنوات ونصف بتاريخ احتساب السن، والحذف من الكشوف."""
+
+    def form(self, **kw):
+        from students.forms import StudentRegistrationForm
+        data = {'first_name': 'عبدالله', 'last_name': 'محمد أحمد', 'date_of_birth': years_ago(7)}
+        data.update(kw)
+        return StudentRegistrationForm(data=data)
+
+    def test_duplicate_name_variants_blocked(self):
+        Student.objects.create(first_name='عبد الله', last_name='محمد احمد', parent=self.parent,
+                               date_of_birth=years_ago(7))
+        f = self.form()
+        self.assertFalse(f.is_valid())
+        self.assertIn('مسجل بالفعل', str(f.errors))
+        # تاريخ ميلاد مختلف = طفل آخر
+        self.assertTrue(self.form(date_of_birth=years_ago(8)).is_valid(), self.form(date_of_birth=years_ago(8)).errors)
+
+    def test_min_age_three_and_half_at_reference_date(self):
+        st = SiteSettings.get_settings()
+        st.min_age_months = 42
+        ref = date(date.today().year + 1, 7, 1)          # بداية التسجيل: 1 يوليو القادم
+        st.age_reference_date = ref
+        st.save()
+        # 3 سنوات و7 أشهر في 1 يوليو → مقبول (حتى لو كان عمره اليوم أقل من 3 سنوات)
+        self.assertTrue(self.form(date_of_birth=date(ref.year - 4, 12, 1)).is_valid())
+        # 3 سنوات و5 أشهر → مرفوض برسالة توضح السن
+        f = self.form(date_of_birth=date(ref.year - 3, 2, 1))
+        self.assertFalse(f.is_valid())
+        self.assertIn('3 سنوات ونصف', str(f.errors))
+        # الطالب يُصنَّف بسنه في تاريخ الاحتساب
+        s = Student(first_name='ع', last_name='ب', date_of_birth=date(ref.year - 4, 12, 1))
+        self.assertEqual(s.calculate_age(), 3)
+
+    def test_remove_and_restore_updates_counts(self):
+        s = Student.objects.create(first_name='زيد', last_name='علي', parent=self.parent,
+                                   date_of_birth=years_ago(7), hall=self.hall, status=Student.STATUS_ACTIVE)
+        self.client.force_login(self.manager)
+        r = self.client.get(reverse('students:list'))
+        before = r.context['count_current']
+        self.client.post(reverse('students:remove', args=[s.pk]), {'reason': 'absence'})
+        s.refresh_from_db()
+        self.assertEqual(s.status, Student.STATUS_WITHDRAWN)
+        self.assertIsNone(s.hall)
+        r = self.client.get(reverse('students:list'))
+        self.assertEqual(r.context['count_current'], before - 1)
+        self.assertNotIn(s, list(r.context['students']))
+        self.client.post(reverse('students:restore', args=[s.pk]))
+        s.refresh_from_db()
+        self.assertEqual((s.status, s.hall), (Student.STATUS_ACTIVE, self.hall))
+
+    def test_supervisor_cannot_remove_foreign_student(self):
+        other = Hall.objects.create(name='غريبة', location='ب', age_group=self.group)
+        s = Student.objects.create(first_name='زيد', last_name='علي', parent=self.parent,
+                                   date_of_birth=years_ago(7), hall=other, status=Student.STATUS_ACTIVE)
+        self.client.force_login(self.gs1)
+        self.client.post(reverse('students:remove', args=[s.pk]))
+        s.refresh_from_db()
+        self.assertEqual(s.status, Student.STATUS_ACTIVE)
+
+    def test_duplicates_page_and_merge(self):
+        p2 = make_user('dad2', User.ROLE_PARENT, phone='01099998888', last_name='')
+        p2.first_name = self.parent.first_name; p2.save()
+        Student.objects.create(first_name='مريم', last_name='س', parent=p2, date_of_birth=years_ago(6))
+        self.client.force_login(self.manager)
+        r = self.client.get(reverse('students:duplicates'))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(len(r.context['parent_groups']), 1)
+        self.client.post(reverse('students:merge_parents'), {'keep': self.parent.pk, 'drop': p2.pk})
+        p2.refresh_from_db()
+        self.assertFalse(p2.is_active)
+        self.assertTrue(self.parent.children.filter(first_name='مريم').exists())
+
+
+class FollowUpMediaTests(BaseData):
+    """وسائط المتابعة: روابط فقط (يوتيوب/درايف/Cloudinary) وتلاوات — لا رفع على سيرفر الموقع."""
+
+    def test_parse_and_save_and_parent_sees_it(self):
+        from django.http import QueryDict
+        from evaluations.media import parse_media, save_media
+        from evaluations.models import DailyFollowUp
+        q = QueryDict(mutable=True)
+        for k, vals in {
+            'media_kind': ['youtube', 'youtube', 'image', 'audio', 'recitation', 'image'],
+            'media_url': ['https://youtu.be/dQw4w9WgXcQ', 'https://example.com/x', 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz/view?usp=sharing',
+                          'https://res.cloudinary.com/demo/video/upload/a.webm', '', 'http://insecure.com/a.jpg'],
+            'media_title': ['درس', '', 'لوحة', 'تسجيل', '', ''],
+            'media_surah': ['', '', '', '', '67', ''],
+            'media_from': ['', '', '', '', '1', ''],
+            'media_to': ['', '', '', '', '999', ''],
+            'media_reciter': ['', '', '', '', 'husary_muallim', ''],
+        }.items():
+            q.setlist(k, vals)
+        items, errors = parse_media(q)
+        self.assertEqual([i['kind'] for i in items], ['youtube', 'image', 'audio', 'recitation'])
+        self.assertEqual(len(errors), 2)
+        self.assertEqual(items[3]['ayah_to'], 30)       # سورة الملك 30 آية
+        fu = DailyFollowUp.objects.create(hall=self.hall, homework='حفظ', created_by=self.hs)
+        save_media(fu, items)
+        self.assertEqual(fu.media.count(), 4)
+        img = fu.media.get(kind='image')
+        self.assertIn('drive.google.com/thumbnail?id=1AbCdEfGhIjKlMnOpQrStUvWxYz', img.image_src)
+
+        child = Student.objects.create(first_name='يحيى', last_name='ب', parent=self.parent,
+                                       date_of_birth=years_ago(7), hall=self.hall, status=Student.STATUS_ACTIVE)
+        self.client.force_login(self.parent)
+        r = self.client.get(reverse('dashboard:parent'))
+        self.assertContains(r, 'data-yt="dQw4w9WgXcQ"')
+        self.assertContains(r, 'rq-player')
+        self.assertContains(r, 'res.cloudinary.com/demo/video/upload/a.webm')
+
+    def test_supervisor_saves_media_with_followup(self):
+        self.client.force_login(self.hs)
+        r = self.client.get(reverse('evaluations:add_followup') + f'?hall={self.hall.pk}')
+        self.assertContains(r, 'mediaEditor')
+        self.client.post(reverse('evaluations:add_followup'), {
+            'hall': self.hall.pk, 'homework': 'مراجعة', 'memorization_task': '', 'extra_notes': '',
+            'media_kind': ['recitation'], 'media_url': [''], 'media_title': ['ورد اليوم'],
+            'media_surah': ['78'], 'media_from': ['1'], 'media_to': ['16'], 'media_reciter': ['alafasy'],
+        })
+        from evaluations.models import DailyFollowUp
+        fu = DailyFollowUp.objects.get(hall=self.hall)
+        m = fu.media.get()
+        self.assertEqual((m.surah_number, m.ayah_from, m.ayah_to, m.reciter), (78, 1, 16, 'alafasy'))
+
+
+class CertificateTests(BaseData):
+    """الشهادات: الصيغ، الإصدار، الصلاحيات، والبحث العام"""
+
+    def setUp(self):
+        super().setUp()
+        from certificates.models import CertificateTemplate, CertificateWording
+        from certificates.defaults import BUILTIN_WORDINGS
+        for t, b, a in BUILTIN_WORDINGS:  # بيانات الترحيل لا تبقى في قاعدة الاختبار دائماً
+            CertificateWording.objects.get_or_create(title=t, is_builtin=True, defaults={'before_name': b, 'after_name': a})
+        self.girl = Student.objects.create(first_name='مريم', last_name='خالد', parent=self.parent,
+                                           date_of_birth=years_ago(7), hall=self.hall, status=Student.STATUS_ACTIVE)
+        self.girl.memorized_surahs.set(Surah.objects.filter(number__gte=78))  # جزء عمّ
+        self.client.force_login(self.manager)
+        self.client.post(reverse('certificates:create'), {'theme': 'gold', 'name': 'صيف'})
+        self.tpl = CertificateTemplate.objects.get(name='صيف')
+
+    def test_text_helpers(self):
+        from certificates.text import fill, guess_gender, memorization_text, hijri_year, count_ar
+        self.assertEqual(fill('{أتمّ|أتمّت} {الحفظ}', {'الحفظ': 'جزء عمّ'}, 'f'), 'أتمّت جزء عمّ')
+        self.assertEqual(fill('{أتمّ|أتمّت}', {}, 'm'), 'أتمّ')
+        self.assertEqual(guess_gender('فاطمة'), 'f')
+        self.assertEqual(guess_gender('حمزة'), 'm')
+        self.assertEqual(guess_gender('مريم'), 'f')
+        self.assertEqual(memorization_text(self.girl), 'جزء عمّ')
+        self.assertEqual(hijri_year(date(2026, 12, 15)), 1448)
+        self.assertEqual(count_ar(10, 'سورة', 'سورتين', 'سور', 'سورة'), '10 سور')
+        self.assertEqual(count_ar(11, 'سورة', 'سورتين', 'سور', 'سورة'), '11 سورة')
+
+    def test_designer_save_and_issue(self):
+        import json
+        r = self.client.get(reverse('certificates:design', args=[self.tpl.pk]))
+        self.assertEqual(r.status_code, 200)
+        layout = {'landscape': {'name': {'x': 40, 'y': 50, 'w': 60, 'size': 44, 'align': 'center', 'show': True}}}
+        r = self.client.post(reverse('certificates:design', args=[self.tpl.pk]), {
+            'name': 'صيف', 'orientation': 'portrait', 'bg_color': '#ffffff', 'accent_color': '#123456',
+            'text_color': '#000000', 'name_color': '#0f766e', 'frame': 'classic', 'font_title': 'Amiri',
+            'font_body': 'Amiri', 'title_text': 'شهادة تفوق', 'before_name': 'تمنح {الطالب|الطالبة}',
+            'after_name': '{لإتمامه|لإتمامها} حفظ {الحفظ}', 'sig_count': '3', 'sig_title_1': 'المدير',
+            'layout': json.dumps(layout), 'background_opacity': '70'})
+        self.assertEqual(r.status_code, 302)
+        self.tpl.refresh_from_db()
+        self.assertEqual(self.tpl.orientation, 'portrait')
+        self.assertEqual(len(self.tpl.signatures), 3)
+        self.assertEqual(self.tpl.layout['landscape']['name']['x'], 40)
+        self.assertTrue(self.tpl.layout['portrait']['sig3']['show'])
+        self.assertFalse(self.tpl.layout['portrait']['sig4']['show'])
+
+        r = self.client.post(reverse('certificates:issue', args=[self.tpl.pk]), {'action': 'all', 'publish': '1'})
+        self.assertEqual(r.status_code, 302)
+        c = self.girl.certificates.get()
+        self.assertEqual(c.gender, 'f')
+        self.assertEqual(c.memorization_text, 'جزء عمّ')
+        self.assertEqual(c.hall_name, 'قاعة 1')
+        r = self.client.get(reverse('certificates:view', args=[c.pk]))
+        self.assertContains(r, 'لإتمامها حفظ جزء عمّ')
+        self.assertContains(r, 'تمنح الطالبة')
+        # إعادة الإصدار تحدّث نفس الشهادة برقمها ورمزها
+        code = c.code
+        self.client.post(reverse('certificates:issue', args=[self.tpl.pk]),
+                         {'action': 'selected', 'ids': [self.girl.pk], f'mem_{self.girl.pk}': 'جزأي عمّ وتبارك'})
+        c.refresh_from_db()
+        self.assertEqual((c.code, c.memorization_text), (code, 'جزأي عمّ وتبارك'))
+
+    def _issue(self, publish):
+        from certificates.models import IssuedCertificate
+        self.tpl.is_published = publish
+        self.tpl.save()
+        return IssuedCertificate.objects.create(template=self.tpl, student=self.girl, student_name='مريم خالد',
+                                                gender='f', memorization_text='جزء عمّ', hall_name='قاعة 1')
+
+    def test_parent_sees_only_published(self):
+        c = self._issue(publish=False)
+        self.client.force_login(self.parent)
+        self.assertEqual(self.client.get(reverse('certificates:view', args=[c.pk])).status_code, 404)
+        self.assertEqual(self.client.get(reverse('certificates:public_view', args=[c.code])).status_code, 404)
+        self.tpl.is_published = True
+        self.tpl.save()
+        self.assertEqual(self.client.get(reverse('certificates:view', args=[c.pk])).status_code, 200)
+        self.assertContains(self.client.get(reverse('certificates:mine')), 'مريم خالد')
+        # ولي أمر آخر لا يرى شهادة ليست لابنه
+        self.client.force_login(make_user('other', User.ROLE_PARENT, phone='01099998888'))
+        self.assertEqual(self.client.get(reverse('certificates:view', args=[c.pk])).status_code, 404)
+
+    def test_public_find(self):
+        c = self._issue(publish=True)
+        self.client.logout()
+        url = reverse('certificates:find')
+        self.assertContains(self.client.get(url, {'q': '٠١٠١١١١٢٢٢٢'}), c.code)      # الهاتف بأرقام عربية
+        self.assertContains(self.client.get(url, {'q': 'مريم  خالد'}), c.code)       # الاسم بعد التوحيد
+        self.assertNotContains(self.client.get(url, {'q': 'مريم'}), c.code)          # كلمة واحدة لا تكفي
+        self.assertNotContains(self.client.get(url, {'q': '01000000000'}), c.code)
+        r = self.client.get(reverse('certificates:public_view', args=[c.code]))
+        self.assertContains(r, 'شهادة موثّقة')
+
+    def test_staff_only_designer(self):
+        self.client.force_login(self.parent)
+        r = self.client.get(reverse('certificates:home'))
+        self.assertNotEqual(r.status_code, 200)
+        self.client.force_login(self.hs)
+        self.assertNotEqual(self.client.get(reverse('certificates:design', args=[self.tpl.pk])).status_code, 200)
+
+    def test_custom_wording(self):
+        from certificates.models import CertificateWording
+        r = self.client.post(reverse('certificates:wording_add'),
+                             {'title': 'صيغتي', 'before': 'إلى', 'after': '{حفظ|حفظت} {الحفظ}'})
+        self.assertTrue(r.json()['ok'])
+        w = CertificateWording.objects.get(title='صيغتي')
+        self.client.post(reverse('certificates:wording_delete', args=[w.pk]))
+        self.assertFalse(CertificateWording.objects.filter(pk=w.pk).exists())
+        builtin = CertificateWording.objects.filter(is_builtin=True).first()
+        self.assertEqual(self.client.post(reverse('certificates:wording_delete', args=[builtin.pk])).status_code, 404)

@@ -61,6 +61,7 @@ INSTALLED_APPS = [
     'attendance',
     'evaluations',
     'quran',
+    'certificates',
 
 ]
 

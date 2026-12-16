@@ -1,0 +1,163 @@
+import secrets
+from io import BytesIO
+
+from django.core.files.base import ContentFile
+from django.db import models
+
+from accounts.models import User
+from students.models import Student
+from .defaults import FONTS, FRAMES, default_layout
+
+
+def shrink_image(field, max_px=1800):
+    """تصغير الصورة المرفوعة قبل حفظها (للحفاظ على مساحة الموقع): PNG للشفاف، JPEG لغيره."""
+    if not field or not hasattr(field, 'file') or getattr(field, '_committed', True):
+        return
+    from PIL import Image
+    try:
+        img = Image.open(field.file)
+        img.load()
+    except Exception:
+        return
+    img.thumbnail((max_px, max_px))
+    buf = BytesIO()
+    base = field.name.rsplit('/', 1)[-1].rsplit('.', 1)[0][:40] or 'img'
+    if img.mode in ('RGBA', 'LA', 'P'):
+        img.save(buf, 'PNG', optimize=True)
+        name = base + '.png'
+    else:
+        img.convert('RGB').save(buf, 'JPEG', quality=85, optimize=True)
+        name = base + '.jpg'
+    field.save(name, ContentFile(buf.getvalue()), save=False)
+
+
+class CertificateWording(models.Model):
+    title       = models.CharField(max_length=100, verbose_name='اسم الصيغة')
+    before_name = models.TextField(verbose_name='النص قبل اسم الطالب')
+    after_name  = models.TextField(verbose_name='النص بعد اسم الطالب')
+    is_builtin  = models.BooleanField(default=False)
+    created_by  = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
+
+    class Meta:
+        ordering = ['-is_builtin', 'pk']
+        verbose_name = 'صيغة شهادة'
+        verbose_name_plural = 'صيغ الشهادات'
+
+    def __str__(self):
+        return self.title
+
+
+class CertificateTemplate(models.Model):
+    ORIENTATIONS = [('portrait', 'عمودي (طولي)'), ('landscape', 'أفقي (عرضي)')]
+
+    name        = models.CharField(max_length=120, verbose_name='اسم التصميم')
+    orientation = models.CharField(max_length=10, choices=ORIENTATIONS, default='landscape', verbose_name='الاتجاه')
+    theme       = models.CharField(max_length=20, blank=True)
+
+    bg_color     = models.CharField(max_length=9, default='#fffaf0', verbose_name='لون الخلفية')
+    accent_color = models.CharField(max_length=9, default='#b8902a', verbose_name='لون الإطار والزخارف')
+    text_color   = models.CharField(max_length=9, default='#3b2f16', verbose_name='لون النص')
+    name_color   = models.CharField(max_length=9, default='#0b5d4b', verbose_name='لون اسم الطالب')
+    frame        = models.CharField(max_length=12, choices=FRAMES, default='islamic', verbose_name='الإطار')
+    font_title   = models.CharField(max_length=40, choices=FONTS, default='Aref Ruqaa', verbose_name='خط العنوان والاسم')
+    font_body    = models.CharField(max_length=40, choices=FONTS, default='Amiri', verbose_name='خط النص')
+
+    background_image   = models.ImageField(upload_to='certificates/', blank=True, verbose_name='صورة الخلفية')
+    background_opacity = models.PositiveSmallIntegerField(default=100, verbose_name='شفافية صورة الخلفية %')
+    use_background     = models.BooleanField(default=False, verbose_name='استخدام صورة خلفية')
+    logo1 = models.ImageField(upload_to='certificates/', blank=True, verbose_name='شعار المقرأة')
+    logo2 = models.ImageField(upload_to='certificates/', blank=True, verbose_name='الشعار الثاني')
+
+    top_text   = models.CharField(max_length=200, default='بسم الله الرحمن الرحيم', blank=True, verbose_name='النص العلوي')
+    title_text = models.CharField(max_length=100, default='شهادة تقدير', verbose_name='عنوان الشهادة')
+    wording    = models.ForeignKey(CertificateWording, on_delete=models.SET_NULL, null=True, blank=True, verbose_name='الصيغة')
+    before_name = models.TextField(blank=True, verbose_name='النص قبل الاسم')
+    after_name  = models.TextField(blank=True, verbose_name='النص بعد الاسم')
+    date_prefix = models.CharField(max_length=60, default='تحريراً في', blank=True)
+
+    # التوقيعات: [{"title": "مدير المقرأة", "name": "…"}] — صور التوقيع في الحقول sig_image_n
+    signatures  = models.JSONField(default=list, blank=True)
+    sig_image_1 = models.ImageField(upload_to='certificates/', blank=True)
+    sig_image_2 = models.ImageField(upload_to='certificates/', blank=True)
+    sig_image_3 = models.ImageField(upload_to='certificates/', blank=True)
+    sig_image_4 = models.ImageField(upload_to='certificates/', blank=True)
+
+    layout       = models.JSONField(default=default_layout, blank=True)
+    is_published = models.BooleanField(default=False, verbose_name='ظاهرة لأولياء الأمور')
+    created_by   = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
+    created_at   = models.DateTimeField(auto_now_add=True)
+    updated_at   = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-updated_at']
+        verbose_name = 'تصميم شهادة'
+        verbose_name_plural = 'تصاميم الشهادات'
+
+    def __str__(self):
+        return self.name
+
+    def save(self, *args, **kwargs):
+        shrink_image(self.background_image, 2600)
+        for f in (self.logo1, self.logo2):
+            shrink_image(f, 700)
+        for f in (self.sig_image_1, self.sig_image_2, self.sig_image_3, self.sig_image_4):
+            shrink_image(f, 700)
+        super().save(*args, **kwargs)
+
+    @property
+    def current_layout(self):
+        base = default_layout()[self.orientation]
+        saved = (self.layout or {}).get(self.orientation, {})
+        for k, v in saved.items():
+            if k in base and isinstance(v, dict):
+                base[k].update(v)
+        return base
+
+    def sig_images(self):
+        return [self.sig_image_1, self.sig_image_2, self.sig_image_3, self.sig_image_4]
+
+    def signature_list(self):
+        """التوقيعات مع صورها، بحد أقصى 4"""
+        out = []
+        for i, s in enumerate((self.signatures or [])[:4]):
+            img = self.sig_images()[i]
+            out.append({'key': f'sig{i + 1}', 'title': s.get('title', ''), 'name': s.get('name', ''),
+                        'image': img.url if img else ''})
+        return out
+
+
+_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'  # بلا حروف ملتبسة (O/0، I/1)
+
+
+def _code():
+    return ''.join(secrets.choice(_ALPHABET) for _ in range(8))
+
+
+class IssuedCertificate(models.Model):
+    GENDERS = [('m', 'طالب'), ('f', 'طالبة')]
+
+    template = models.ForeignKey(CertificateTemplate, on_delete=models.CASCADE, related_name='issued')
+    student  = models.ForeignKey(Student, on_delete=models.CASCADE, related_name='certificates')
+    student_name      = models.CharField(max_length=150)
+    gender            = models.CharField(max_length=1, choices=GENDERS, default='m')
+    memorization_text = models.CharField(max_length=300)
+    hall_name         = models.CharField(max_length=150, blank=True)
+    serial            = models.PositiveIntegerField(default=0)
+    code              = models.CharField(max_length=12, unique=True, default=_code)
+    issued_on         = models.DateField(auto_now_add=True)
+    issued_by         = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+
+    class Meta:
+        unique_together = [('template', 'student')]
+        ordering = ['student_name']
+        verbose_name = 'شهادة صادرة'
+        verbose_name_plural = 'الشهادات الصادرة'
+
+    def __str__(self):
+        return f'{self.student_name} — {self.template.name}'
+
+    def save(self, *args, **kwargs):
+        if not self.serial:
+            last = IssuedCertificate.objects.aggregate(m=models.Max('serial'))['m'] or 0
+            self.serial = last + 1
+        super().save(*args, **kwargs)

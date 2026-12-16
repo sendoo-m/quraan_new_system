@@ -216,6 +216,7 @@
                     <span>{{ followup.extra_notes }}</span>
                 </div>
                 {% endif %}
+                {% include "evaluations/_media_view.html" with media=followup.media.all %}
             </div>
         </div>
         {% endfor %}
@@ -552,6 +553,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     <span>{{ followup.extra_notes }}</span>
                 </div>
                 {% endif %}
+                {% include "evaluations/_media_view.html" with media=followup.media.all %}
             </div>
         </div>
         {% endfor %}

@@ -2,7 +2,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib import messages
 from django.views import View
-from django.db.models import Q
+from django.db.models import Q, Count
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.contrib.auth import login
@@ -55,8 +55,18 @@ class StudentListView(StaffRequiredMixin, View):
         hall_id   = request.GET.get('hall', '')
         search    = request.GET.get('q', '')
 
+        scope = students  # كل طلاب صلاحية المستخدم — للإحصائيات
         if status:
             students = students.filter(status=status)
+        else:
+            # المحذوفون من الكشوف لا يظهرون ولا يُحسبون إلا عند اختيار فلترهم
+            students = students.exclude(status=Student.STATUS_WITHDRAWN)
+        students = students.annotate(
+            absences=Count('attendances', filter=Q(attendances__status='absent'), distinct=True)
+        ).order_by('first_name', 'last_name', 'pk')
+        min_abs = request.GET.get('absent', '')
+        if min_abs.isdigit():
+            students = students.filter(absences__gte=int(min_abs)).order_by('-absences')
         if age_group:
             students = students.filter(age_group__id=age_group)
         if hall_id:
@@ -89,7 +99,11 @@ class StudentListView(StaffRequiredMixin, View):
             'age_groups': AgeGroup.objects.filter(is_active=True),
             'statuses':   Student.STATUS_CHOICES,
             'total':      paginator.count,
+            'counts':     {r['status']: r['n'] for r in scope.values('status').annotate(n=Count('id'))},
+            'removal_reasons': Student.REMOVAL_REASONS,
         }
+        c = context['counts']
+        context['count_current'] = sum(v for k, v in c.items() if k != Student.STATUS_WITHDRAWN)
         return render(request, 'students/list.html', context)
 
 
@@ -290,8 +304,10 @@ class PublicRegisterView(View):
             'parent_form':  parent_form,
             'student_form': student_form,
             'surah_groups': surahs_grouped_by_juz(),
-            'min_age':      settings.min_age_limit,
+            'min_months':   settings.min_age_months,
+            'min_months_label': settings.get_min_age_months_display(),
             'max_age':      settings.max_age_limit,
+            'ref_date':     settings.age_reference_date,
         }
 
     def get(self, request):

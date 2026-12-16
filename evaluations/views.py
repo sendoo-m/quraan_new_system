@@ -7,6 +7,7 @@ from accounts.permissions import HallSupervisorRequiredMixin, TeacherRequiredMix
 from students.models import Student
 from halls.models import Hall
 from .models import DailyFollowUp, StudentEvaluation
+from .media import editor_context, parse_media, save_media
 from .forms import StudentEvaluationForm, DailyFollowUpForm
 
 
@@ -121,6 +122,7 @@ class AddFollowUpView(HallSupervisorRequiredMixin, View):
             'existing': existing,
             'hall_id': hall_id,
             'form': DailyFollowUpForm(instance=existing),
+            **editor_context(existing),
         })
 
     def post(self, request):
@@ -148,6 +150,10 @@ class AddFollowUpView(HallSupervisorRequiredMixin, View):
             followup.date = today
             followup.created_by = request.user
             followup.save()
+            items, media_errors = parse_media(request.POST)
+            save_media(followup, items)
+            for e in media_errors:
+                messages.warning(request, f'⚠️ {e}')
 
             action = 'تحديث' if existing else 'إضافة'
 
@@ -164,6 +170,7 @@ class AddFollowUpView(HallSupervisorRequiredMixin, View):
             'existing': existing,
             'hall_id': hall_id,
             'form': form,
+            **editor_context(existing),
         })
 
 
@@ -181,7 +188,7 @@ class HallFollowUpListView(HallSupervisorRequiredMixin, View):
 
         followups = DailyFollowUp.objects.filter(
             hall=hall
-        ).order_by('-date')[:30]
+        ).prefetch_related('media').order_by('-date')[:30]
 
         return render(request, self.template_name, {
             'hall': hall,
@@ -465,7 +472,7 @@ class AllFollowUpsView(HallSupervisorRequiredMixin, View):
         ).select_related(
             'hall',
             'created_by'
-        ).order_by(
+        ).prefetch_related('media').order_by(
             '-date'
         )
 
@@ -502,6 +509,7 @@ class EditFollowUpView(HallSupervisorRequiredMixin, View):
         return render(request, self.template_name, {
             'followup': followup,
             'form': form,
+            **editor_context(followup),
         })
 
     def post(self, request, pk):
@@ -513,6 +521,10 @@ class EditFollowUpView(HallSupervisorRequiredMixin, View):
             updated.hall = followup.hall
             updated.date = followup.date
             updated.save()
+            items, media_errors = parse_media(request.POST)
+            save_media(updated, items)
+            for e in media_errors:
+                messages.warning(request, f'⚠️ {e}')
 
             messages.success(
                 request,
@@ -524,4 +536,5 @@ class EditFollowUpView(HallSupervisorRequiredMixin, View):
         return render(request, self.template_name, {
             'followup': followup,
             'form': form,
+            **editor_context(followup),
         })

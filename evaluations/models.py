@@ -44,6 +44,67 @@ class DailyFollowUp(models.Model):
         unique_together     = ['hall', 'date']
 
 
+class FollowUpMedia(models.Model):
+    """
+    وسائط المتابعة اليومية — لا يُرفع أي ملف على سيرفر الموقع:
+    الفيديو على يوتيوب، والصور/الصوت على Cloudinary أو Google Drive، والتلاوات من خوادم القرآن العامة.
+    نحفظ الرابط فقط.
+    """
+    KIND_YOUTUBE    = 'youtube'
+    KIND_IMAGE      = 'image'
+    KIND_AUDIO      = 'audio'
+    KIND_RECITATION = 'recitation'
+    KIND_CHOICES = [
+        (KIND_YOUTUBE, 'فيديو يوتيوب'),
+        (KIND_IMAGE, 'صورة'),
+        (KIND_AUDIO, 'مقطع صوتي'),
+        (KIND_RECITATION, 'تلاوة للحفظ'),
+    ]
+
+    followup = models.ForeignKey(DailyFollowUp, on_delete=models.CASCADE, related_name='media', verbose_name='المتابعة')
+    kind     = models.CharField(max_length=12, choices=KIND_CHOICES, verbose_name='النوع')
+    url      = models.URLField(max_length=500, blank=True, verbose_name='الرابط')
+    title    = models.CharField(max_length=150, blank=True, verbose_name='العنوان')
+    # للتلاوة: رقم السورة والآيات والقارئ
+    surah_number = models.PositiveSmallIntegerField(null=True, blank=True)
+    ayah_from    = models.PositiveSmallIntegerField(null=True, blank=True)
+    ayah_to      = models.PositiveSmallIntegerField(null=True, blank=True)
+    reciter      = models.CharField(max_length=60, blank=True)
+    order        = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ['order', 'pk']
+        verbose_name = 'وسيط متابعة'
+        verbose_name_plural = 'وسائط المتابعات'
+
+    # —— للعرض ——
+    @property
+    def youtube_id(self):
+        from .media import youtube_id
+        return youtube_id(self.url)
+
+    @property
+    def drive_id(self):
+        from .media import drive_id
+        return drive_id(self.url)
+
+    @property
+    def image_src(self):
+        did = self.drive_id
+        return f'https://drive.google.com/thumbnail?id={did}&sz=w1600' if did else self.url
+
+    @property
+    def reciter_label(self):
+        from .media import RECITERS
+        return dict((k, v[0]) for k, v in RECITERS.items()).get(self.reciter, self.reciter)
+
+    @property
+    def surah_name(self):
+        from quran.models import Surah
+        s = Surah.objects.filter(number=self.surah_number).first()
+        return s.name_arabic if s else ''
+
+
 class StudentEvaluation(models.Model):
     """
     تقييم الطالب — يكتبه المعلم
