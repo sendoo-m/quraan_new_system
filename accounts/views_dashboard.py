@@ -1,6 +1,7 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.views import View
+from django.urls import reverse
 from django.db.models import Count, Q, F
 from django.db import transaction
 from datetime import date
@@ -19,6 +20,7 @@ from halls.models import Hall
 from accounts.models import User
 from attendance.models import StudentAttendance, StaffAttendance
 from evaluations.models import DailyFollowUp, StudentEvaluation
+from accounts.today import hall_tasks, greeting
 
 
 # ============================================================
@@ -26,18 +28,56 @@ from evaluations.models import DailyFollowUp, StudentEvaluation
 # ============================================================
 class ManagerDashboard(GeneralManagerRequiredMixin, View):
     def get(self, request):
-        context = {
-            'total_students':    Student.objects.filter(status='active').count(),
-            'total_halls':       Hall.objects.filter(is_active=True).count(),
-            'total_teachers':    User.objects.filter(role='teacher').count(),
-            'total_supervisors': User.objects.filter(role='hall_supervisor').count(),
-            'total_parents':     User.objects.filter(role='parent').count(),
-            'pending_students':  Student.objects.filter(status='pending').count(),
-            'recent_students':   Student.objects.exclude(status=Student.STATUS_WITHDRAWN).order_by('-registration_date', '-pk')[:10],
-            'removed_students':  Student.objects.filter(status=Student.STATUS_WITHDRAWN).count(),
-            'halls':             Hall.objects.all(),
-        }
-        return render(request, 'dashboard/manager.html', context)
+        return render(request, 'dashboard/overview.html', overview_context(request, manager=True))
+
+
+def overview_context(request, manager):
+    """لوحة المدير والمشرف العام: مؤشرات قابلة للضغط + ما يحتاج انتباهك + حالة القاعات اليوم."""
+    from accounts.scope import halls_for
+    today = date.today()
+    halls = halls_for(request.user).filter(is_active=True)
+    rows, summary = hall_tasks(halls, today)
+    greet, icon = greeting()
+    pending = Student.objects.filter(status=Student.STATUS_PENDING)
+    rejected = Student.objects.filter(status=Student.STATUS_REJECTED).count()
+    staff_absent = StaffAttendance.objects.filter(date=today, status='absent').select_related('staff')
+    att_rate = round(summary['present'] * 100 / summary['students']) if summary['students'] else 0
+    alerts = []
+    if pending.exists():
+        alerts.append(('bi-hourglass-split', 'ic-gold', f'{pending.count()} طلب تسجيل ينتظر التوزيع',
+                       'وزّعهم على القاعات من قائمة الطلاب', reverse('students:list') + '?status=pending'))
+    if rejected:
+        alerts.append(('bi-x-octagon', 'ic-rose', f'{rejected} طالب لم تُقبل قاعته', 'راجعهم ووزّعهم يدويًا',
+                       reverse('students:list') + '?status=rejected'))
+    late_att = [r for r in rows if r['has_session'] and r['students'] and not r['att_complete']]
+    if late_att:
+        alerts.append(('bi-check2-square', 'ic-blue', f'{len(late_att)} قاعة لم يكتمل حضورها اليوم',
+                       '، '.join(r['hall'].name for r in late_att[:3]) + ('…' if len(late_att) > 3 else ''),
+                       reverse('attendance:students')))
+    late_fu = [r for r in rows if r['has_session'] and not r['followup_done']]
+    if late_fu:
+        alerts.append(('bi-journal-plus', 'ic-violet', f'{len(late_fu)} قاعة بدون متابعة اليوم',
+                       '، '.join(r['hall'].name for r in late_fu[:3]) + ('…' if len(late_fu) > 3 else ''),
+                       reverse('evaluations:add_followup')))
+    full = [r for r in rows if r['fill'] >= 100]
+    if full:
+        alerts.append(('bi-door-closed', 'ic-slate', f'{len(full)} قاعة ممتلئة', 'قد تحتاج قاعة جديدة لنفس الفئة',
+                       reverse('halls:list')))
+    if staff_absent:
+        alerts.append(('bi-person-x', 'ic-rose', f'{len(staff_absent)} موظف غائب اليوم',
+                       '، '.join((a.staff.get_full_name() or a.staff.username) for a in staff_absent[:3]),
+                       reverse('attendance:staff')))
+    return {
+        'is_manager': manager, 'today': today, 'greet': greet, 'greet_icon': icon,
+        'rows': rows, 'summary': summary, 'att_rate': att_rate, 'alerts': alerts,
+        'hero_stats': [(summary['students'], 'طالب نشط'), (summary['halls'], 'قاعة'), (f'{att_rate}%', 'حضور اليوم')],
+        'total_students': Student.objects.filter(status='active').count(),
+        'pending_count': pending.count(),
+        'total_teachers': User.objects.filter(role='teacher', is_active=True).count(),
+        'total_parents': User.objects.filter(role='parent').count(),
+        'recent_students': Student.objects.exclude(status=Student.STATUS_WITHDRAWN)
+                                   .select_related('hall').order_by('-registration_date', '-pk')[:6],
+    }
 
 
 # ============================================================
@@ -45,18 +85,7 @@ class ManagerDashboard(GeneralManagerRequiredMixin, View):
 # ============================================================
 class GeneralSupervisorDashboard(GeneralSupervisorRequiredMixin, View):
     def get(self, request):
-        today = date.today()
-        context = {
-            'total_students':     Student.objects.filter(status='active').count(),
-            'pending_students':   Student.objects.filter(status='pending'),
-            'halls':              Hall.objects.filter(is_active=True),
-            'staff_absent_today': StaffAttendance.objects.filter(
-                                      date=today, status='absent'
-                                  ).select_related('staff'),
-            'teachers':           User.objects.filter(role='teacher'),
-            'hall_supervisors':   User.objects.filter(role='hall_supervisor'),
-        }
-        return render(request, 'dashboard/general_supervisor.html', context)
+        return render(request, 'dashboard/overview.html', overview_context(request, manager=False))
 
 
 # ============================================================
@@ -64,12 +93,12 @@ class GeneralSupervisorDashboard(GeneralSupervisorRequiredMixin, View):
 # ============================================================
 class HallSupervisorDashboard(HallSupervisorRequiredMixin, View):
     def get(self, request):
-        today    = date.today()
-        my_halls = Hall.objects.filter(supervisor=request.user)
-        context  = {
-            'my_halls':   my_halls,
-            'today':      today,
-            'today_name': today.strftime('%A'),
+        today = date.today()
+        rows, summary = hall_tasks(Hall.objects.filter(supervisor=request.user, is_active=True), today)
+        greet, icon = greeting()
+        context = {
+            'rows': rows, 'summary': summary, 'today': today,
+            'greet': greet, 'greet_icon': icon,
         }
         return render(request, 'dashboard/hall_supervisor.html', context)
 
@@ -86,12 +115,15 @@ class TeacherDashboard(TeacherRequiredMixin, View):
             status='active'
         ).select_related('hall')
 
+        rows, summary = hall_tasks(my_halls.filter(is_active=True), today)
+        greet, icon = greeting()
         context = {
             'my_halls':            my_halls,
-            'my_students':         my_students,
+            'rows': rows, 'summary': summary,
+            'greet': greet, 'greet_icon': icon,
             'total_students':      my_students.count(),
             'today':               today,
-            'not_evaluated_today': my_students.exclude(evaluations__date=today),
+            'not_evaluated_today': my_students.exclude(evaluations__date=today).order_by('hall__name', 'first_name'),
         }
         return render(request, 'dashboard/teacher.html', context)
 
@@ -129,7 +161,18 @@ class ParentDashboard(ParentRequiredMixin, View):
                 hall=child.hall
             ).prefetch_related('media').order_by('-date')[:5] if child.hall else []
 
+            from datetime import timedelta
+            recent = child.attendances.filter(date__gte=today - timedelta(days=30))
+            n_rec = recent.count()
+            n_ok = recent.filter(status__in=['present', 'late']).count()
+            surahs = child.memorized_surahs.count()
+            stars = child.evaluations.filter(is_distinguished=True).count() + \
+                child.evaluations.filter(memorization_rating='excellent').count()
             children_data.append({
+                'att_rate': round(n_ok * 100 / n_rec) if n_rec else None,
+                'att_count': n_ok, 'att_total': n_rec,
+                'stars': stars,
+                'progress': round(surahs * 100 / 114),
                 'student': child,
                 'last_eval': last_eval,
                 'today_attend': today_attend,
@@ -138,10 +181,12 @@ class ParentDashboard(ParentRequiredMixin, View):
                 'certificates': child.certificates.filter(template__is_published=True).select_related('template'),
             })
 
+        greet, icon = greeting()
         context = {
             'children_data': children_data,
             'children': children,
             'today': today,
+            'greet': greet, 'greet_icon': icon,
         }
 
         return render(request, 'dashboard/parent.html', context)

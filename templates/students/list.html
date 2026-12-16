@@ -288,11 +288,11 @@
                     <th>#</th>
                     <th>الطالب</th>
                     <th>ولي الأمر</th>
-                    <th>الفئة العمرية</th>
+                    <th class="d-none d-xxl-table-cell">الفئة العمرية</th>
                     <th>القاعة</th>
                     <th>الحالة</th>
                     <th>الغياب</th>
-                    <th>تاريخ التسجيل</th>
+                    <th class="d-none d-xl-table-cell">تاريخ التسجيل</th>
                     <th>الإجراءات</th>
                 </tr>
             </thead>
@@ -310,12 +310,10 @@
                         </div>
                     </td>
                     <td class="text-muted small">{{ student.parent.get_full_name|default:"—" }}</td>
-                    <td class="small">{{ student.age_group.name|default:"—" }}</td>
+                    <td class="small d-none d-xxl-table-cell">{{ student.age_group.name|default:"—" }}</td>
                     <td>
                         {% if student.hall %}
-                        <span style="background:#f0fdf4; color:#16a34a; border-radius:20px; padding:.15rem .65rem; font-size:.78rem; font-weight:700;">
-                            <i class="bi bi-building me-1"></i>{{ student.hall.name }}
-                        </span>
+                        <a href="{% url 'halls:detail' student.hall.pk %}" class="d-inline-block small fw-bold text-body" style="min-width:130px;max-width:220px"><i class="bi bi-door-open text-primary ms-1"></i>{{ student.hall.name }}</a>
                         {% else %}
                         <span class="text-muted small">—</span>
                         {% endif %}
@@ -334,68 +332,45 @@
                         {% endif %}
                     </td>
                     <td>{% if student.absences %}<span class="badge {% if student.absences >= 3 %}bg-danger{% else %}bg-secondary{% endif %}">{{ student.absences }}</span>{% else %}<span class="text-muted small">0</span>{% endif %}</td>
-                    <td class="text-muted small">{{ student.registration_date }}</td>
+                    <td class="text-muted small text-nowrap d-none d-xl-table-cell">{{ student.registration_date|date:"j M Y" }}</td>
                     <td>
-                        <div style="display:flex; flex-wrap:wrap; gap:.35rem;">
-                            <!-- عرض — للجميع -->
-                            <a href="{% url 'students:detail' student.pk %}" class="action-btn ab-view">
-                                <i class="bi bi-eye"></i>عرض
-                            </a>
-
-                            <!-- تعديل — مشرف عام / مدير -->
-                            {% if user.is_general_manager or user.is_general_supervisor %}
-                            <a href="{% url 'students:update' student.pk %}" class="action-btn ab-edit">
-                                <i class="bi bi-pencil"></i>تعديل
-                            </a>
-                            {% endif %}
-
-                            <!-- تقييم — معلم -->
-                            {% if user.is_teacher %}
-                            <a href="{% url 'evaluations:evaluate' student.pk %}" class="action-btn ab-eval">
-                                <i class="bi bi-star"></i>تقييم
-                            </a>
-                            {% endif %}
-
-                            {% if user.is_general_supervisor or user.is_general_manager %}
-                            <!-- تسكين تلقائي — للطلاب في الانتظار أو المرفوضين -->
-                            {% if student.status == 'pending' or student.status == 'rejected' %}
-                            <form method="post" action="{% url 'students:assign_hall' student.pk %}" class="d-inline">
-                                {% csrf_token %}
-                                <button type="submit" class="action-btn ab-assign" style="border:none; cursor:pointer;">
-                                    <i class="bi bi-magic"></i>تسكين
-                                </button>
-                            </form>
-                            {% endif %}
-
-                            <!-- ★ تسكين يدوي — يظهر دائماً للمشرف والمدير -->
-                            <a href="{% url 'students:manual_assign' student.pk %}" class="action-btn ab-manual"
-                               title="تسكين يدوي بدون قيود">
-                                <i class="bi bi-house-add"></i>يدوي
-                            </a>
-
-                            <!-- نقل — للطلاب النشطين فقط -->
-                            {% if student.status == 'active' %}
-                            <a href="{% url 'students:transfer' student.pk %}" class="action-btn ab-transfer">
-                                <i class="bi bi-arrow-left-right"></i>نقل
-                            </a>
-                            {% endif %}
-                            {% endif %}
-                            {% if user.is_general_supervisor or user.is_general_manager %}
-                                {% if student.status == 'withdrawn' %}
+                        <div class="d-flex align-items-center gap-1 justify-content-end">
+                            {% if user.is_teacher and not user.is_general_manager and not user.is_general_supervisor %}
+                                <a href="{% url 'evaluations:evaluate' student.pk %}" class="btn btn-sm btn-primary"><i class="bi bi-star ms-1"></i>تقييم</a>
+                            {% elif student.status == 'pending' or student.status == 'rejected' %}{% if user.is_general_supervisor or user.is_general_manager %}
+                                <form method="post" action="{% url 'students:assign_hall' student.pk %}" class="d-inline">{% csrf_token %}
+                                    <button class="btn btn-sm btn-gold"><i class="bi bi-magic ms-1"></i>تسكين</button></form>
+                            {% else %}<a href="{% url 'students:detail' student.pk %}" class="btn btn-sm btn-outline-primary">عرض</a>{% endif %}
+                            {% elif student.status == 'withdrawn' and user.is_general_supervisor or student.status == 'withdrawn' and user.is_general_manager %}
                                 <form method="post" action="{% url 'students:restore' student.pk %}" class="d-inline">{% csrf_token %}
                                     <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                                    <button class="action-btn ab-assign" style="border:none;cursor:pointer"><i class="bi bi-arrow-counterclockwise"></i>استرجاع</button></form>
-                                {% if user.is_general_manager %}
-                                <form method="post" action="{% url 'students:delete' student.pk %}" class="d-inline" onsubmit="return confirm('حذف نهائي؟ سيُحذف سجل الحضور والتقييمات أيضاً')">{% csrf_token %}
-                                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                                    <button class="action-btn" style="border:1px solid #fecaca;background:#fef2f2;color:#dc2626;cursor:pointer"><i class="bi bi-trash3"></i>نهائي</button></form>
-                                {% endif %}
-                                {% else %}
-                                <button type="button" class="action-btn" style="border:1px solid #fecaca;background:#fef2f2;color:#dc2626;cursor:pointer"
-                                        data-remove="{% url 'students:remove' student.pk %}" data-name="{{ student.get_full_name }}" data-abs="{{ student.absences }}">
-                                    <i class="bi bi-person-x"></i>حذف</button>
-                                {% endif %}
+                                    <button class="btn btn-sm btn-outline-primary"><i class="bi bi-arrow-counterclockwise ms-1"></i>استرجاع</button></form>
+                            {% else %}
+                                <a href="{% url 'students:detail' student.pk %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-eye ms-1"></i>عرض</a>
                             {% endif %}
+                            <div class="dropdown">
+                                <button class="btn btn-sm btn-light border" data-bs-toggle="dropdown" aria-label="إجراءات أخرى" title="إجراءات أخرى"><i class="bi bi-three-dots"></i></button>
+                                <ul class="dropdown-menu dropdown-menu-start">
+                                    <li><a class="dropdown-item" href="{% url 'students:detail' student.pk %}"><i class="bi bi-eye ms-2 text-primary"></i>عرض الملف</a></li>
+                                    {% if user.is_teacher %}<li><a class="dropdown-item" href="{% url 'evaluations:evaluate' student.pk %}"><i class="bi bi-star ms-2 text-warning"></i>تقييم</a></li>{% endif %}
+                                    {% if user.is_general_manager or user.is_general_supervisor %}
+                                    <li><a class="dropdown-item" href="{% url 'students:update' student.pk %}"><i class="bi bi-pencil ms-2 text-primary"></i>تعديل البيانات</a></li>
+                                    {% if student.status == 'active' %}<li><a class="dropdown-item" href="{% url 'students:transfer' student.pk %}"><i class="bi bi-arrow-left-right ms-2 text-primary"></i>نقل لقاعة أخرى</a></li>{% endif %}
+                                    <li><a class="dropdown-item" href="{% url 'students:manual_assign' student.pk %}"><i class="bi bi-house-add ms-2 text-primary"></i>تسكين يدوي</a></li>
+                                    <li><hr class="dropdown-divider"></li>
+                                    {% if student.status == 'withdrawn' %}
+                                        {% if user.is_general_manager %}
+                                        <li><form method="post" action="{% url 'students:delete' student.pk %}" onsubmit="return confirm('حذف نهائي؟ سيُحذف سجل الحضور والتقييمات أيضاً')">{% csrf_token %}
+                                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                            <button class="dropdown-item text-danger"><i class="bi bi-trash3 ms-2"></i>حذف نهائي</button></form></li>
+                                        {% endif %}
+                                    {% else %}
+                                    <li><button type="button" class="dropdown-item text-danger" data-remove="{% url 'students:remove' student.pk %}" data-name="{{ student.get_full_name }}" data-abs="{{ student.absences }}">
+                                        <i class="bi bi-person-x ms-2"></i>حذف من الكشوف</button></li>
+                                    {% endif %}
+                                    {% endif %}
+                                </ul>
+                            </div>
                         </div>
                     </td>
                 </tr>

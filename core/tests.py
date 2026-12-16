@@ -117,7 +117,7 @@ class PublicRegisterTests(BaseData):
         d = {
             'parent-first_name': 'حسام', 'parent-last_name': 'محمود', 'parent-username': 'hossam',
             'parent-phone': '٠١٠٩٨٧٦٥٤٣٢', 'parent-password': 'Quran2026!', 'parent-password_confirm': 'Quran2026!',
-            'student-first_name': 'مالك', 'student-last_name': 'حسام محمود',
+            'student-first_name': 'مالك', 'student-last_name': 'حسام محمود', 'student-gender': 'm',
             'student-date_of_birth': years_ago(8).isoformat(),
             'student-memorized_surahs': list(Surah.objects.filter(juz=30).values_list('pk', flat=True)),
         }
@@ -188,7 +188,7 @@ class ParentHallChangeTests(BaseData):
                                    date_of_birth=years_ago(7), hall=self.hall, status='active')
         self.client.force_login(self.parent)
         r = self.client.post(reverse('dashboard:parent_student_edit', args=[s.pk]), {
-            'first_name': s.first_name, 'last_name': s.last_name,
+            'first_name': s.first_name, 'last_name': s.last_name, 'gender': 'm',
             'date_of_birth': s.date_of_birth.isoformat(), 'selected_hall': strict.pk,
         })
         self.assertEqual(r.status_code, 200)
@@ -343,7 +343,7 @@ class RegistrationRulesTests(BaseData):
 
     def form(self, **kw):
         from students.forms import StudentRegistrationForm
-        data = {'first_name': 'عبدالله', 'last_name': 'محمد أحمد', 'date_of_birth': years_ago(7)}
+        data = {'first_name': 'عبدالله', 'last_name': 'محمد أحمد', 'date_of_birth': years_ago(7), 'gender': 'm'}
         data.update(kw)
         return StudentRegistrationForm(data=data)
 
@@ -575,3 +575,22 @@ class CertificateTests(BaseData):
         self.assertFalse(CertificateWording.objects.filter(pk=w.pk).exists())
         builtin = CertificateWording.objects.filter(is_builtin=True).first()
         self.assertEqual(self.client.post(reverse('certificates:wording_delete', args=[builtin.pk])).status_code, 404)
+
+    def test_distribute_by_age_and_gender(self):
+        from certificates.models import CertificateTemplate, IssuedCertificate
+        boy = Student.objects.create(first_name='يوسف', last_name='خالد', parent=self.parent, gender='m',
+                                     date_of_birth=years_ago(12), hall=self.hall, status=Student.STATUS_ACTIVE)
+        self.assertEqual(self.girl.gender, 'f')  # خُمّن من الاسم عند الحفظ
+        girls = CertificateTemplate.objects.create(name='بنات', target_gender='f')
+        young = CertificateTemplate.objects.create(name='صغار', max_age=10)
+        self.tpl.min_age = 11  # «صيف»: من 11 سنة لكل الأنواع
+        self.tpl.save()
+        self.girl.certificates.all().delete()
+        r = self.client.post(reverse('certificates:distribute'), {'use': [girls.pk, young.pk, self.tpl.pk]})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(IssuedCertificate.objects.get(student=self.girl).template, girls)   # النوع أدق من السن
+        self.assertEqual(IssuedCertificate.objects.get(student=boy).template, self.tpl)
+        # إلغاء نموذج البنات من التوزيع ينقل شهادتها للنموذج المناسب لسنها (7 سنوات)
+        self.client.post(reverse('certificates:distribute'), {'use': [young.pk, self.tpl.pk]})
+        self.assertEqual(IssuedCertificate.objects.filter(student=self.girl, template__in=[young, self.tpl]).get().template, young)
+        self.assertEqual(self.client.get(reverse('certificates:distribute')).status_code, 200)

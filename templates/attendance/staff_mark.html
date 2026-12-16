@@ -315,7 +315,7 @@ select.sel-excused { border-color: #67e8f9; background: #ecfeff; color: #0891b2;
 
 <form method="post" id="staffAttForm">
     {% csrf_token %}
-    <input type="hidden" name="date" value="{{ target_date }}">
+    <input type="hidden" name="date" value="{{ target_date|date:"Y-m-d" }}">
     {% for item in staff_data %}
         <input type="hidden" name="staff_ids" value="{{ item.user.id }}">
     {% endfor %}
@@ -533,7 +533,7 @@ select.sel-excused { border-color: #67e8f9; background: #ecfeff; color: #0891b2;
 {% block content %}
 <form method="post">
     {% csrf_token %}
-    <input type="hidden" name="date" value="{{ target_date }}">
+    <input type="hidden" name="date" value="{{ target_date|date:"Y-m-d" }}">
     {% for d in staff_data %}<input type="hidden" name="staff_ids" value="{{ d.user.id }}">{% endfor %}
 
     <div class="card stat-card mb-4">
@@ -544,7 +544,7 @@ select.sel-excused { border-color: #67e8f9; background: #ecfeff; color: #0891b2;
             </div>
             <div class="d-flex align-items-center gap-2 flex-wrap">
                 <span class="badge bg-primary px-3 py-2">{{ staff_data|length }} موظف</span>
-                <input type="date" value="{{ target_date }}" class="form-control form-control-sm w-auto" onchange="window.location.href='?date=' + this.value">
+                <input type="date" value="{{ target_date|date:"Y-m-d" }}" class="form-control form-control-sm w-auto" onchange="window.location.href='?date=' + this.value">
             </div>
         </div>
     </div>

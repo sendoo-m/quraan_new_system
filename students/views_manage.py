@@ -151,3 +151,35 @@ class MergeParentsView(GeneralManagerRequiredMixin, View):
         messages.success(request, f'✅ تم الدمج في حساب «{keep.get_full_name()}» — نُقل {moved} وحُذف {removed} مكرر، '
                                   f'وعُطِّل الحساب الآخر ({drop.username})')
         return redirect('students:duplicates')
+
+
+class QuickSearchView(View):
+    """بحث فوري عن طالب من شريط البحث العلوي (حسب صلاحيات المستخدم)"""
+
+    def get(self, request):
+        from django.http import JsonResponse
+        from django.urls import reverse
+        from accounts.scope import students_for
+        if not request.user.is_authenticated or request.user.is_parent:
+            return JsonResponse({'results': []})
+        q = (request.GET.get('q') or '').strip()
+        if len(q) < 2:
+            return JsonResponse({'results': []})
+        key = normalize_ar_name(q)
+        words = q.split()
+        qs = students_for(request.user).select_related('hall', 'parent')
+        for w in words[:3]:
+            from django.db.models import Q
+            qs = qs.filter(Q(first_name__icontains=w) | Q(last_name__icontains=w) | Q(parent__phone__contains=w))
+        out = []
+        for s in qs.order_by('first_name')[:8]:
+            out.append({'name': s.get_full_name(), 'hall': s.hall.name if s.hall else s.get_status_display(),
+                        'url': reverse('students:detail', args=[s.pk]), 'g': s.gender})
+        if not out:  # بحث متسامح مع الهمزات والتاء المربوطة
+            for s in students_for(request.user).select_related('hall')[:2000]:
+                if key in normalize_ar_name(s.get_full_name()):
+                    out.append({'name': s.get_full_name(), 'hall': s.hall.name if s.hall else s.get_status_display(),
+                                'url': reverse('students:detail', args=[s.pk]), 'g': s.gender})
+                    if len(out) >= 8:
+                        break
+        return JsonResponse({'results': out})

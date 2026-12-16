@@ -40,6 +40,10 @@
                     <div class="text-danger small mt-1">{{ form.last_name.errors }}</div>
                 </div>
                 <div class="col-md-6">
+                    <label class="form-label fw-semibold">النوع</label>
+                    {% include 'students/_gender_pick.html' with field=form.gender %}
+                </div>
+                <div class="col-md-6">
                     <label class="form-label fw-semibold">{{ form.date_of_birth.label }}</label>
                     {{ form.date_of_birth }}
                     <div class="text-danger small mt-1">{{ form.date_of_birth.errors }}</div>

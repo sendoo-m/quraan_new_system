@@ -209,12 +209,12 @@
     <form method="get" class="row g-2 align-items-end">
         <div class="col-6 col-md-3">
             <div class="srpt-filter-lbl"><i class="bi bi-calendar3 me-1"></i>من تاريخ</div>
-            <input type="date" name="from" value="{{ from_date }}">
+            <input type="date" name="from" value="{{ from_date|date:"Y-m-d" }}">
         </div>
 
         <div class="col-6 col-md-3">
             <div class="srpt-filter-lbl"><i class="bi bi-calendar3 me-1"></i>إلى تاريخ</div>
-            <input type="date" name="to" value="{{ to_date }}">
+            <input type="date" name="to" value="{{ to_date|date:"Y-m-d" }}">
         </div>
 
         <div class="col-6 col-md-3">
@@ -463,7 +463,7 @@
 {% if attendances.has_other_pages %}
 <div class="srpt-pagination">
     {% if attendances.has_previous %}
-        <a href="?page={{ attendances.previous_page_number }}&from={{ from_date }}&to={{ to_date }}&hall={{ request.GET.hall }}" class="srpt-page-btn">
+        <a href="?page={{ attendances.previous_page_number }}&from={{ from_date|date:"Y-m-d" }}&to={{ to_date|date:"Y-m-d" }}&hall={{ request.GET.hall }}" class="srpt-page-btn">
             <i class="bi bi-chevron-right"></i>
         </a>
     {% else %}
@@ -476,14 +476,14 @@
         {% if attendances.number == num %}
             <span class="srpt-page-btn active">{{ num }}</span>
         {% elif num > attendances.number|add:"-3" and num < attendances.number|add:"3" %}
-            <a href="?page={{ num }}&from={{ from_date }}&to={{ to_date }}&hall={{ request.GET.hall }}" class="srpt-page-btn">
+            <a href="?page={{ num }}&from={{ from_date|date:"Y-m-d" }}&to={{ to_date|date:"Y-m-d" }}&hall={{ request.GET.hall }}" class="srpt-page-btn">
                 {{ num }}
             </a>
         {% endif %}
     {% endfor %}
 
     {% if attendances.has_next %}
-        <a href="?page={{ attendances.next_page_number }}&from={{ from_date }}&to={{ to_date }}&hall={{ request.GET.hall }}" class="srpt-page-btn">
+        <a href="?page={{ attendances.next_page_number }}&from={{ from_date|date:"Y-m-d" }}&to={{ to_date|date:"Y-m-d" }}&hall={{ request.GET.hall }}" class="srpt-page-btn">
             <i class="bi bi-chevron-left"></i>
         </a>
     {% else %}

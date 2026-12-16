@@ -6,6 +6,7 @@ app_name = 'certificates'
 
 urlpatterns = [
     path('manage/', v.CertificateHomeView.as_view(), name='home'),
+    path('manage/distribute/', v.DistributeView.as_view(), name='distribute'),
     path('manage/new/', v.TemplateCreateView.as_view(), name='create'),
     path('manage/<int:pk>/design/', v.DesignerView.as_view(), name='design'),
     path('manage/<int:pk>/duplicate/', v.TemplateDuplicateView.as_view(), name='duplicate'),

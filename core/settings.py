@@ -90,6 +90,7 @@ TEMPLATES = [
                 'django.contrib.messages.context_processors.messages',
                 'accounts.context_processors.site_settings',
                 'accounts.context_processors.user_role_context',
+                'accounts.navigation.nav_context',
            
             ],
         },
@@ -133,7 +134,8 @@ AUTH_PASSWORD_VALIDATORS = [
 # Internationalization
 # https://docs.djangoproject.com/en/6.0/topics/i18n/
 
-LANGUAGE_CODE = 'en-us'
+LANGUAGE_CODE = 'ar'
+FORMAT_MODULE_PATH = ['core.formats']  # تواريخ عربية مع نقطة عشرية
 
 TIME_ZONE = 'Africa/Cairo'
 

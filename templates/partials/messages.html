@@ -1,13 +1,13 @@
 {% if messages %}
-    <div class="mb-4">
-        {% for message in messages %}
-            <div class="alert alert-{% if message.tags == 'error' %}danger{% elif message.tags == 'debug' %}secondary{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show rounded-4 shadow-sm" role="alert">
-                <div class="d-flex align-items-center gap-2">
-                    <i class="bi bi-info-circle-fill"></i>
-                    <div>{{ message }}</div>
-                </div>
-                <button type="button" class="btn-close ms-2" data-bs-dismiss="alert" aria-label="Close"></button>
-            </div>
-        {% endfor %}
+<div class="mb-3 d-flex flex-column gap-2">
+    {% for message in messages %}
+    {% with t=message.tags %}
+    <div class="alert alert-{% if t == 'error' %}danger{% elif t == 'debug' %}secondary{% else %}{{ t }}{% endif %} alert-dismissible fade show d-flex align-items-center gap-2 mb-0 fade-up" role="alert">
+        <i class="bi {% if t == 'success' %}bi-check-circle-fill{% elif t == 'error' %}bi-x-octagon-fill{% elif t == 'warning' %}bi-exclamation-triangle-fill{% else %}bi-info-circle-fill{% endif %} fs-5"></i>
+        <div class="flex-grow-1">{{ message }}</div>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="إغلاق"></button>
     </div>
+    {% endwith %}
+    {% endfor %}
+</div>
 {% endif %}

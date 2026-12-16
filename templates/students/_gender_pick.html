@@ -1,0 +1,23 @@
+{# اختيار النوع ببطاقتين كبيرتين — السياق: field #}
+<div class="gpick" role="radiogroup" aria-label="النوع">
+  <label class="gpick-opt boy">
+    <input type="radio" name="{{ field.html_name }}" value="m" {% if field.value == 'm' %}checked{% endif %} required>
+    <span><i class="bi bi-gender-male"></i> ولد</span>
+  </label>
+  <label class="gpick-opt girl">
+    <input type="radio" name="{{ field.html_name }}" value="f" {% if field.value == 'f' %}checked{% endif %} required>
+    <span><i class="bi bi-gender-female"></i> بنت</span>
+  </label>
+</div>
+{% if field.errors %}<div class="text-danger small mt-1">{{ field.errors|first }}</div>{% endif %}
+<style>
+.gpick{display:flex;gap:.6rem}
+.gpick-opt{flex:1;cursor:pointer;margin:0}
+.gpick-opt input{position:absolute;opacity:0;pointer-events:none}
+.gpick-opt span{display:flex;align-items:center;justify-content:center;gap:.4rem;height:46px;border:2px solid #e2e8f0;border-radius:12px;font-weight:800;color:#64748b;background:#fff;transition:.15s}
+.gpick-opt span i{font-size:1.15rem}
+.gpick-opt.boy input:checked+span{border-color:#3b82f6;background:#eff6ff;color:#1d4ed8}
+.gpick-opt.girl input:checked+span{border-color:#ec4899;background:#fdf2f8;color:#be185d}
+.gpick-opt input:focus-visible+span{outline:3px solid #99f6e4}
+.gpick.is-invalid .gpick-opt span{border-color:#ef4444;background:#fef2f2}
+</style>

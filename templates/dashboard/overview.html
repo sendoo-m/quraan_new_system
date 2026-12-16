@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}الرئيسية | {{ SITE_NAME }}{% endblock %}
+{% block page_title %}الرئيسية{% endblock %}
+{% block content %}
+{% with hero_text="نظرة سريعة على المقرأة اليوم — كل رقم وكل تنبيه يُضغط عليه." %}
+{% include "dashboard/_hero.html" %}
+{% endwith %}
+
+<div class="row g-3">
+    <div class="col-6 col-xl-3"><a class="kpi" href="{% url 'students:list' %}?status=active"><span class="ic ic-teal"><i class="bi bi-mortarboard"></i></span><div><div class="v">{{ total_students }}</div><div class="l">طالب نشط</div></div></a></div>
+    <div class="col-6 col-xl-3"><a class="kpi" href="{% url 'students:list' %}?status=pending"><span class="ic {% if pending_count %}ic-gold{% else %}ic-green{% endif %}"><i class="bi bi-hourglass-split"></i></span><div><div class="v">{{ pending_count }}</div><div class="l">ينتظر التوزيع</div></div></a></div>
+    <div class="col-6 col-xl-3"><a class="kpi" href="{% url 'attendance:report' %}"><span class="ic ic-blue"><i class="bi bi-graph-up-arrow"></i></span><div><div class="v">{{ att_rate }}%</div><div class="l">حضور اليوم ({{ summary.present }} طالب)</div></div></a></div>
+    <div class="col-6 col-xl-3"><a class="kpi" href="{% url 'halls:list' %}"><span class="ic ic-violet"><i class="bi bi-person-video3"></i></span><div><div class="v">{{ total_teachers }}</div><div class="l">معلم · {{ summary.halls }} قاعة</div></div></a></div>
+</div>
+
+<div class="row g-3 mt-0">
+    <div class="col-lg-7">
+        <div class="section-head mt-3"><h2><i class="bi bi-bell"></i>يحتاج انتباهك</h2></div>
+        <div class="page-card p-2">
+        {% for icon, color, title, sub, url in alerts %}
+            <a class="task-btn border-0 mb-1" href="{{ url }}">
+                <span class="ic {{ color }}"><i class="bi {{ icon }}"></i></span>
+                <span class="min-w-0">{{ title }}<small class="text-truncate">{{ sub }}</small></span>
+                <i class="bi bi-chevron-left go"></i>
+            </a>
+        {% empty %}
+            <div class="empty-state py-4"><i class="bi bi-emoji-smile text-success"></i>كل شيء تمام اليوم — لا توجد مهام متأخرة.</div>
+        {% endfor %}
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="section-head mt-3"><h2><i class="bi bi-lightning-charge"></i>اختصارات</h2></div>
+        <div class="row g-2">
+            <div class="col-4"><a class="tile" href="{% url 'students:register' %}"><span class="ic ic-teal"><i class="bi bi-person-plus"></i></span>تسجيل طالب</a></div>
+            <div class="col-4"><a class="tile" href="{% url 'attendance:students' %}"><span class="ic ic-blue"><i class="bi bi-check2-square"></i></span>الحضور</a></div>
+            <div class="col-4"><a class="tile" href="{% url 'evaluations:add_followup' %}"><span class="ic ic-violet"><i class="bi bi-journal-plus"></i></span>المتابعة</a></div>
+            <div class="col-4"><a class="tile" href="{% url 'halls:unified' %}"><span class="ic ic-slate"><i class="bi bi-calendar3-week"></i></span>الجدول</a></div>
+            <div class="col-4"><a class="tile" href="{% url 'certificates:home' %}"><span class="ic ic-gold"><i class="bi bi-award"></i></span>الشهادات</a></div>
+            <div class="col-4"><a class="tile" href="{% url 'attendance:staff_mark' %}"><span class="ic ic-rose"><i class="bi bi-person-check"></i></span>حضور الموظفين</a></div>
+        </div>
+    </div>
+</div>
+
+<div class="section-head"><h2><i class="bi bi-building"></i>القاعات اليوم</h2>
+    <div class="d-flex gap-2 small">
+        <span class="soft-badge sb-ok"><i class="bi bi-check2"></i>تم</span>
+        <span class="soft-badge sb-warn"><i class="bi bi-hourglass"></i>لم يتم</span>
+    </div>
+</div>
+<div class="page-card overflow-hidden">
+    <div class="table-responsive">
+    <table class="table table-hover align-middle">
+        <thead><tr><th>القاعة</th><th class="d-none d-md-table-cell">المعلم</th><th class="text-center">الطلاب</th><th class="text-center">الحضور</th><th class="text-center">المتابعة</th><th></th></tr></thead>
+        <tbody>
+        {% for r in rows %}{% with h=r.hall %}
+            <tr{% if not r.has_session %} class="opacity-75"{% endif %}>
+                <td><div class="d-flex align-items-center gap-2">
+                    <span class="hall-ic {% if h.is_advanced %}ic-gold{% else %}ic-teal{% endif %}" style="width:34px;height:34px;font-size:1rem;border-radius:10px"><i class="bi {% if h.is_advanced %}bi-gem{% else %}bi-door-open{% endif %}"></i></span>
+                    <div class="min-w-0"><a href="{% url 'halls:detail' h.pk %}" class="fw-bold text-body">{{ h.name }}</a>
+                    <div class="small text-muted">{% if r.has_session %}حصة اليوم{% if r.first_time %} {{ r.first_time|time:"g:i A" }}{% endif %}{% else %}لا حصة اليوم{% endif %}</div></div>
+                </div></td>
+                <td class="d-none d-md-table-cell small">{{ h.teacher.get_full_name|default:"—" }}</td>
+                <td class="text-center"><span class="fw-bold">{{ r.students }}</span><span class="text-muted small">/{{ h.max_students }}</span></td>
+                <td class="text-center">
+                    <a href="{% url 'attendance:take' h.pk %}" class="soft-badge {% if r.att_complete %}sb-ok{% elif r.has_session and r.students %}sb-warn{% else %}sb-muted{% endif %}">
+                        {% if r.att_complete %}<i class="bi bi-check2"></i>{{ r.present }} حاضر{% elif r.att_done %}{{ r.att_done }}/{{ r.students }}{% else %}<i class="bi bi-hourglass"></i>سجّل{% endif %}</a>
+                </td>
+                <td class="text-center">
+                    <a href="{% url 'evaluations:add_followup' %}?hall={{ h.pk }}" class="soft-badge {% if r.followup_done %}sb-ok{% elif r.has_session %}sb-warn{% else %}sb-muted{% endif %}">
+                        {% if r.followup_done %}<i class="bi bi-check2"></i>تمت{% else %}<i class="bi bi-plus"></i>أضف{% endif %}</a>
+                </td>
+                <td class="text-start"><a href="{% url 'halls:detail' h.pk %}" class="btn btn-sm btn-light border"><i class="bi bi-chevron-left"></i></a></td>
+            </tr>
+        {% endwith %}{% empty %}
+            <tr><td colspan="6"><div class="empty-state"><i class="bi bi-door-closed"></i>لا توجد قاعات.</div></td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+
+<div class="section-head"><h2><i class="bi bi-person-plus"></i>أحدث التسجيلات</h2>
+    <a href="{% url 'students:list' %}" class="btn btn-sm btn-light border">كل الطلاب <i class="bi bi-arrow-left me-1"></i></a></div>
+<div class="row g-2">
+{% for s in recent_students %}
+    <div class="col-sm-6 col-xl-4">
+        <a href="{% url 'students:detail' s.pk %}" class="qs-item page-card">
+            <span class="av {% if s.gender == 'f' %}ic-rose{% else %}ic-blue{% endif %}">{{ s.first_name|slice:":1" }}</span>
+            <span class="min-w-0 flex-grow-1"><b class="d-block text-truncate">{{ s.get_full_name }}</b>
+                <small>{{ s.hall.name|default:"بدون قاعة" }} · {{ s.registration_date|date:"j F" }}</small></span>
+            <span class="soft-badge {% if s.status == 'active' %}sb-ok{% elif s.status == 'pending' %}sb-warn{% elif s.status == 'rejected' %}sb-bad{% else %}sb-muted{% endif %}">{{ s.get_status_display|truncatechars:14 }}</span>
+        </a>
+    </div>
+{% endfor %}
+</div>
+{% endblock %}

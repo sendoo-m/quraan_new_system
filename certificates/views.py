@@ -165,7 +165,7 @@ def _preview_students():
     out = []
     for s in _eligible_students().filter(status=Student.STATUS_ACTIVE)[:25]:
         out.append({'id': s.pk, 'name': s.get_full_name(), 'mem': memorization_text(s),
-                    'hall': s.hall.name if s.hall else '', 'gender': guess_gender(s.first_name)})
+                    'hall': s.hall.name if s.hall else '', 'gender': s.gender or guess_gender(s.first_name)})
     if not out:
         out.append({'id': 0, 'name': 'عبد الرحمن محمد أحمد', 'mem': 'جزء عمّ وجزء تبارك', 'hall': 'قاعة النور', 'gender': 'm'})
     out.append({'id': -1, 'name': 'مريم أحمد محمود', 'mem': 'جزء عمّ', 'hall': 'قاعة الفردوس', 'gender': 'f'})
@@ -231,6 +231,12 @@ class DesignerView(GeneralSupervisorRequiredMixin, View):
         t.before_name = P.get('before_name', '')
         t.after_name = P.get('after_name', '')
         t.date_prefix = P.get('date_prefix', '')[:60]
+        t.target_gender = P.get('target_gender') if P.get('target_gender') in ('m', 'f') else ''
+        for f in ('min_age', 'max_age'):
+            v = (P.get(f) or '').strip()
+            setattr(t, f, int(v) if v.isdigit() and int(v) <= 99 else None)
+        if t.min_age is not None and t.max_age is not None and t.min_age > t.max_age:
+            t.min_age, t.max_age = t.max_age, t.min_age
         w = P.get('wording')
         t.wording = CertificateWording.objects.filter(pk=w).first() if w and w.isdigit() else None
 
@@ -327,7 +333,8 @@ class IssueView(GeneralSupervisorRequiredMixin, View):
             c = issued.get(s.pk)
             rows.append({'s': s, 'cert': c,
                          'mem': c.memorization_text if c else memorization_text(s),
-                         'gender': c.gender if c else guess_gender(s.first_name)})
+                         'gender': c.gender if c else (s.gender or guess_gender(s.first_name)),
+                         'fits': t.matches(s.gender or guess_gender(s.first_name), s.calculate_age(date.today()))})
         return render(request, 'certificates/issue.html', {
             't': t, 'rows': rows, 'halls': Hall.objects.order_by('name'), 'hall': hall,
             'status': request.GET.get('status', ''), 'issued_count': len(issued),
@@ -351,7 +358,7 @@ class IssueView(GeneralSupervisorRequiredMixin, View):
         created = updated = 0
         for s in students:
             mem = (P.get(f'mem_{s.pk}') or '').strip()[:300] or memorization_text(s)
-            gender = P.get(f'gender_{s.pk}') if P.get(f'gender_{s.pk}') in ('m', 'f') else guess_gender(s.first_name)
+            gender = P.get(f'gender_{s.pk}') if P.get(f'gender_{s.pk}') in ('m', 'f') else (s.gender or guess_gender(s.first_name))
             c, is_new = IssuedCertificate.objects.get_or_create(
                 template=t, student=s,
                 defaults={'student_name': s.get_full_name(), 'gender': gender, 'memorization_text': mem,
@@ -462,3 +469,94 @@ class PublicCertificateView(View):
         if not c.template.is_published and not staff:
             raise Http404
         return _render_certs(request, [c], c.student_name, back=reverse('certificates:find'), public=True, verified=True)
+
+
+# ───────────────────────── التوزيع التلقائي على أكثر من نموذج ─────────────────────────
+
+def pick_template(templates, student, today=None):
+    """أنسب نموذج للطالب حسب النوع والسن (الأدق يفوز، ثم الأحدث)"""
+    from students.age_policy import age_in_years
+    age = age_in_years(student.date_of_birth, today or date.today())
+    gender = student.gender or guess_gender(student.first_name)
+    fits = [t for t in templates if t.matches(gender, age)]
+    if not fits:
+        return None, age
+    return max(fits, key=lambda t: (t.specificity(), t.updated_at)), age
+
+
+class DistributeView(GeneralSupervisorRequiredMixin, View):
+    """يوزّع النماذج على الطلاب تلقائياً: كل طالب يأخذ النموذج المناسب لسنه ونوعه"""
+
+    def _setup(self, request):
+        src = request.POST if request.method == 'POST' else request.GET
+        all_templates = list(CertificateTemplate.objects.order_by('-updated_at'))
+        if 'use' in src or src.get('chosen'):
+            ids = {int(i) for i in src.getlist('use') if i.isdigit()}
+        else:  # افتراضياً: كل النماذج
+            ids = {t.pk for t in all_templates}
+        chosen = [t for t in all_templates if t.pk in ids]
+        qs = _eligible_students()
+        hall = src.get('hall') or ''
+        if hall.isdigit():
+            qs = qs.filter(hall_id=hall)
+        return all_templates, chosen, qs, hall
+
+    def get(self, request):
+        all_templates, chosen, qs, hall = self._setup(request)
+        rows, counts, missing = [], {t.pk: 0 for t in chosen}, 0
+        current = {}
+        for c in IssuedCertificate.objects.filter(template__in=chosen).values('student_id', 'template_id'):
+            current.setdefault(c['student_id'], set()).add(c['template_id'])
+        for s in qs:
+            t, age = pick_template(chosen, s)
+            if t:
+                counts[t.pk] += 1
+            else:
+                missing += 1
+            rows.append({'s': s, 't': t, 'age': age, 'done': t is not None and t.pk in current.get(s.pk, ())})
+        return render(request, 'certificates/distribute.html', {
+            'all_templates': all_templates, 'chosen_ids': {t.pk for t in chosen},
+            'chosen': [(t, counts[t.pk]) for t in chosen], 'rows': rows, 'missing': missing,
+            'halls': Hall.objects.order_by('name'), 'hall': hall,
+        })
+
+    @transaction.atomic
+    def post(self, request):
+        _, chosen, qs, hall = self._setup(request)
+        if not chosen:
+            messages.warning(request, 'اختر نموذجاً واحداً على الأقل.')
+            return redirect('certificates:distribute')
+        created = moved = 0
+        chosen_ids = [t.pk for t in chosen]
+        for s in qs.prefetch_related('memorized_surahs'):
+            t, _ = pick_template(chosen, s)
+            if not t:
+                continue
+            # طالب واحد = شهادة واحدة من بين النماذج المختارة (ينتقل للنموذج الأنسب إن تغيّر)
+            old = IssuedCertificate.objects.filter(student=s, template_id__in=chosen_ids).exclude(template=t).first()
+            existing = IssuedCertificate.objects.filter(student=s, template=t).first()
+            if existing:
+                continue
+            gender = s.gender or guess_gender(s.first_name)
+            if old:
+                old.template = t
+                old.gender = gender
+                old.save()
+                IssuedCertificate.objects.filter(student=s, template_id__in=chosen_ids).exclude(pk=old.pk).delete()
+                moved += 1
+            else:
+                IssuedCertificate.objects.create(
+                    template=t, student=s, student_name=s.get_full_name(), gender=gender,
+                    memorization_text=memorization_text(s), hall_name=s.hall.name if s.hall else '',
+                    issued_by=request.user)
+                created += 1
+        if request.POST.get('publish') == '1':
+            CertificateTemplate.objects.filter(pk__in=chosen_ids).update(is_published=True)
+        parts = []
+        if created:
+            parts.append('إصدار ' + count_ar(created, 'شهادة', 'شهادتين', 'شهادات', 'شهادة'))
+        if moved:
+            parts.append('نقل ' + count_ar(moved, 'شهادة', 'شهادتين', 'شهادات', 'شهادة') + ' لنموذج أنسب')
+        messages.success(request, ('تم ' + ' و'.join(parts) + ' ✅') if parts else 'كل الطلاب لديهم شهاداتهم بالفعل ✅')
+        q = '&'.join(f'use={i}' for i in chosen_ids) + (f'&hall={hall}' if hall else '')
+        return redirect(reverse('certificates:distribute') + '?chosen=1&' + q)

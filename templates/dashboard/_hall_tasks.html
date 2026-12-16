@@ -1,0 +1,60 @@
+{# بطاقات «مهام اليوم» — المتغيرات: rows، mode = supervisor | teacher | overview #}
+<div class="row g-3">
+{% for r in rows %}{% with h=r.hall %}
+    <div class="col-md-6 col-xxl-4">
+        <div class="task-card fade-up">
+            <div class="d-flex align-items-start gap-2">
+                <span class="hall-ic {% if h.is_advanced %}ic-gold{% else %}ic-teal{% endif %}"><i class="bi {% if h.is_advanced %}bi-gem{% else %}bi-door-open{% endif %}"></i></span>
+                <div class="min-w-0 flex-grow-1">
+                    <div class="hall-name">{{ h.name }}</div>
+                    <div class="meta">
+                        <span><i class="bi bi-people ms-1"></i>{{ r.students }} طالب</span>
+                        {% if mode != 'teacher' and h.teacher %}<span><i class="bi bi-person-video3 ms-1"></i>{{ h.teacher.get_full_name|default:h.teacher.username|truncatechars:20 }}</span>{% endif %}
+                    </div>
+                </div>
+                {% if r.has_session %}
+                    <span class="soft-badge sb-info flex-shrink-0"><i class="bi bi-clock"></i>اليوم{% if r.first_time %} {{ r.first_time|time:"g:i A" }}{% endif %}</span>
+                {% else %}
+                    <span class="soft-badge sb-muted flex-shrink-0">لا حصة اليوم</span>
+                {% endif %}
+            </div>
+
+            <div class="d-flex flex-column gap-2">
+            {% if mode != 'teacher' %}
+                <a class="task-btn {% if r.att_complete %}done{% elif r.has_session and r.students %}todo{% endif %}" href="{% url 'attendance:take' h.pk %}">
+                    <span class="ic"><i class="bi {% if r.att_complete %}bi-check2-circle{% else %}bi-check2-square{% endif %}"></i></span>
+                    <span>تسجيل الحضور
+                        <small>{% if r.att_complete %}تم · حاضر {{ r.present }} من {{ r.students }}{% elif r.att_done %}سُجّل {{ r.att_done }} من {{ r.students }} — أكمل{% elif not r.students %}لا يوجد طلاب{% else %}لم يُسجَّل بعد{% endif %}</small>
+                    </span>
+                    <i class="bi bi-chevron-left go"></i>
+                </a>
+                <a class="task-btn {% if r.followup_done %}done{% elif r.has_session %}todo{% endif %}" href="{% url 'evaluations:add_followup' %}?hall={{ h.pk }}">
+                    <span class="ic"><i class="bi {% if r.followup_done %}bi-journal-check{% else %}bi-journal-plus{% endif %}"></i></span>
+                    <span>متابعة اليوم (الواجب والحفظ)
+                        <small>{% if r.followup_done %}تمت الإضافة — اضغط للتعديل{% else %}لم تُضف بعد{% endif %}</small>
+                    </span>
+                    <i class="bi bi-chevron-left go"></i>
+                </a>
+            {% endif %}
+            {% if mode != 'supervisor' %}
+                <a class="task-btn {% if r.students and r.eval_done >= r.students %}done{% elif r.has_session and r.students %}todo{% endif %}" href="{% url 'evaluations:evaluate_hall' h.pk %}">
+                    <span class="ic"><i class="bi bi-star-half"></i></span>
+                    <span>تقييم الطلاب
+                        <small>{% if r.eval_done %}قُيِّم {{ r.eval_done }} من {{ r.students }}{% else %}لم يُقيَّم أحد اليوم{% endif %}</small>
+                    </span>
+                    <i class="bi bi-chevron-left go"></i>
+                </a>
+            {% endif %}
+            </div>
+
+            <div class="d-flex align-items-center gap-2 mt-auto pt-1">
+                <div class="progress-thin flex-grow-1" title="الامتلاء"><span style="width:{{ r.fill }}%"></span></div>
+                <small class="text-muted">{{ r.students }}/{{ h.max_students }}</small>
+                <a href="{% url 'halls:detail' h.pk %}" class="btn btn-sm btn-light border" title="تفاصيل القاعة"><i class="bi bi-three-dots"></i></a>
+            </div>
+        </div>
+    </div>
+{% endwith %}{% empty %}
+    <div class="col-12"><div class="page-card empty-state"><i class="bi bi-door-closed"></i>لا توجد قاعات مسندة لك حاليًا.</div></div>
+{% endfor %}
+</div>

@@ -45,6 +45,10 @@ def _clean_optional_phone(value):
 
 
 class StudentRegistrationForm(forms.ModelForm):
+    gender = forms.ChoiceField(
+        choices=Student.GENDER_CHOICES, widget=forms.RadioSelect, label='النوع',
+        error_messages={'required': 'اختر: ولد أم بنت'},
+    )
     memorized_surahs = forms.ModelMultipleChoiceField(
         queryset=Surah.objects.all().order_by('number'),
         widget=forms.CheckboxSelectMultiple,
@@ -55,7 +59,7 @@ class StudentRegistrationForm(forms.ModelForm):
     class Meta:
         model  = Student
         fields = [
-            'first_name', 'last_name', 'date_of_birth',
+            'first_name', 'last_name', 'gender', 'date_of_birth',
             'emergency_phone', 'memorized_surahs',
             'uses_bus', 'bus_notes', 'notes',
         ]
@@ -173,11 +177,16 @@ class TransferStudentForm(forms.Form):
 
 
 class StudentUpdateForm(forms.ModelForm):
+    gender = forms.ChoiceField(
+        choices=Student.GENDER_CHOICES, widget=forms.RadioSelect, label='النوع',
+        error_messages={'required': 'اختر: ولد أم بنت'},
+    )
     class Meta:
         model  = Student
         fields = [
             'first_name',
             'last_name',
+            'gender',
             'date_of_birth',
             'emergency_phone',
             'memorized_surahs',
@@ -310,6 +319,10 @@ class ParentRegisterForm(forms.ModelForm):
 
 class ParentStudentUpdateForm(forms.ModelForm):
     """فورم تعديل بيانات الطالب من جهة ولي الأمر — بدون حالة أو قاعة"""
+    gender = forms.ChoiceField(
+        choices=Student.GENDER_CHOICES, widget=forms.RadioSelect, label='النوع',
+        error_messages={'required': 'اختر: ولد أم بنت'},
+    )
     memorized_surahs = forms.ModelMultipleChoiceField(
         queryset=Surah.objects.all().order_by('number'),
         widget=forms.CheckboxSelectMultiple,
@@ -320,7 +333,7 @@ class ParentStudentUpdateForm(forms.ModelForm):
     class Meta:
         model  = Student
         fields = [
-            'first_name', 'last_name', 'date_of_birth',
+            'first_name', 'last_name', 'gender', 'date_of_birth',
             'emergency_phone', 'memorized_surahs',
             'uses_bus', 'bus_notes', 'notes',
         ]
