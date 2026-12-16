@@ -22,6 +22,7 @@ from students.models import Student
 from .defaults import (ELEMENTS, FONTS, FONTS_URL, FRAMES, PLACEHOLDERS, SIG_ROWS, TEXT_KEYS, THEMES,
                        default_layout)
 from .models import CertificateTemplate, CertificateWording, IssuedCertificate
+from .auto import pick_template, stats_text, sync_all, sync_children
 from .text import count_ar, arabic_date, cert_data, fill, guess_gender, memorization_text
 
 
@@ -91,6 +92,9 @@ def _eligible_students():
 
 class CertificateHomeView(GeneralSupervisorRequiredMixin, View):
     def get(self, request):
+        done = stats_text(sync_all(by=request.user))
+        if done:
+            messages.info(request, 'تحديث تلقائي حسب السن: ' + done + '.')
         templates = CertificateTemplate.objects.annotate(n=Count('issued')).order_by('-updated_at')
         return render(request, 'certificates/home.html', {
             'templates': templates, 'themes': THEMES,
@@ -135,8 +139,11 @@ class TemplateDuplicateView(GeneralSupervisorRequiredMixin, View):
         t.name = f'{t.name} (نسخة)'
         t.is_published = False
         t.created_by = request.user
+        had_rules = t.has_rules()
+        t.target_gender, t.min_age, t.max_age = '', None, None   # النسخة بلا قاعدة حتى لا تسحب طلاب الأصل
         t.save()
-        messages.success(request, 'تم نسخ التصميم — الصور مشتركة مع الأصل.')
+        messages.success(request, 'تم نسخ التصميم — الصور مشتركة مع الأصل.'
+                         + (' حدّد للنسخة «لمن هذا النموذج؟» (السن/النوع) لتُوزَّع تلقائيًا.' if had_rules else ''))
         return redirect('certificates:design', t.pk)
 
 
@@ -144,7 +151,10 @@ class TemplateDeleteView(GeneralSupervisorRequiredMixin, View):
     def post(self, request, pk):
         t = get_object_or_404(CertificateTemplate, pk=pk)
         n = t.issued.count()
+        had_rules = t.has_rules()
         t.delete()
+        if had_rules:
+            sync_all(by=request.user)
         messages.success(request, f'تم حذف التصميم «{t.name}»' + (' و' + count_ar(n, 'شهادة', 'شهادتين', 'شهادات', 'شهادة') + ' صادرة منه.' if n else '.'))
         return redirect('certificates:home')
 
@@ -231,6 +241,7 @@ class DesignerView(GeneralSupervisorRequiredMixin, View):
         t.before_name = P.get('before_name', '')
         t.after_name = P.get('after_name', '')
         t.date_prefix = P.get('date_prefix', '')[:60]
+        had_rules = t.has_rules()
         t.target_gender = P.get('target_gender') if P.get('target_gender') in ('m', 'f') else ''
         for f in ('min_age', 'max_age'):
             v = (P.get(f) or '').strip()
@@ -273,7 +284,8 @@ class DesignerView(GeneralSupervisorRequiredMixin, View):
             elif request.FILES.get(f):
                 setattr(t, f, request.FILES[f])
         t.save()
-        messages.success(request, 'تم حفظ التصميم ✅')
+        done = stats_text(sync_all(by=request.user)) if t.has_rules() or had_rules else ''
+        messages.success(request, 'تم حفظ التصميم ✅' + (' — ' + done if done else ''))
         if P.get('then') == 'issue':
             return redirect('certificates:issue', t.pk)
         return redirect('certificates:design', t.pk)
@@ -324,9 +336,21 @@ class IssueView(GeneralSupervisorRequiredMixin, View):
             qs = qs.filter(status=Student.STATUS_ACTIVE)
         return qs, hall
 
+    @staticmethod
+    def _only_fitting(t, qs):
+        """نموذج له قاعدة: لا يظهر/يُصدر إلا لمن يناسبه فعلاً (ويأخذه تلقائيًا)"""
+        if not t.has_rules():
+            return qs
+        from .auto import rule_templates
+        rts = rule_templates()
+        return qs.filter(pk__in=[s.pk for s in qs if pick_template(rts, s)[0] == t])
+
     def get(self, request, pk):
         t = get_object_or_404(CertificateTemplate, pk=pk)
+        if t.has_rules():
+            sync_all(by=request.user)
         qs, hall = self._students(request)
+        qs = self._only_fitting(t, qs)
         issued = {c.student_id: c for c in t.issued.all()}
         rows = []
         for s in qs.prefetch_related('memorized_surahs'):
@@ -354,7 +378,7 @@ class IssueView(GeneralSupervisorRequiredMixin, View):
             ids = list(qs.values_list('pk', flat=True))
         else:
             ids = [int(i) for i in P.getlist('ids') if i.isdigit()]
-        students = Student.objects.filter(pk__in=ids).select_related('hall')
+        students = self._only_fitting(t, Student.objects.filter(pk__in=ids)).select_related('hall')
         created = updated = 0
         for s in students:
             mem = (P.get(f'mem_{s.pk}') or '').strip()[:300] or memorization_text(s)
@@ -429,6 +453,8 @@ class MyCertificatesView(LoginRequiredMixin, View):
     """شهادات أبناء ولي الأمر"""
 
     def get(self, request):
+        if request.user.is_parent:
+            sync_children(request.user)
         certs = (IssuedCertificate.objects.filter(student__parent=request.user, template__is_published=True)
                  .select_related('template', 'student').order_by('-issued_on'))
         return render(request, 'certificates/mine.html', {'certs': certs})
@@ -472,17 +498,6 @@ class PublicCertificateView(View):
 
 
 # ───────────────────────── التوزيع التلقائي على أكثر من نموذج ─────────────────────────
-
-def pick_template(templates, student, today=None):
-    """أنسب نموذج للطالب حسب النوع والسن (الأدق يفوز، ثم الأحدث)"""
-    from students.age_policy import age_in_years
-    age = age_in_years(student.date_of_birth, today or date.today())
-    gender = student.gender or guess_gender(student.first_name)
-    fits = [t for t in templates if t.matches(gender, age)]
-    if not fits:
-        return None, age
-    return max(fits, key=lambda t: (t.specificity(), t.updated_at)), age
-
 
 class DistributeView(GeneralSupervisorRequiredMixin, View):
     """يوزّع النماذج على الطلاب تلقائياً: كل طالب يأخذ النموذج المناسب لسنه ونوعه"""
