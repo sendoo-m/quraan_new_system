@@ -49,6 +49,8 @@ class Student(models.Model):
     first_name      = models.CharField(max_length=50, verbose_name='الاسم الأول')
     last_name       = models.CharField(max_length=50, verbose_name='اسم الرباعي')
     date_of_birth   = models.DateField(verbose_name='تاريخ الميلاد')
+    GENDER_CHOICES  = [('m', 'ولد'), ('f', 'بنت')]
+    gender          = models.CharField(max_length=1, choices=GENDER_CHOICES, blank=True, verbose_name='النوع')
     emergency_phone = models.CharField(max_length=20, blank=True, verbose_name='رقم موبايل الطوارئ')
 
     age_group = models.ForeignKey(
@@ -166,6 +168,9 @@ class Student(models.Model):
         return max(target, 1)  # الحد الأدنى 1 للحافظ الكامل
 
     def save(self, *args, **kwargs):
+        if not self.gender:  # تخمين من الاسم إن لم يُحدَّد — يمكن تعديله لاحقاً
+            from certificates.text import guess_gender
+            self.gender = guess_gender(self.first_name)
         matched = self.get_matching_age_group()
         if matched:
             self.age_group = matched

@@ -220,11 +220,11 @@
     <form method="get" class="row g-2 align-items-end">
         <div class="col-6 col-md-3">
             <div class="rpt-filter-lbl"><i class="bi bi-calendar3 me-1"></i>من تاريخ</div>
-            <input type="date" name="from" value="{{ from_date }}">
+            <input type="date" name="from" value="{{ from_date|date:"Y-m-d" }}">
         </div>
         <div class="col-6 col-md-3">
             <div class="rpt-filter-lbl"><i class="bi bi-calendar3 me-1"></i>إلى تاريخ</div>
-            <input type="date" name="to" value="{{ to_date }}">
+            <input type="date" name="to" value="{{ to_date|date:"Y-m-d" }}">
         </div>
         <div class="col-6 col-md-3">
             <div class="rpt-filter-lbl"><i class="bi bi-person-badge me-1"></i>الدور</div>

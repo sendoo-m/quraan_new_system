@@ -179,6 +179,10 @@
                 {{ student_form.last_name }}
                 <div class="q-error">{{ student_form.last_name.errors }}</div>
             </div>
+            <div class="col-12 q-field mb-0">
+                <label class="q-label">الطالب <span class="req">*</span></label>
+                {% include 'students/_gender_pick.html' with field=student_form.gender %}
+            </div>
             <div class="col-sm-6 q-field mb-0">
                 <label class="q-label" for="{{ student_form.date_of_birth.id_for_label }}">تاريخ الميلاد <span class="req">*</span></label>
                 {{ student_form.date_of_birth }}
@@ -347,6 +351,8 @@
                 else if (n === 'date_of_birth') msg = ageError(v);
                 if (!setError(el, msg)) ok = false;
             });
+            var g = p.querySelector('.gpick'), gOk = !!p.querySelector('[name$="-gender"]:checked');
+            g.classList.toggle('is-invalid', !gOk); if (!gOk) ok = false;
             var bus = $('uses_bus'), notes = $('bus_notes');
             if (!setError(notes, bus.checked && !notes.value.trim() ? 'اكتب عنوان التوصيل' : '')) ok = false;
         }

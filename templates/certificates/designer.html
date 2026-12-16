@@ -73,6 +73,24 @@
  <div class="dz-panel">
  <div class="accordion" id="acc">
 
+  {# ═══ لمن الشهادة ═══ #}
+  <div class="accordion-item"><h2 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#a0"><i class="bi bi-people"></i>لمن هذا النموذج؟ <span class="badge bg-light text-secondary border ms-auto me-2 fw-normal" id="rule-badge">{{ t.rules_text }}</span></button></h2>
+  <div id="a0" class="accordion-collapse collapse"><div class="accordion-body">
+    <div class="small text-muted mb-2">لو عملت أكثر من نموذج (مثلاً: للبنات، للأولاد، للصغار، للكبار) فالتوزيع التلقائي يعطي كل طالب النموذج المناسب له.</div>
+    <label class="small d-block">النوع</label>
+    <div class="seg mb-3">
+      <input type="radio" name="target_gender" value="" id="tg-a" {% if not t.target_gender %}checked{% endif %}><label for="tg-a"><i class="bi bi-people-fill"></i> الجميع</label>
+      <input type="radio" name="target_gender" value="m" id="tg-m" {% if t.target_gender == 'm' %}checked{% endif %}><label for="tg-m"><i class="bi bi-gender-male"></i> طلاب</label>
+      <input type="radio" name="target_gender" value="f" id="tg-f" {% if t.target_gender == 'f' %}checked{% endif %}><label for="tg-f"><i class="bi bi-gender-female"></i> طالبات</label>
+    </div>
+    <label class="small d-block">السن (بالسنوات) <span class="text-muted fw-normal">— اتركه فارغاً لكل الأعمار</span></label>
+    <div class="d-flex align-items-center gap-2">
+      <span class="small">من</span><input type="number" min="0" max="99" name="min_age" value="{{ t.min_age|default_if_none:'' }}" class="form-control form-control-sm" style="width:80px" placeholder="—">
+      <span class="small">إلى</span><input type="number" min="0" max="99" name="max_age" value="{{ t.max_age|default_if_none:'' }}" class="form-control form-control-sm" style="width:80px" placeholder="—">
+      <span class="small">سنة</span>
+    </div>
+  </div></div></div>
+
   {# ═══ الألوان ═══ #}
   <div class="accordion-item"><h2 class="accordion-header"><button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#a1"><i class="bi bi-palette2"></i>الثيم والألوان والإطار</button></h2>
   <div id="a1" class="accordion-collapse collapse show"><div class="accordion-body">

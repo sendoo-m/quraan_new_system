@@ -82,6 +82,12 @@ class CertificateTemplate(models.Model):
     sig_image_3 = models.ImageField(upload_to='certificates/', blank=True)
     sig_image_4 = models.ImageField(upload_to='certificates/', blank=True)
 
+    # لمن هذا النموذج؟ — يُستخدم في التوزيع التلقائي عند وجود أكثر من نموذج
+    TARGETS = [('', 'الجميع'), ('m', 'الطلاب (أولاد)'), ('f', 'الطالبات (بنات)')]
+    target_gender = models.CharField(max_length=1, choices=TARGETS, blank=True, default='', verbose_name='النوع')
+    min_age = models.PositiveSmallIntegerField(null=True, blank=True, verbose_name='من سن')
+    max_age = models.PositiveSmallIntegerField(null=True, blank=True, verbose_name='إلى سن')
+
     layout       = models.JSONField(default=default_layout, blank=True)
     is_published = models.BooleanField(default=False, verbose_name='ظاهرة لأولياء الأمور')
     created_by   = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
@@ -103,6 +109,36 @@ class CertificateTemplate(models.Model):
         for f in (self.sig_image_1, self.sig_image_2, self.sig_image_3, self.sig_image_4):
             shrink_image(f, 700)
         super().save(*args, **kwargs)
+
+    # ── قواعد التوزيع ──
+    def has_rules(self):
+        return bool(self.target_gender or self.min_age is not None or self.max_age is not None)
+
+    def rules_text(self):
+        who = {'m': 'الطلاب', 'f': 'الطالبات'}.get(self.target_gender, 'الجميع')
+        if self.min_age is not None and self.max_age is not None:
+            age = f'من {self.min_age} إلى {self.max_age} سنة'
+        elif self.min_age is not None:
+            age = f'من {self.min_age} سنة فأكبر'
+        elif self.max_age is not None:
+            age = f'حتى {self.max_age} سنة'
+        else:
+            age = 'كل الأعمار'
+        return f'{who} · {age}'
+
+    def matches(self, gender, age):
+        if self.target_gender and gender and gender != self.target_gender:
+            return False
+        if self.min_age is not None and age < self.min_age:
+            return False
+        if self.max_age is not None and age > self.max_age:
+            return False
+        return True
+
+    def specificity(self):
+        """الأدق يفوز: نموذج للبنات 5-8 سنوات أدق من نموذج للجميع"""
+        span = (self.max_age if self.max_age is not None else 99) - (self.min_age or 0)
+        return (1000 if self.target_gender else 0) + (200 - span)
 
     @property
     def current_layout(self):

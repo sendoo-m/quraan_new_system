@@ -16,4 +16,5 @@ urlpatterns = [
     path('<int:pk>/delete/',      vm.StudentDeleteView.as_view(),     name='delete'),
     path('duplicates/',           vm.DuplicatesView.as_view(),        name='duplicates'),
     path('duplicates/merge-parents/', vm.MergeParentsView.as_view(),  name='merge_parents'),
+    path('quick-search/',         vm.QuickSearchView.as_view(),       name='quick_search'),
 ]

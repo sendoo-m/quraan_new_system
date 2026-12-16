@@ -1,0 +1,99 @@
+{% extends 'base.html' %}
+{% load cert_tags %}
+{% block title %}التوزيع التلقائي للشهادات | {{ SITE_NAME }}{% endblock %}
+{% block page_title %}التوزيع التلقائي للشهادات{% endblock %}
+{% block extra_css %}
+<link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&display=swap" rel="stylesheet">
+<style>
+.tp{display:block;cursor:pointer;height:100%}
+.tp input{display:none}
+.tp .box{border:2px solid #e2e8f0;border-radius:16px;overflow:hidden;background:#fff;transition:.15s;height:100%;opacity:.55}
+.tp input:checked+.box{border-color:#0f766e;box-shadow:0 0 0 3px rgba(15,118,110,.15);opacity:1}
+.tp .th{height:70px;display:grid;place-items:center;position:relative;font-family:'Aref Ruqaa',serif;font-size:1.2rem}
+.tp .th::before{content:"";position:absolute;inset:6px;border:2px solid var(--a);border-radius:6px}
+.tp .tick{position:absolute;top:6px;left:6px;width:24px;height:24px;border-radius:50%;background:#0f766e;color:#fff;display:none;place-items:center;font-size:.85rem}
+.tp input:checked+.box .tick{display:grid}
+.tp .cnt{font-size:1.4rem;font-weight:800;color:#0f766e}
+.rule{font-size:.78rem;background:#f1f5f9;border-radius:20px;padding:.15rem .6rem;display:inline-block}
+.dot{width:12px;height:12px;border-radius:4px;display:inline-block;border:2px solid var(--a);background:var(--b);vertical-align:middle}
+.st-miss{background:#fef2f2}
+.bar{position:sticky;bottom:.75rem;z-index:10;background:#0f172a;color:#fff;border-radius:16px;padding:.7rem 1rem;box-shadow:0 12px 30px -10px rgba(0,0,0,.5)}
+</style>
+{% endblock %}
+{% block content %}
+<form method="get" id="pickf">
+<input type="hidden" name="chosen" value="1">
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+  <a href="{% url 'certificates:home' %}" class="btn btn-sm btn-light"><i class="bi bi-arrow-right"></i></a>
+  <div class="flex-grow-1">
+    <div class="fw-bold fs-5"><i class="bi bi-shuffle text-success ms-1"></i>كل طالب يأخذ النموذج المناسب له تلقائياً</div>
+    <div class="small text-muted">اختر النماذج المشاركة ← راجع المعاينة ← اضغط «توزيع». القاعدة: النموذج الأدق يفوز (نموذج «البنات 5-8 سنوات» يسبق نموذج «الجميع»).</div>
+  </div>
+  <select name="hall" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+    <option value="">كل القاعات</option>
+    {% for h in halls %}<option value="{{ h.pk }}" {% if hall == h.pk|stringformat:"s" %}selected{% endif %}>{{ h.name }}</option>{% endfor %}
+  </select>
+</div>
+
+<div class="row g-3 mb-3">
+  {% for t in all_templates %}
+  <div class="col-6 col-md-4 col-xl-3">
+    <label class="tp">
+      <input type="checkbox" name="use" value="{{ t.pk }}" {% if t.pk in chosen_ids %}checked{% endif %} onchange="this.form.submit()">
+      <div class="box">
+        <div class="th" style="background:{{ t.bg_color }};color:{{ t.accent_color }};--a:{{ t.accent_color }}">{{ t.title_text|truncatechars:18 }}<span class="tick"><i class="bi bi-check-lg"></i></span></div>
+        <div class="p-2">
+          <div class="fw-bold small text-truncate">{{ t.name }}</div>
+          <div class="d-flex justify-content-between align-items-center mt-1">
+            <span class="rule">{{ t.rules_text }}</span>
+            {% for ct, n in chosen %}{% if ct.pk == t.pk %}<span class="cnt">{{ n }}</span>{% endif %}{% endfor %}
+          </div>
+          <a href="{% url 'certificates:design' t.pk %}" class="small text-decoration-none" onclick="event.stopPropagation()"><i class="bi bi-sliders"></i> تعديل لمن هذا النموذج</a>
+        </div>
+      </div>
+    </label>
+  </div>
+  {% empty %}
+  <div class="col-12"><div class="alert alert-info rounded-4">لا توجد نماذج بعد — <a href="{% url 'certificates:home' %}">أنشئ نموذجاً</a>.</div></div>
+  {% endfor %}
+</div>
+</form>
+
+{% if missing %}
+<div class="alert alert-warning rounded-4 small"><i class="bi bi-exclamation-triangle ms-1"></i>
+  {{ missing|ar_count:'طالب,طالبان,طلاب' }} بدون نموذج مناسب (مظللون بالأحمر) — أضف نموذجاً لفئتهم أو وسّع سن نموذج موجود.</div>
+{% endif %}
+
+<div class="card border-0 shadow-sm rounded-4 mb-3">
+<div class="table-responsive">
+<table class="table align-middle mb-0">
+  <thead class="table-light"><tr><th>الطالب</th><th>النوع</th><th>السن</th><th>القاعة</th><th>النموذج المناسب</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+  <tr class="{% if not r.t %}st-miss{% endif %}">
+    <td class="fw-bold">{{ r.s.get_full_name }}</td>
+    <td>{% if r.s.gender == 'f' %}<span class="text-danger"><i class="bi bi-gender-female"></i> بنت</span>{% else %}<span class="text-primary"><i class="bi bi-gender-male"></i> ولد</span>{% endif %}</td>
+    <td>{{ r.age }} سنة</td>
+    <td class="small">{{ r.s.hall.name|default:"—" }}</td>
+    <td>{% if r.t %}<span class="dot" style="--a:{{ r.t.accent_color }};--b:{{ r.t.bg_color }}"></span> {{ r.t.name }}
+        {% if r.done %}<span class="badge bg-success-subtle text-success ms-1"><i class="bi bi-check2"></i> صادرة</span>{% endif %}
+        {% else %}<span class="text-danger small">لا يوجد نموذج مناسب</span>{% endif %}</td>
+  </tr>
+  {% empty %}
+  <tr><td colspan="5" class="text-center text-muted py-5">لا يوجد طلاب.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+</div>
+
+{% if rows and chosen %}
+<form method="post" class="bar d-flex flex-wrap align-items-center gap-2">
+  {% csrf_token %}
+  {% for t, n in chosen %}<input type="hidden" name="use" value="{{ t.pk }}">{% endfor %}
+  <input type="hidden" name="hall" value="{{ hall }}">
+  <div class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" name="publish" value="1" id="pub" checked><label class="form-check-label small" for="pub">إظهارها لأولياء الأمور</label></div>
+  <button class="btn btn-warning fw-bold ms-auto"><i class="bi bi-stars"></i> توزيع الشهادات على {{ rows|length|ar_count:'طالب,طالبين,طلاب' }}</button>
+</form>
+{% endif %}
+{% endblock %}

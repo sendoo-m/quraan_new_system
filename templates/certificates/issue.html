@@ -65,7 +65,7 @@
   {% for r in rows %}
   <tr>
     <td><input type="checkbox" class="form-check-input pick" name="ids" value="{{ r.s.pk }}"></td>
-    <td class="fw-bold">{{ r.s.get_full_name }}<div class="small text-muted fw-normal">{{ r.s.age_display }}</div></td>
+    <td class="fw-bold">{{ r.s.get_full_name }}<div class="small text-muted fw-normal">{{ r.s.age_display }}{% if not r.fits %} <span class="badge bg-warning-subtle text-warning-emphasis" title="هذا النموذج مخصص لـ {{ t.rules_text }}">خارج فئة النموذج</span>{% endif %}</div></td>
     <td class="small">{{ r.s.hall.name|default:"—" }}</td>
     <td><input class="form-control form-control-sm mem" name="mem_{{ r.s.pk }}" value="{{ r.mem }}" maxlength="300"></td>
     <td><span class="g-seg">

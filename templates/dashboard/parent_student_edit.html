@@ -222,6 +222,12 @@
                         </div>
                         <div class="col-12 col-sm-6">
                             <div class="field-block">
+                                <label class="field-label">النوع</label>
+                                {% include 'students/_gender_pick.html' with field=form.gender %}
+                            </div>
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <div class="field-block">
                                 <label class="field-label">{{ form.date_of_birth.label }}</label>
                                 {{ form.date_of_birth }}
                                 <div class="field-error">{{ form.date_of_birth.errors }}</div>

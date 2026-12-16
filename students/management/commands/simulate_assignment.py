@@ -74,7 +74,7 @@ class Command(BaseCommand):
             r = client.post('/', {
                 'parent-first_name': 'محاكاة', 'parent-last_name': f'ولي {i}', 'parent-username': f'sim_parent_{i}',
                 'parent-phone': f'0100000{i:04d}', 'parent-password': 'Sim-Pass-2026', 'parent-password_confirm': 'Sim-Pass-2026',
-                'student-first_name': name, 'student-last_name': 'محاكاة التسكين',
+                'student-first_name': name, 'student-last_name': 'محاكاة التسكين', 'student-gender': 'm',
                 'student-date_of_birth': date(yy, mm, 1).isoformat(), 'student-memorized_surahs': ids,
             })
             client.logout()
