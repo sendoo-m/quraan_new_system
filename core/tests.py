@@ -576,6 +576,39 @@ class CertificateTests(BaseData):
         builtin = CertificateWording.objects.filter(is_builtin=True).first()
         self.assertEqual(self.client.post(reverse('certificates:wording_delete', args=[builtin.pk])).status_code, 404)
 
+    def test_age_templates_apply_automatically(self):
+        """حالة المستخدم: نموذج 3-6 سنوات ونموذج 9-13 سنة، وكلاهما صدر للجميع بالخطأ"""
+        from certificates.models import CertificateTemplate, IssuedCertificate
+        mk = lambda fn, age: Student.objects.create(first_name=fn, last_name='علي', parent=self.parent,
+                                                     date_of_birth=years_ago(age), hall=self.hall, status=Student.STATUS_ACTIVE)
+        small, mid, big = mk('آدم', 5), mk('عمر', 8), mk('زينب', 11)
+        small_t = CertificateTemplate.objects.create(name='صغار', min_age=3, max_age=6, is_published=True)
+        big_t = CertificateTemplate.objects.create(name='كبار', min_age=9, max_age=13, is_published=True)
+        for t in (small_t, big_t):
+            for st in (small, mid, big, self.girl):
+                IssuedCertificate.objects.create(template=t, student=st, student_name=st.get_full_name(), memorization_text='x')
+        # فتح صفحة الشهادات يطبّق القواعد تلقائيًا
+        self.assertEqual(self.client.get(reverse('certificates:home')).status_code, 200)
+        self.assertEqual(list(IssuedCertificate.objects.filter(student=small).values_list('template__name', flat=True)), ['صغار'])
+        self.assertEqual(list(IssuedCertificate.objects.filter(student=big).values_list('template__name', flat=True)), ['كبار'])
+        self.assertFalse(IssuedCertificate.objects.filter(student=mid, template__in=[small_t, big_t]).exists())   # 8 سنوات: لا يناسب أيًّا منهما
+        # الإصدار من نموذج له قاعدة لا يصل لمن خارج الفئة
+        self.client.post(reverse('certificates:issue', args=[small_t.pk]), {'action': 'all'})
+        self.assertFalse(IssuedCertificate.objects.filter(student=big, template=small_t).exists())
+        # نموذج جديد بسن 7-8 يُطبَّق فور حفظه من المصمم
+        r = self.client.get(reverse('certificates:design', args=[self.tpl.pk]))
+        self.assertEqual(r.status_code, 200)
+        self.client.post(reverse('certificates:design', args=[self.tpl.pk]), {
+            'name': 'وسط', 'orientation': 'landscape', 'title_text': 'شهادة', 'min_age': '7', 'max_age': '8',
+            'layout': '{}', 'signatures': '[]'})
+        self.tpl.refresh_from_db()
+        self.assertEqual((self.tpl.min_age, self.tpl.max_age), (7, 8))
+        self.assertTrue(IssuedCertificate.objects.filter(student=mid, template=self.tpl).exists())
+        self.assertEqual(IssuedCertificate.objects.filter(student=self.girl, template__in=[small_t, big_t, self.tpl]).get().template, self.tpl)
+        # ولي الأمر يرى لكل ابن شهادة سنه فقط
+        self.client.force_login(self.parent)
+        self.assertEqual(self.client.get(reverse('certificates:mine')).status_code, 200)
+
     def test_distribute_by_age_and_gender(self):
         from certificates.models import CertificateTemplate, IssuedCertificate
         boy = Student.objects.create(first_name='يوسف', last_name='خالد', parent=self.parent, gender='m',

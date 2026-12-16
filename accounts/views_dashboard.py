@@ -133,6 +133,8 @@ class TeacherDashboard(TeacherRequiredMixin, View):
 class ParentDashboard(ParentRequiredMixin, View):
     def get(self, request):
         today = date.today()
+        from certificates.auto import sync_children
+        sync_children(request.user)   # شهادة كل ابن حسب سنه تظهر تلقائيًا
 
         children = Student.objects.filter(
             parent=request.user
