@@ -15,6 +15,12 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
+
+admin.site.site_header = 'Quran Academy'
+admin.site.site_title = 'Quran Academy Admin'
+admin.site.index_title = 'Dashboard'
+admin.site.index_template = 'admin/qa_index.html'
+admin.site.enable_nav_sidebar = True
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static

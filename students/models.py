@@ -2,14 +2,15 @@ from django.db import models
 from django.core.exceptions import ValidationError
 from accounts.models import User
 from quran.models import Surah
+from django.utils.translation import gettext_lazy as _
 
 
 class AgeGroup(models.Model):
-    name    = models.CharField(max_length=100, verbose_name='اسم الفئة')
-    min_age = models.PositiveIntegerField(verbose_name='الحد الأدنى للسن')
-    max_age = models.PositiveIntegerField(verbose_name='الحد الأقصى للسن')
-    order   = models.PositiveIntegerField(default=0, verbose_name='الترتيب')
-    is_active = models.BooleanField(default=True, verbose_name='نشطة')
+    name    = models.CharField(max_length=100, verbose_name=_('اسم الفئة'))
+    min_age = models.PositiveIntegerField(verbose_name=_('الحد الأدنى للسن'))
+    max_age = models.PositiveIntegerField(verbose_name=_('الحد الأقصى للسن'))
+    order   = models.PositiveIntegerField(default=0, verbose_name=_('الترتيب'))
+    is_active = models.BooleanField(default=True, verbose_name=_('نشطة'))
 
     def clean(self):
         if self.min_age > self.max_age:
@@ -19,8 +20,8 @@ class AgeGroup(models.Model):
         return f"{self.name} ({self.min_age} - {self.max_age} سنة)"
 
     class Meta:
-        verbose_name        = 'فئة عمرية'
-        verbose_name_plural = 'الفئات العمرية'
+        verbose_name        = _('فئة عمرية')
+        verbose_name_plural = _('الفئات العمرية')
         ordering            = ['order', 'min_age']
 
 
@@ -32,33 +33,33 @@ class Student(models.Model):
     STATUS_WITHDRAWN = 'withdrawn'
 
     STATUS_CHOICES = [
-        (STATUS_PENDING,  'في انتظار التسكين'),
-        (STATUS_ACTIVE,   'نشط'),
-        (STATUS_INACTIVE, 'غير نشط'),
-        (STATUS_REJECTED, 'مرفوض لعدم وجود قاعة مناسبة'),
-        (STATUS_WITHDRAWN, 'محذوف من الكشوف'),
+        (STATUS_PENDING,  _('في انتظار التسكين')),
+        (STATUS_ACTIVE,   _('نشط')),
+        (STATUS_INACTIVE, _('غير نشط')),
+        (STATUS_REJECTED, _('مرفوض لعدم وجود قاعة مناسبة')),
+        (STATUS_WITHDRAWN, _('محذوف من الكشوف')),
     ]
 
     REMOVAL_REASONS = [
-        ('absence',   'غياب متكرر'),
-        ('withdrew',  'انسحب / لم يعد يحضر'),
-        ('duplicate', 'تسجيل مكرر'),
-        ('other',     'سبب آخر'),
+        ('absence',   _('غياب متكرر')),
+        ('withdrew',  _('انسحب / لم يعد يحضر')),
+        ('duplicate', _('تسجيل مكرر')),
+        ('other',     _('سبب آخر')),
     ]
 
-    first_name      = models.CharField(max_length=50, verbose_name='الاسم الأول')
-    last_name       = models.CharField(max_length=50, verbose_name='اسم الرباعي')
-    date_of_birth   = models.DateField(verbose_name='تاريخ الميلاد')
-    GENDER_CHOICES  = [('m', 'ولد'), ('f', 'بنت')]
-    gender          = models.CharField(max_length=1, choices=GENDER_CHOICES, blank=True, verbose_name='النوع')
-    emergency_phone = models.CharField(max_length=20, blank=True, verbose_name='رقم موبايل الطوارئ')
+    first_name      = models.CharField(max_length=50, verbose_name=_('الاسم الأول'))
+    last_name       = models.CharField(max_length=50, verbose_name=_('اسم الرباعي'))
+    date_of_birth   = models.DateField(verbose_name=_('تاريخ الميلاد'))
+    GENDER_CHOICES  = [('m', _('ولد')), ('f', _('بنت'))]
+    gender          = models.CharField(max_length=1, choices=GENDER_CHOICES, blank=True, verbose_name=_('النوع'))
+    emergency_phone = models.CharField(max_length=20, blank=True, verbose_name=_('رقم موبايل الطوارئ'))
 
     age_group = models.ForeignKey(
         'students.AgeGroup',
         on_delete=models.SET_NULL,
         null=True, blank=True,
         related_name='students',
-        verbose_name='الفئة العمرية'
+        verbose_name=_('الفئة العمرية')
     )
 
     # ✅ تمت إزالة profile_picture لتوفير المساحة
@@ -66,7 +67,7 @@ class Student(models.Model):
     memorized_surahs = models.ManyToManyField(
         Surah,
         blank=True,
-        verbose_name='السور المحفوظة',
+        verbose_name=_('السور المحفوظة'),
         related_name='memorized_by'
     )
 
@@ -75,34 +76,34 @@ class Student(models.Model):
         on_delete=models.CASCADE,
         related_name='children',
         limit_choices_to={'role': 'parent'},
-        verbose_name='ولي الأمر'
+        verbose_name=_('ولي الأمر')
     )
     hall = models.ForeignKey(
         'halls.Hall',
         on_delete=models.SET_NULL,
         null=True, blank=True,
         related_name='students',
-        verbose_name='القاعة'
+        verbose_name=_('القاعة')
     )
 
-    uses_bus  = models.BooleanField(default=False, verbose_name='يشترك في الباص')
-    bus_notes = models.CharField(max_length=200, blank=True, verbose_name='ملاحظات الباص')
+    uses_bus  = models.BooleanField(default=False, verbose_name=_('يشترك في الباص'))
+    bus_notes = models.CharField(max_length=200, blank=True, verbose_name=_('ملاحظات الباص'))
 
     status = models.CharField(
         max_length=20,
         choices=STATUS_CHOICES,
         default=STATUS_PENDING,
-        verbose_name='حالة الطالب'
+        verbose_name=_('حالة الطالب')
     )
-    registration_date = models.DateField(auto_now_add=True, verbose_name='تاريخ التسجيل')
+    registration_date = models.DateField(auto_now_add=True, verbose_name=_('تاريخ التسجيل'))
 
     # الحذف من الكشوف: الطالب يختفي من الأعداد والقوائم، ويبقى سجله ليمكن استرجاعه
-    removed_at        = models.DateTimeField(null=True, blank=True, verbose_name='تاريخ الحذف')
-    removal_reason    = models.CharField(max_length=20, blank=True, choices=REMOVAL_REASONS, verbose_name='سبب الحذف')
-    removal_note      = models.CharField(max_length=200, blank=True, verbose_name='ملاحظة الحذف')
+    removed_at        = models.DateTimeField(null=True, blank=True, verbose_name=_('تاريخ الحذف'))
+    removal_reason    = models.CharField(max_length=20, blank=True, choices=REMOVAL_REASONS, verbose_name=_('سبب الحذف'))
+    removal_note      = models.CharField(max_length=200, blank=True, verbose_name=_('ملاحظة الحذف'))
     last_hall         = models.ForeignKey('halls.Hall', on_delete=models.SET_NULL, null=True, blank=True,
-                                          related_name='removed_students', verbose_name='كان في قاعة')
-    notes = models.TextField(blank=True, verbose_name='ملاحظات عامة')
+                                          related_name='removed_students', verbose_name=_('كان في قاعة'))
+    notes = models.TextField(blank=True, verbose_name=_('ملاحظات عامة'))
 
     # ══════════════════════════════════════════
 
@@ -180,7 +181,7 @@ class Student(models.Model):
         return f"{self.get_full_name()} ({self.calculate_age()} سنة)"
 
     class Meta:
-        verbose_name        = 'طالب'
-        verbose_name_plural = 'الطلاب'
+        verbose_name        = _('طالب')
+        verbose_name_plural = _('الطلاب')
         ordering            = ['first_name', 'last_name']
         unique_together     = [['parent', 'first_name', 'last_name']]  # ← جديد

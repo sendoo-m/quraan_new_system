@@ -4,6 +4,7 @@ from django.utils import timezone
 from accounts.models import User
 from students.models import Student
 from halls.models import Hall
+from django.utils.translation import gettext_lazy as _
 
 
 class StudentAttendance(models.Model):
@@ -13,54 +14,54 @@ class StudentAttendance(models.Model):
     STATUS_EXCUSED = 'excused'
 
     STATUS_CHOICES = [
-        (STATUS_PRESENT, 'حاضر'),
-        (STATUS_ABSENT, 'غائب'),
-        (STATUS_LATE, 'متأخر'),
-        (STATUS_EXCUSED, 'غياب بعذر'),
+        (STATUS_PRESENT, _('حاضر')),
+        (STATUS_ABSENT, _('غائب')),
+        (STATUS_LATE, _('متأخر')),
+        (STATUS_EXCUSED, _('غياب بعذر')),
     ]
 
     student = models.ForeignKey(
         Student,
         on_delete=models.CASCADE,
         related_name='attendances',
-        verbose_name='الطالب'
+        verbose_name=_('الطالب')
     )
 
     hall = models.ForeignKey(
         Hall,
         on_delete=models.CASCADE,
         related_name='attendances',
-        verbose_name='القاعة'
+        verbose_name=_('القاعة')
     )
 
     date = models.DateField(
         default=timezone.now,
-        verbose_name='التاريخ'
+        verbose_name=_('التاريخ')
     )
 
     status = models.CharField(
         max_length=10,
         choices=STATUS_CHOICES,
         default=STATUS_PRESENT,
-        verbose_name='الحالة'
+        verbose_name=_('الحالة')
     )
 
     arrival_time = models.TimeField(
         null=True,
         blank=True,
-        verbose_name='وقت الحضور'
+        verbose_name=_('وقت الحضور')
     )
 
     departure_time = models.TimeField(
         null=True,
         blank=True,
-        verbose_name='وقت الانصراف'
+        verbose_name=_('وقت الانصراف')
     )
 
     notes = models.CharField(
         max_length=200,
         blank=True,
-        verbose_name='ملاحظات'
+        verbose_name=_('ملاحظات')
     )
 
     recorded_by = models.ForeignKey(
@@ -75,7 +76,7 @@ class StudentAttendance(models.Model):
                 'general_manager',
             ]
         },
-        verbose_name='سجّله'
+        verbose_name=_('سجّله')
     )
 
     created_at = models.DateTimeField(
@@ -86,8 +87,8 @@ class StudentAttendance(models.Model):
         return f"{self.student.get_full_name()} | {self.date} | {self.get_status_display()}"
 
     class Meta:
-        verbose_name = 'حضور طالب'
-        verbose_name_plural = 'حضور الطلاب'
+        verbose_name = _('حضور طالب')
+        verbose_name_plural = _('حضور الطلاب')
         ordering = ['-date', 'hall']
         constraints = [
             models.UniqueConstraint(
@@ -104,10 +105,10 @@ class StaffAttendance(models.Model):
     STATUS_EXCUSED = 'excused'
 
     STATUS_CHOICES = [
-        (STATUS_PRESENT, 'حاضر'),
-        (STATUS_ABSENT, 'غائب'),
-        (STATUS_LATE, 'متأخر'),
-        (STATUS_EXCUSED, 'غياب بعذر'),
+        (STATUS_PRESENT, _('حاضر')),
+        (STATUS_ABSENT, _('غائب')),
+        (STATUS_LATE, _('متأخر')),
+        (STATUS_EXCUSED, _('غياب بعذر')),
     ]
 
     staff = models.ForeignKey(
@@ -120,37 +121,37 @@ class StaffAttendance(models.Model):
                 'hall_supervisor',
             ]
         },
-        verbose_name='الموظف'
+        verbose_name=_('الموظف')
     )
 
     date = models.DateField(
         default=timezone.now,
-        verbose_name='التاريخ'
+        verbose_name=_('التاريخ')
     )
 
     status = models.CharField(
         max_length=10,
         choices=STATUS_CHOICES,
         default=STATUS_PRESENT,
-        verbose_name='الحالة'
+        verbose_name=_('الحالة')
     )
 
     check_in = models.TimeField(
         null=True,
         blank=True,
-        verbose_name='وقت الحضور'
+        verbose_name=_('وقت الحضور')
     )
 
     check_out = models.TimeField(
         null=True,
         blank=True,
-        verbose_name='وقت الانصراف'
+        verbose_name=_('وقت الانصراف')
     )
 
     notes = models.CharField(
         max_length=200,
         blank=True,
-        verbose_name='ملاحظات'
+        verbose_name=_('ملاحظات')
     )
 
     recorded_by = models.ForeignKey(
@@ -164,7 +165,7 @@ class StaffAttendance(models.Model):
                 'general_manager',
             ]
         },
-        verbose_name='سجّله'
+        verbose_name=_('سجّله')
     )
 
     created_at = models.DateTimeField(
@@ -175,8 +176,8 @@ class StaffAttendance(models.Model):
         return f"{self.staff.get_full_name()} | {self.date} | {self.get_status_display()}"
 
     class Meta:
-        verbose_name = 'حضور موظف'
-        verbose_name_plural = 'حضور الموظفين'
+        verbose_name = _('حضور موظف')
+        verbose_name_plural = _('حضور الموظفين')
         ordering = ['-date', 'staff']
         constraints = [
             models.UniqueConstraint(

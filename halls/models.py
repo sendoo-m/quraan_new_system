@@ -1,19 +1,20 @@
 from django.db import models
 from accounts.models import User
+from django.utils.translation import gettext_lazy as _
 
 
 class Hall(models.Model):
-    name = models.CharField(max_length=100, verbose_name='اسم القاعة')
-    location = models.CharField(max_length=200, verbose_name='موقع القاعة')
+    name = models.CharField(max_length=100, verbose_name=_('اسم القاعة'))
+    location = models.CharField(max_length=200, verbose_name=_('موقع القاعة'))
     age_group = models.ForeignKey(
         'students.AgeGroup',
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
         related_name='halls',
-        verbose_name='الفئة العمرية'
+        verbose_name=_('الفئة العمرية')
     )
-    max_students = models.PositiveIntegerField(default=30, verbose_name='أقصى عدد للطلاب')
+    max_students = models.PositiveIntegerField(default=30, verbose_name=_('أقصى عدد للطلاب'))
 
     general_supervisor = models.ForeignKey(
         User,
@@ -22,7 +23,7 @@ class Hall(models.Model):
         blank=True,
         related_name='managed_halls',
         limit_choices_to={'role': 'general_supervisor'},
-        verbose_name='المشرف العام المسؤول'
+        verbose_name=_('المشرف العام المسؤول')
     )
     teacher = models.ForeignKey(
         User,
@@ -31,7 +32,7 @@ class Hall(models.Model):
         blank=True,
         related_name='teaching_halls',
         limit_choices_to={'role': 'teacher'},
-        verbose_name='المعلم'
+        verbose_name=_('المعلم')
     )
     supervisor = models.ForeignKey(
         User,
@@ -40,21 +41,21 @@ class Hall(models.Model):
         blank=True,
         related_name='supervising_halls',
         limit_choices_to={'role': 'hall_supervisor'},
-        verbose_name='مشرف القاعة'
+        verbose_name=_('مشرف القاعة')
     )
 
     current_juz = models.PositiveIntegerField(
         default=30,
-        verbose_name='الجزء الحالي الذي تبدأ منه القاعة'
+        verbose_name=_('الجزء الحالي الذي تبدأ منه القاعة')
     )
     required_completed_juz_count = models.PositiveIntegerField(
         default=0,
-        verbose_name='عدد الأجزاء المطلوبة قبل دخول القاعة'
+        verbose_name=_('عدد الأجزاء المطلوبة قبل دخول القاعة')
     )
     is_advanced = models.BooleanField(
         default=False,
-        verbose_name='قاعة مستوى أعلى',
-        help_text='يُسكَّن فيها تلقائياً من حفظ بعد آخر جزء في التصنيف (الإعدادات العامة)'
+        verbose_name=_('قاعة مستوى أعلى'),
+        help_text=_('يُسكَّن فيها تلقائياً من حفظ بعد آخر جزء في التصنيف (الإعدادات العامة)')
     )
 
     schedule_template = models.ForeignKey(
@@ -63,10 +64,10 @@ class Hall(models.Model):
         null=True,
         blank=True,
         related_name='halls',
-        verbose_name='الجدول النموذجي'
+        verbose_name=_('الجدول النموذجي')
     )
 
-    is_active = models.BooleanField(default=True, verbose_name='نشطة')
+    is_active = models.BooleanField(default=True, verbose_name=_('نشطة'))
     created_at = models.DateTimeField(auto_now_add=True)
 
     # ══════════════════════════════════════════
@@ -127,64 +128,64 @@ class Hall(models.Model):
         return f"{self.name} — {ag}"
 
     class Meta:
-        verbose_name = 'قاعة'
-        verbose_name_plural = 'القاعات'
+        verbose_name = _('قاعة')
+        verbose_name_plural = _('القاعات')
         ordering = ['name']
 
 
 class Subject(models.Model):
-    name = models.CharField(max_length=100, verbose_name='اسم المادة')
-    description = models.TextField(blank=True, verbose_name='وصف المادة')
-    is_active = models.BooleanField(default=True, verbose_name='نشطة')
+    name = models.CharField(max_length=100, verbose_name=_('اسم المادة'))
+    description = models.TextField(blank=True, verbose_name=_('وصف المادة'))
+    is_active = models.BooleanField(default=True, verbose_name=_('نشطة'))
 
     def __str__(self):
         return self.name
 
     class Meta:
-        verbose_name = 'مادة'
-        verbose_name_plural = 'المواد الدراسية'
+        verbose_name = _('مادة')
+        verbose_name_plural = _('المواد الدراسية')
 
 
 class HallSchedule(models.Model):
     DAYS = [
-        ('sunday',   'الأحد'),
-        ('tuesday',  'الثلاثاء'),
-        ('thursday', 'الخميس'),
+        ('sunday',   _('الأحد')),
+        ('tuesday',  _('الثلاثاء')),
+        ('thursday', _('الخميس')),
     ]
 
     hall = models.ForeignKey(
         Hall,
         on_delete=models.CASCADE,
         related_name='schedules',
-        verbose_name='القاعة'
+        verbose_name=_('القاعة')
     )
     subject = models.ForeignKey(
         Subject,
         on_delete=models.CASCADE,
-        verbose_name='المادة'
+        verbose_name=_('المادة')
     )
-    day        = models.CharField(max_length=15, choices=DAYS, verbose_name='اليوم')
-    start_time = models.TimeField(verbose_name='وقت البداية')
-    end_time   = models.TimeField(verbose_name='وقت النهاية')
+    day        = models.CharField(max_length=15, choices=DAYS, verbose_name=_('اليوم'))
+    start_time = models.TimeField(verbose_name=_('وقت البداية'))
+    end_time   = models.TimeField(verbose_name=_('وقت النهاية'))
 
     def __str__(self):
         return f"{self.hall.name} | {self.subject.name} | {self.get_day_display()}"
 
     class Meta:
-        verbose_name        = 'جدول قاعة'
-        verbose_name_plural = 'جداول القاعات'
+        verbose_name        = _('جدول قاعة')
+        verbose_name_plural = _('جداول القاعات')
         ordering            = ['day', 'start_time']
         unique_together     = ['hall', 'day', 'start_time']
 
 # أيام الأسبوع الكاملة
 ALL_DAYS = [
-    # ('saturday',  'السبت'),
-    ('sunday',    'الأحد'),
-    # ('monday',    'الاثنين'),
-    ('tuesday',   'الثلاثاء'),
-    # ('wednesday', 'الأربعاء'),
-    ('thursday',  'الخميس'),
-    # ('friday',    'الجمعة'),
+    # ('saturday',  _('السبت')),
+    ('sunday',    _('الأحد')),
+    # ('monday',    _('الاثنين')),
+    ('tuesday',   _('الثلاثاء')),
+    # ('wednesday', _('الأربعاء')),
+    ('thursday',  _('الخميس')),
+    # ('friday',    _('الجمعة')),
 ]
 
 
@@ -200,12 +201,12 @@ class ScheduleTemplate(models.Model):
     """
     الجدول الموحد: يُنشأ مرة واحدة (الأيام والحصص والمواد) ثم تُضاف إليه القاعات.
     """
-    name        = models.CharField(max_length=100, verbose_name='اسم الجدول')
-    description = models.TextField(blank=True, verbose_name='وصف')
-    is_active   = models.BooleanField(default=True, verbose_name='نشط')
+    name        = models.CharField(max_length=100, verbose_name=_('اسم الجدول'))
+    description = models.TextField(blank=True, verbose_name=_('وصف'))
+    is_active   = models.BooleanField(default=True, verbose_name=_('نشط'))
     is_default  = models.BooleanField(
-        default=False, verbose_name='الجدول الافتراضي',
-        help_text='يُسند تلقائياً لأي قاعة جديدة',
+        default=False, verbose_name=_('الجدول الافتراضي'),
+        help_text=_('يُسند تلقائياً لأي قاعة جديدة'),
     )
     created_at  = models.DateTimeField(auto_now_add=True)
 
@@ -242,8 +243,8 @@ class ScheduleTemplate(models.Model):
         return self.name
 
     class Meta:
-        verbose_name        = 'جدول نموذجي'
-        verbose_name_plural = 'الجداول النموذجية'
+        verbose_name        = _('جدول نموذجي')
+        verbose_name_plural = _('الجداول النموذجية')
         ordering            = ['name']
 
 
@@ -253,22 +254,22 @@ class ScheduleTemplateEntry(models.Model):
         ScheduleTemplate,
         on_delete=models.CASCADE,
         related_name='entries',
-        verbose_name='الجدول'
+        verbose_name=_('الجدول')
     )
     subject    = models.ForeignKey(
         Subject,
         on_delete=models.CASCADE,
-        verbose_name='المادة'
+        verbose_name=_('المادة')
     )
-    day        = models.CharField(max_length=15, choices=ALL_DAYS, verbose_name='اليوم')
-    start_time = models.TimeField(verbose_name='وقت البداية')
-    end_time   = models.TimeField(verbose_name='وقت النهاية')
+    day        = models.CharField(max_length=15, choices=ALL_DAYS, verbose_name=_('اليوم'))
+    start_time = models.TimeField(verbose_name=_('وقت البداية'))
+    end_time   = models.TimeField(verbose_name=_('وقت النهاية'))
 
     def __str__(self):
         return f"{self.template.name} | {self.get_day_display()} | {self.subject.name}"
 
     class Meta:
-        verbose_name        = 'حصة في الجدول'
-        verbose_name_plural = 'حصص الجداول'
+        verbose_name        = _('حصة في الجدول')
+        verbose_name_plural = _('حصص الجداول')
         ordering            = ['day', 'start_time']
         unique_together     = ['template', 'day', 'start_time']

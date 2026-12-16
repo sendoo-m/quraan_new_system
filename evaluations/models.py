@@ -4,6 +4,7 @@ from django.core.validators import MinValueValidator, MaxValueValidator
 from accounts.models import User
 from students.models import Student
 from halls.models import Hall
+from django.utils.translation import gettext_lazy as _
 
 
 class DailyFollowUp(models.Model):
@@ -15,22 +16,22 @@ class DailyFollowUp(models.Model):
                       Hall,
                       on_delete=models.CASCADE,
                       related_name='daily_followups',
-                      verbose_name='القاعة'
+                      verbose_name=_('القاعة')
                   )
-    date        = models.DateField(default=timezone.now, verbose_name='التاريخ')
-    homework    = models.TextField(verbose_name='الواجب المطلوب')
+    date        = models.DateField(default=timezone.now, verbose_name=_('التاريخ'))
+    homework    = models.TextField(verbose_name=_('الواجب المطلوب'))
     memorization_task = models.TextField(
                             blank=True,
-                            verbose_name='المطلوب حفظه'
+                            verbose_name=_('المطلوب حفظه')
                         )
-    extra_notes = models.TextField(blank=True, verbose_name='ملاحظات إضافية')
+    extra_notes = models.TextField(blank=True, verbose_name=_('ملاحظات إضافية'))
     created_by  = models.ForeignKey(
                       User,
                       on_delete=models.SET_NULL,
                       null=True,
                       related_name='followups_created',
                       limit_choices_to={'role__in': ['hall_supervisor', 'general_supervisor', 'general_manager']},
-                      verbose_name='كتبه'
+                      verbose_name=_('كتبه')
                   )
     created_at  = models.DateTimeField(auto_now_add=True)
 
@@ -38,8 +39,8 @@ class DailyFollowUp(models.Model):
         return f"متابعة {self.hall.name} | {self.date}"
 
     class Meta:
-        verbose_name        = 'متابعة يومية'
-        verbose_name_plural = 'المتابعات اليومية'
+        verbose_name        = _('متابعة يومية')
+        verbose_name_plural = _('المتابعات اليومية')
         ordering            = ['-date']
         unique_together     = ['hall', 'date']
 
@@ -55,16 +56,16 @@ class FollowUpMedia(models.Model):
     KIND_AUDIO      = 'audio'
     KIND_RECITATION = 'recitation'
     KIND_CHOICES = [
-        (KIND_YOUTUBE, 'فيديو يوتيوب'),
-        (KIND_IMAGE, 'صورة'),
-        (KIND_AUDIO, 'مقطع صوتي'),
-        (KIND_RECITATION, 'تلاوة للحفظ'),
+        (KIND_YOUTUBE, _('فيديو يوتيوب')),
+        (KIND_IMAGE, _('صورة')),
+        (KIND_AUDIO, _('مقطع صوتي')),
+        (KIND_RECITATION, _('تلاوة للحفظ')),
     ]
 
-    followup = models.ForeignKey(DailyFollowUp, on_delete=models.CASCADE, related_name='media', verbose_name='المتابعة')
-    kind     = models.CharField(max_length=12, choices=KIND_CHOICES, verbose_name='النوع')
-    url      = models.URLField(max_length=500, blank=True, verbose_name='الرابط')
-    title    = models.CharField(max_length=150, blank=True, verbose_name='العنوان')
+    followup = models.ForeignKey(DailyFollowUp, on_delete=models.CASCADE, related_name='media', verbose_name=_('المتابعة'))
+    kind     = models.CharField(max_length=12, choices=KIND_CHOICES, verbose_name=_('النوع'))
+    url      = models.URLField(max_length=500, blank=True, verbose_name=_('الرابط'))
+    title    = models.CharField(max_length=150, blank=True, verbose_name=_('العنوان'))
     # للتلاوة: رقم السورة والآيات والقارئ
     surah_number = models.PositiveSmallIntegerField(null=True, blank=True)
     ayah_from    = models.PositiveSmallIntegerField(null=True, blank=True)
@@ -74,8 +75,8 @@ class FollowUpMedia(models.Model):
 
     class Meta:
         ordering = ['order', 'pk']
-        verbose_name = 'وسيط متابعة'
-        verbose_name_plural = 'وسائط المتابعات'
+        verbose_name = _('وسيط متابعة')
+        verbose_name_plural = _('وسائط المتابعات')
 
     # —— للعرض ——
     @property
@@ -116,45 +117,45 @@ class StudentEvaluation(models.Model):
     RATING_WEAK      = 'weak'
 
     RATING_CHOICES = [
-        (RATING_EXCELLENT, '⭐ ممتاز'),
-        (RATING_GOOD,      '✅ جيد'),
-        (RATING_AVERAGE,   '➖ متوسط'),
-        (RATING_WEAK,      '⚠️ يحتاج متابعة'),
+        (RATING_EXCELLENT, _('⭐ ممتاز')),
+        (RATING_GOOD,      _('✅ جيد')),
+        (RATING_AVERAGE,   _('➖ متوسط')),
+        (RATING_WEAK,      _('⚠️ يحتاج متابعة')),
     ]
 
     student             = models.ForeignKey(
                               Student,
                               on_delete=models.CASCADE,
                               related_name='evaluations',
-                              verbose_name='الطالب'
+                              verbose_name=_('الطالب')
                           )
-    date                = models.DateField(default=timezone.now, verbose_name='التاريخ')
+    date                = models.DateField(default=timezone.now, verbose_name=_('التاريخ'))
 
     # تقييم الحفظ
     memorization_rating = models.CharField(
                               max_length=15,
                               choices=RATING_CHOICES,
-                              verbose_name='تقييم الحفظ'
+                              verbose_name=_('تقييم الحفظ')
                           )
-    memorization_notes  = models.TextField(blank=True, verbose_name='ملاحظات الحفظ')
+    memorization_notes  = models.TextField(blank=True, verbose_name=_('ملاحظات الحفظ'))
 
     # السلوك والالتزام
     behavior_rating     = models.CharField(
                               max_length=15,
                               choices=RATING_CHOICES,
-                              verbose_name='تقييم السلوك'
+                              verbose_name=_('تقييم السلوك')
                           )
     commitment_rating   = models.CharField(
                               max_length=15,
                               choices=RATING_CHOICES,
-                              verbose_name='تقييم الالتزام'
+                              verbose_name=_('تقييم الالتزام')
                           )
-    behavior_notes      = models.TextField(blank=True, verbose_name='ملاحظات السلوك')
+    behavior_notes      = models.TextField(blank=True, verbose_name=_('ملاحظات السلوك'))
 
     # تمييز الطالب
-    is_distinguished    = models.BooleanField(default=False, verbose_name='متميز')
-    needs_attention     = models.BooleanField(default=False, verbose_name='يحتاج متابعة')
-    general_notes       = models.TextField(blank=True, verbose_name='ملاحظات عامة لولي الأمر')
+    is_distinguished    = models.BooleanField(default=False, verbose_name=_('متميز'))
+    needs_attention     = models.BooleanField(default=False, verbose_name=_('يحتاج متابعة'))
+    general_notes       = models.TextField(blank=True, verbose_name=_('ملاحظات عامة لولي الأمر'))
 
     teacher             = models.ForeignKey(
                               User,
@@ -162,7 +163,7 @@ class StudentEvaluation(models.Model):
                               null=True,
                               related_name='evaluations_given',
                               limit_choices_to={'role__in': ['teacher', 'general_supervisor', 'general_manager']},
-                              verbose_name='المعلم'
+                              verbose_name=_('المعلم')
                           )
     created_at          = models.DateTimeField(auto_now_add=True)
     updated_at          = models.DateTimeField(auto_now=True)
@@ -171,7 +172,7 @@ class StudentEvaluation(models.Model):
         return f"تقييم {self.student.get_full_name()} | {self.date}"
 
     class Meta:
-        verbose_name        = 'تقييم طالب'
-        verbose_name_plural = 'تقييمات الطلاب'
+        verbose_name        = _('تقييم طالب')
+        verbose_name_plural = _('تقييمات الطلاب')
         ordering            = ['-date']
         unique_together     = ['student', 'date']
