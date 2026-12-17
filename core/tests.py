@@ -679,3 +679,20 @@ class RepeatedNameTests(BaseData):
         kid.refresh_from_db(); dad.refresh_from_db()
         self.assertEqual(kid.last_name, 'أدهم عمرو محمد طوسون')
         self.assertEqual(dad.first_name, 'أدهم')
+
+    def test_fix_command_handles_child_registered_twice(self):
+        import os, tempfile
+        from django.core.management import call_command
+        right = Student.objects.create(first_name='معاذ', last_name='حسن محمود', parent=self.parent,
+                                       date_of_birth=years_ago(9), hall=self.hall, status=Student.STATUS_ACTIVE)
+        twin = Student.objects.create(first_name='معاذ', last_name='معاذ حسن محمود', parent=self.parent,
+                                      date_of_birth=years_ago(9), hall=self.hall, status=Student.STATUS_ACTIVE)
+        report = os.path.join(tempfile.mkdtemp(), 'names.xlsx')
+        call_command('fix_repeated_names', report=report, stdout=open(os.devnull, 'w'))   # كان بيقع هنا
+        right.refresh_from_db(); twin.refresh_from_db()
+        self.assertEqual(right.status, Student.STATUS_ACTIVE)
+        self.assertEqual((twin.status, twin.removal_reason, twin.hall), (Student.STATUS_WITHDRAWN, 'duplicate', None))
+        self.assertEqual(twin.last_hall, self.hall)
+        call_command('fix_repeated_names', undo=report, stdout=open(os.devnull, 'w'))
+        twin.refresh_from_db()
+        self.assertEqual((twin.status, twin.hall, twin.last_name), (Student.STATUS_ACTIVE, self.hall, 'معاذ حسن محمود'))
