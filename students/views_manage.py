@@ -90,10 +90,11 @@ class StudentDeleteView(GeneralManagerRequiredMixin, View):
 
 
 class DuplicatesView(GeneralSupervisorRequiredMixin, View):
-    """التسجيلات المكررة: طلاب بنفس الاسم وتاريخ الميلاد، وأولياء أمور بنفس الاسم"""
+    """التسجيلات المكررة: طلاب بنفس الاسم وتاريخ الميلاد، وأولياء أمور بنفس الاسم — مع أدوات جماعية"""
     template_name = 'students/duplicates.html'
 
     def get(self, request):
+        from .dedupe import activity, best_keeper
         students = (Student.objects.exclude(status=Student.STATUS_WITHDRAWN)
                     .select_related('parent', 'hall').order_by('registration_date', 'pk'))
         if request.user.is_general_supervisor:
@@ -103,52 +104,129 @@ class DuplicatesView(GeneralSupervisorRequiredMixin, View):
         by_key = defaultdict(list)
         for s in students:
             by_key[(normalize_ar_name(s.get_full_name()), s.date_of_birth)].append(s)
-        student_groups = sorted((g for g in by_key.values() if len(g) > 1),
-                                key=lambda g: g[0].get_full_name())
+        student_groups = []
+        for g in sorted((g for g in by_key.values() if len(g) > 1), key=lambda g: g[0].get_full_name()):
+            for s in g:
+                s.act = activity(s)
+            keeper = best_keeper(g)
+            student_groups.append({
+                'items': g, 'keeper': keeper,
+                'same_parent': len({s.parent_id for s in g}) == 1,
+            })
 
-        parents = User.objects.filter(role=User.ROLE_PARENT).order_by('date_joined', 'pk').prefetch_related('children')
+        # الحسابات المعطّلة (اللي اتدمجت قبل كده) ما تتحسبش تكرار
+        parents = (User.objects.filter(role=User.ROLE_PARENT, is_active=True)
+                   .order_by('date_joined', 'pk').prefetch_related('children'))
         by_name = defaultdict(list)
         for p in parents:
             full = p.get_full_name().strip()
             if full:
                 by_name[normalize_ar_name(full)].append(p)
-        parent_groups = sorted((g for g in by_name.values() if len(g) > 1),
-                               key=lambda g: g[0].get_full_name())
+        parent_groups = []
+        for g in sorted((g for g in by_name.values() if len(g) > 1), key=lambda g: g[0].get_full_name()):
+            phones = {p.phone for p in g if p.phone}
+            # الأولى بالبقاء: النشط اللي عليه رقم وأبناء أكتر، ثم الأقدم
+            keeper = max(g, key=lambda p: (bool(p.phone), len(p.children.all()), -p.pk))
+            parent_groups.append({
+                'items': g, 'keeper': keeper,
+                'phones_differ': len(phones) > 1,   # غالباً أشخاص مختلفين بنفس الاسم
+            })
 
         return render(request, self.template_name, {
             'student_groups': student_groups,
             'parent_groups': parent_groups,
             'can_merge': request.user.is_general_manager,
+            'safe_parent_groups': sum(1 for g in parent_groups if not g['phones_differ']),
         })
+
+
+def _bulk_groups(request, prefix):
+    """يقرأ المجموعات المحددة: [(keep_pk, [drop_pk, …]), …] من g=<i>, <prefix>keep-<i>, <prefix>drop-<i>"""
+    out = []
+    for i in request.POST.getlist(f'{prefix}g'):
+        keep = request.POST.get(f'{prefix}keep-{i}')
+        drops = [d for d in request.POST.getlist(f'{prefix}drop-{i}') if d and d != keep]
+        if keep and drops:
+            out.append((int(keep), [int(d) for d in drops]))
+    return out
+
+
+class BulkStudentDuplicatesView(GeneralSupervisorRequiredMixin, View):
+    """تنفيذ جماعي على الطلاب المكررين: دمج / شطب / حذف نهائي"""
+
+    def post(self, request):
+        from .dedupe import merge_students, remove_duplicate
+        action = request.POST.get('action')
+        if action not in ('merge', 'remove', 'delete'):
+            messages.error(request, 'اختر الإجراء')
+            return redirect('students:duplicates')
+        if action == 'delete' and not request.user.is_general_manager:
+            messages.error(request, '❌ الحذف النهائي للمدير العام فقط')
+            return redirect('students:duplicates')
+        groups = _bulk_groups(request, 's')
+        done = moved = skipped = 0
+        with transaction.atomic():
+            for keep_pk, drop_pks in groups:
+                keep = Student.objects.filter(pk=keep_pk).first()
+                if keep is None or not can_manage(request.user, keep):
+                    skipped += len(drop_pks)
+                    continue
+                for drop in Student.objects.filter(pk__in=drop_pks):
+                    if not can_manage(request.user, drop):
+                        skipped += 1
+                        continue
+                    if action == 'remove':
+                        remove_duplicate(drop)
+                    else:
+                        moved += merge_students(keep, drop, hard_delete=(action == 'delete'))
+                    done += 1
+        if not groups:
+            messages.warning(request, 'لم تحدد أي مجموعة')
+        else:
+            verb = {'merge': 'دُمج', 'remove': 'شُطب من الكشوف', 'delete': 'حُذف نهائياً بعد نقل بياناته'}[action]
+            msg = f'✅ {verb}: {done} تسجيل مكرر في {len(groups)} مجموعة'
+            if moved:
+                msg += f' — نُقل {moved} سجل (حضور/تقييم/شهادة)'
+            if skipped:
+                msg += f' — تُخطّي {skipped} لعدم الصلاحية'
+            messages.success(request, msg)
+        return redirect('students:duplicates')
+
+
+class BulkMergeParentsView(GeneralManagerRequiredMixin, View):
+    """دمج جماعي لحسابات أولياء الأمور المكررة"""
+
+    def post(self, request):
+        from .dedupe import merge_parents
+        groups = _bulk_groups(request, 'p')
+        accounts = moved = merged = 0
+        with transaction.atomic():
+            for keep_pk, drop_pks in groups:
+                keep = User.objects.filter(pk=keep_pk, role=User.ROLE_PARENT).first()
+                if keep is None:
+                    continue
+                for drop in User.objects.filter(pk__in=drop_pks, role=User.ROLE_PARENT):
+                    m, d = merge_parents(keep, drop)
+                    moved, merged, accounts = moved + m, merged + d, accounts + 1
+        if not groups:
+            messages.warning(request, 'لم تحدد أي مجموعة')
+        else:
+            messages.success(request, f'✅ دُمج {accounts} حساب في {len(groups)} مجموعة — نُقل {moved} ابن، '
+                                      f'ودُمج {merged} طفل كان متسجّل عند الحسابين')
+        return redirect('students:duplicates')
 
 
 class MergeParentsView(GeneralManagerRequiredMixin, View):
     """دمج حسابي ولي أمر مكررين: تُنقل الأبناء للحساب المُبقى عليه ويُعطَّل الآخر"""
     def post(self, request):
+        from .dedupe import merge_parents
         keep = get_object_or_404(User, pk=request.POST.get('keep'), role=User.ROLE_PARENT)
         drop = get_object_or_404(User, pk=request.POST.get('drop'), role=User.ROLE_PARENT)
         if keep.pk == drop.pk:
             messages.error(request, 'اختر حسابين مختلفين')
             return redirect('students:duplicates')
-        moved = removed = 0
-        with transaction.atomic():
-            existing = {normalize_ar_name(c.get_full_name()) for c in keep.children.all()}
-            for child in drop.children.all():
-                if normalize_ar_name(child.get_full_name()) in existing:
-                    # نفس الطفل مسجل في الحسابين: نحذف النسخة المكررة
-                    child.delete()
-                    removed += 1
-                else:
-                    child.parent = keep
-                    child.save()
-                    moved += 1
-            drop.is_active = False
-            if drop.phone and not keep.phone:
-                keep.phone, drop.phone = drop.phone, None
-                drop.save(); keep.save()
-            else:
-                drop.save()
-        messages.success(request, f'✅ تم الدمج في حساب «{keep.get_full_name()}» — نُقل {moved} وحُذف {removed} مكرر، '
+        moved, merged = merge_parents(keep, drop)
+        messages.success(request, f'✅ تم الدمج في حساب «{keep.get_full_name()}» — نُقل {moved} ودُمج {merged} مكرر، '
                                   f'وعُطِّل الحساب الآخر ({drop.username})')
         return redirect('students:duplicates')
 

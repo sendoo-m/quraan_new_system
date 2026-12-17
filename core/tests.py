@@ -430,6 +430,71 @@ class RegistrationRulesTests(BaseData):
         self.assertTrue(self.parent.children.filter(first_name='مريم').exists())
 
 
+class DuplicatesBulkTests(BaseData):
+    def _twins(self, parent2=None):
+        a = Student.objects.create(first_name='يوسف', last_name='خالد علي', parent=self.parent,
+                                   date_of_birth=years_ago(8), hall=self.hall, status=Student.STATUS_ACTIVE)
+        b = Student.objects.create(first_name='يوسف', last_name='خالد على', parent=parent2 or self.parent,
+                                   date_of_birth=a.date_of_birth, hall=self.hall, status=Student.STATUS_ACTIVE)
+        return a, b
+
+    def test_page_lists_groups_with_suggested_keeper(self):
+        a, b = self._twins()
+        StudentAttendance.objects.create(student=b, hall=self.hall, date=date(2026, 7, 1), status='present')
+        self.client.force_login(self.manager)
+        r = self.client.get(reverse('students:duplicates'))
+        self.assertEqual(r.status_code, 200)
+        g = r.context['student_groups'][0]
+        self.assertEqual(g['keeper'], b)          # الأكثر بيانات
+        self.assertTrue(g['same_parent'])
+
+    def test_bulk_merge_moves_data_and_removes_copy(self):
+        a, b = self._twins()
+        StudentAttendance.objects.create(student=a, hall=self.hall, date=date(2026, 7, 1), status='present')
+        StudentAttendance.objects.create(student=b, hall=self.hall, date=date(2026, 7, 1), status='absent')  # تعارض
+        StudentAttendance.objects.create(student=b, hall=self.hall, date=date(2026, 7, 2), status='present')
+        b.memorized_surahs.add(*Surah.objects.filter(juz=30)[:3])
+        self.client.force_login(self.manager)
+        r = self.client.post(reverse('students:duplicates_bulk_students'),
+                             {'action': 'merge', 'sg': ['1'], 'skeep-1': a.pk, 'sdrop-1': [a.pk, b.pk]})
+        self.assertEqual(r.status_code, 302)
+        a.refresh_from_db(); b.refresh_from_db()
+        self.assertEqual(a.attendances.count(), 2)                       # 2 يوليو اتنقل، و1 يوليو فضل الأصلي
+        self.assertEqual(a.attendances.get(date=date(2026, 7, 1)).status, 'present')
+        self.assertEqual(a.memorized_surahs.count(), 3)
+        self.assertEqual((b.status, b.removal_reason), (Student.STATUS_WITHDRAWN, 'duplicate'))
+        self.assertEqual(a.status, Student.STATUS_ACTIVE)
+
+    def test_unselected_groups_untouched_and_delete_is_manager_only(self):
+        a, b = self._twins()
+        self.client.force_login(self.manager)
+        self.client.post(reverse('students:duplicates_bulk_students'),
+                         {'action': 'remove', 'skeep-1': a.pk, 'sdrop-1': [b.pk]})   # المجموعة مش متحددة
+        b.refresh_from_db()
+        self.assertEqual(b.status, Student.STATUS_ACTIVE)
+        self.client.force_login(self.gs1)
+        self.client.post(reverse('students:duplicates_bulk_students'),
+                         {'action': 'delete', 'sg': ['1'], 'skeep-1': a.pk, 'sdrop-1': [b.pk]})
+        self.assertTrue(Student.objects.filter(pk=b.pk).exists())
+
+    def test_bulk_merge_parents_merges_shared_child(self):
+        p2 = make_user('dad2', User.ROLE_PARENT, phone='', last_name='')
+        p2.first_name = self.parent.first_name; p2.save()
+        a, b = self._twins(parent2=p2)
+        Student.objects.create(first_name='مريم', last_name='س', parent=p2, date_of_birth=years_ago(6))
+        StudentAttendance.objects.create(student=b, hall=self.hall, date=date(2026, 7, 3), status='present')
+        self.client.force_login(self.manager)
+        r = self.client.get(reverse('students:duplicates'))
+        self.assertFalse(r.context['parent_groups'][0]['phones_differ'])
+        self.client.post(reverse('students:duplicates_bulk_parents'),
+                         {'pg': ['1'], 'pkeep-1': self.parent.pk, 'pdrop-1': [p2.pk]})
+        p2.refresh_from_db(); b.refresh_from_db()
+        self.assertFalse(p2.is_active)
+        self.assertTrue(self.parent.children.filter(first_name='مريم').exists())
+        self.assertEqual(b.status, Student.STATUS_WITHDRAWN)               # يوسف اتدمج مش اتمسح
+        self.assertEqual(a.attendances.count(), 1)
+
+
 class FollowUpMediaTests(BaseData):
     """وسائط المتابعة: روابط فقط (يوتيوب/درايف/Cloudinary) وتلاوات — لا رفع على سيرفر الموقع."""
 

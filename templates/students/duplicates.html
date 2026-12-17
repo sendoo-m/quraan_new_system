@@ -3,71 +3,325 @@
 {% block page_title %}التسجيلات المكررة{% endblock %}
 {% block content %}
 <style>
-.dup-card{background:#fff;border:1px solid #e2e8f0;border-radius:18px;margin-bottom:16px;overflow:hidden}
-.dup-head{padding:12px 18px;background:#fffbeb;border-bottom:1px solid #fde68a;font-weight:800;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.dup-row{display:flex;gap:12px;align-items:center;padding:12px 18px;border-bottom:1px solid #f1f5f9;flex-wrap:wrap}
+.dup-tools{position:sticky;top:64px;z-index:20;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:12px 14px;margin-bottom:14px;box-shadow:0 6px 18px rgba(15,23,42,.06)}
+.dup-tools .row1,.dup-tools .row2{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.dup-tools .row2{margin-top:10px;padding-top:10px;border-top:1px dashed #e2e8f0}
+.dup-tools .search{flex:1;min-width:200px;max-width:340px}
+.dup-tools .count{font-weight:800;color:#0f766e;white-space:nowrap}
+.dup-tools .sep{width:1px;height:26px;background:#e2e8f0;margin:0 4px}
+.chip-f{border:1px solid #cbd5e1;background:#fff;border-radius:999px;padding:4px 12px;font-size:.85rem;font-weight:700;color:#475569}
+.chip-f.on{background:#0f766e;border-color:#0f766e;color:#fff}
+.dup-card{background:#fff;border:1px solid #e2e8f0;border-radius:18px;margin-bottom:12px;overflow:hidden;transition:.15s}
+.dup-card.sel{border-color:#14b8a6;box-shadow:0 0 0 3px rgba(20,184,166,.15)}
+.dup-card.warn .dup-head{background:#fef2f2;border-bottom-color:#fecaca}
+.dup-head{padding:10px 16px;background:#fffbeb;border-bottom:1px solid #fde68a;font-weight:800;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.dup-head .form-check-input{width:1.3em;height:1.3em;margin:0;cursor:pointer}
+.dup-head .one{margin-inline-start:auto}
+.dup-row{display:flex;gap:12px;align-items:center;padding:10px 16px;border-bottom:1px solid #f1f5f9;flex-wrap:wrap}
 .dup-row:last-child{border-bottom:0}
+.dup-row.is-keep{background:#f0fdfa}
+.dup-row.is-drop{background:#fff7f7}
 .dup-row .info{flex:1;min-width:220px}
-.dup-row .meta{font-size:.82rem;color:#64748b;display:flex;gap:12px;flex-wrap:wrap}
-.keep-tag{background:#ecfdf5;color:#047857;border-radius:999px;padding:2px 10px;font-size:.75rem;font-weight:800}
+.dup-row .meta{font-size:.8rem;color:#64748b;display:flex;gap:10px;flex-wrap:wrap}
+.pick{display:flex;gap:6px;align-items:center}
+.pick label{border:1px solid #cbd5e1;border-radius:999px;padding:3px 10px;font-size:.78rem;font-weight:800;cursor:pointer;user-select:none;white-space:nowrap}
+.pick input{display:none}
+.pick input.k:checked+label{background:#10b981;border-color:#10b981;color:#fff}
+.pick input.d:checked+label{background:#ef4444;border-color:#ef4444;color:#fff}
+.pick input:disabled+label{opacity:.35;cursor:default}
+.act{display:flex;gap:4px;flex-wrap:wrap}
+.act span{background:#f1f5f9;border-radius:8px;padding:1px 7px;font-size:.74rem;color:#334155}
+.act span.z{opacity:.45}
+.warn-tag{background:#fee2e2;color:#b91c1c;border-radius:999px;padding:2px 10px;font-size:.74rem;font-weight:800}
+.ok-tag{background:#ecfdf5;color:#047857;border-radius:999px;padding:2px 10px;font-size:.74rem;font-weight:800}
+.dup-hidden{display:none!important}
 </style>
 
-<div class="alert alert-info d-flex gap-2"><i class="bi bi-info-circle"></i>
-<div>النظام الآن <b>يمنع</b> تسجيل نفس الطالب مرتين (نفس الاسم وتاريخ الميلاد حتى لو اختلفت كتابة الاسم مثل «عبدالله/عبد الله» أو «أحمد/احمد»)، ويمنع إنشاء حساب ثانٍ بنفس رقم الهاتف.
-هذه الصفحة لتنظيف التكرارات القديمة: احذف النسخة الزائدة من الكشوف، أو ادمج حسابي ولي الأمر.</div></div>
+<div class="alert alert-info d-flex gap-2 small"><i class="bi bi-lightbulb"></i>
+<div><b>الأسرع:</b> ابدأ بـ <b>أولياء الأمور</b> (دمج المحدد) — بعدها كتير من الطلاب المكررين بيبقوا عند نفس ولي الأمر.
+ثم في الطلاب اضغط <b>دمج المحدد</b>: بيتنقل الحضور والتقييمات والشهادات والسور للتسجيل اللي اخترته <span class="ok-tag">إبقاء</span>،
+والنسخ <span class="warn-tag">زيادة</span> بتتشطب من الكشوف (تقدر ترجعها من فلتر «المحذوفون»).</div></div>
 
-<h5 class="fw-bold mt-4 mb-3"><i class="bi bi-mortarboard"></i> طلاب مكررون <span class="badge bg-warning text-dark">{{ student_groups|length }}</span></h5>
-{% for group in student_groups %}
-<div class="dup-card">
-  <div class="dup-head"><i class="bi bi-files"></i> {{ group.0.get_full_name }} <span class="text-muted fw-normal">— مواليد {{ group.0.date_of_birth|date:"d/m/Y" }} — {{ group|length }} تسجيلات</span></div>
-  {% for s in group %}
-  <div class="dup-row">
-    <div class="info">
-      <div class="fw-bold">{{ s.get_full_name }} {% if forloop.first %}<span class="keep-tag">الأقدم</span>{% endif %}</div>
-      <div class="meta">
-        <span><i class="bi bi-person"></i> {{ s.parent.get_full_name }} ({{ s.parent.username }})</span>
-        <span dir="ltr"><i class="bi bi-telephone"></i> {{ s.parent.phone|default:"—" }}</span>
-        <span><i class="bi bi-calendar"></i> سُجّل {{ s.registration_date|date:"d/m/Y" }}</span>
-        <span><i class="bi bi-building"></i> {{ s.hall.name|default:s.get_status_display }}</span>
-      </div>
+<ul class="nav nav-pills mb-3 gap-2" role="tablist">
+  <li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tab-students" type="button">
+    <i class="bi bi-mortarboard"></i> طلاب مكررون <span class="badge bg-warning text-dark">{{ student_groups|length }}</span></button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-parents" type="button">
+    <i class="bi bi-people"></i> أولياء أمور بنفس الاسم <span class="badge bg-warning text-dark">{{ parent_groups|length }}</span></button></li>
+</ul>
+
+<div class="tab-content">
+<!-- ═════════════ الطلاب ═════════════ -->
+<div class="tab-pane fade show active" id="tab-students">
+{% if student_groups %}
+<form method="post" action="{% url 'students:duplicates_bulk_students' %}" class="dup-form" data-kind="s" data-unit="تسجيل زيادة">
+  {% csrf_token %}
+  <div class="dup-tools">
+    <div class="row1">
+      <input type="search" class="form-control form-control-sm search" placeholder="ابحث بالاسم أو ولي الأمر أو الهاتف…">
+      <button type="button" class="chip-f on" data-filter="all">الكل</button>
+      <button type="button" class="chip-f" data-filter="same">نفس ولي الأمر</button>
+      <button type="button" class="chip-f" data-filter="diff">أولياء أمور مختلفين</button>
+      <span class="sep"></span>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-sel="all"><i class="bi bi-check2-all"></i> تحديد الكل</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-sel="none"><i class="bi bi-x-lg"></i> إلغاء التحديد</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-sel="invert"><i class="bi bi-arrow-left-right"></i> عكس</button>
+      <span class="sep"></span>
+      <label class="small fw-bold text-muted mb-0">الإبقاء على:</label>
+      <select class="form-select form-select-sm w-auto keep-rule">
+        <option value="data">الأكثر بيانات (مقترح)</option>
+        <option value="hall">اللي في قاعة</option>
+        <option value="oldest">الأقدم تسجيلاً</option>
+        <option value="newest">الأحدث تسجيلاً</option>
+      </select>
     </div>
-    <a href="{% url 'students:detail' s.pk %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-eye"></i> عرض</a>
-    {% if not forloop.first %}
-    <form method="post" action="{% url 'students:remove' s.pk %}">{% csrf_token %}
-      <input type="hidden" name="reason" value="duplicate"><input type="hidden" name="next" value="{{ request.path }}">
-      <button class="btn btn-sm btn-outline-danger"><i class="bi bi-person-x"></i> حذف النسخة المكررة</button></form>
-    {% endif %}
+    <div class="row2">
+      <span class="count">محدد: <b class="n-groups">0</b> مجموعة — <b class="n-drops">0</b> تسجيل زيادة</span>
+      <span class="ms-auto"></span>
+      <button class="btn btn-sm btn-success" name="action" value="merge"
+              data-confirm="دمج {g} مجموعة؟ هيتنقل حضور وتقييمات وشهادات {d} تسجيل زيادة للتسجيل المُبقى عليه، وبعدين يتشطبوا من الكشوف.">
+        <i class="bi bi-intersect"></i> دمج المحدد</button>
+      <button class="btn btn-sm btn-outline-warning" name="action" value="remove"
+              data-confirm="شطب {d} تسجيل زيادة من الكشوف بدون نقل بياناتهم؟ (يرجعوا من فلتر «المحذوفون»)">
+        <i class="bi bi-person-x"></i> شطب الزيادة فقط</button>
+      {% if can_merge %}
+      <button class="btn btn-sm btn-outline-danger" name="action" value="delete"
+              data-confirm="حذف نهائي لـ {d} تسجيل بعد نقل بياناتهم للتسجيل المُبقى عليه؟ لا يمكن التراجع.">
+        <i class="bi bi-trash3"></i> دمج وحذف نهائي</button>
+      {% endif %}
+    </div>
   </div>
-  {% endfor %}
-</div>
-{% empty %}
+
+  {% for g in student_groups %}{% with i=forloop.counter %}
+  <div class="dup-card" data-group="{{ i }}" data-same="{{ g.same_parent|yesno:'1,0' }}">
+    <div class="dup-head">
+      <input class="form-check-input gsel" type="checkbox" name="sg" value="{{ i }}" checked title="تحديد المجموعة">
+      <i class="bi bi-files"></i> {{ g.items.0.get_full_name }}
+      <span class="text-muted fw-normal small">مواليد {{ g.items.0.date_of_birth|date:"d/m/Y" }} — {{ g.items|length }} تسجيلات</span>
+      {% if not g.same_parent %}<span class="warn-tag">أولياء أمور مختلفين</span>{% endif %}
+      <button class="btn btn-sm btn-outline-success one" type="button" data-one="merge"><i class="bi bi-intersect"></i> دمج دي بس</button>
+    </div>
+    {% for s in g.items %}
+    <div class="dup-row" data-pk="{{ s.pk }}" data-act="{{ s.act.total }}" data-date="{{ s.registration_date|date:'U' }}" data-inhall="{% if s.hall_id %}1{% else %}0{% endif %}">
+      <div class="pick">
+        <input class="k" type="radio" id="sk{{ s.pk }}" name="skeep-{{ i }}" value="{{ s.pk }}" {% if s.pk == g.keeper.pk %}checked{% endif %}>
+        <label for="sk{{ s.pk }}">إبقاء</label>
+        <input class="d" type="checkbox" id="sd{{ s.pk }}" name="sdrop-{{ i }}" value="{{ s.pk }}" {% if s.pk != g.keeper.pk %}checked{% endif %}>
+        <label for="sd{{ s.pk }}">زيادة</label>
+      </div>
+      <div class="info">
+        <div class="fw-bold">{{ s.get_full_name }} <span class="text-muted small">#{{ s.pk }}</span></div>
+        <div class="meta">
+          <span><i class="bi bi-person"></i> {{ s.parent.get_full_name|default:s.parent.username }}</span>
+          <span dir="ltr"><i class="bi bi-telephone"></i> {{ s.parent.phone|default:"—" }}</span>
+          <span><i class="bi bi-calendar"></i> سُجّل {{ s.registration_date|date:"d/m/Y" }}</span>
+          <span><i class="bi bi-building"></i> {{ s.hall.name|default:s.get_status_display }}</span>
+        </div>
+      </div>
+      <div class="act" title="البيانات المرتبطة">
+        <span class="{% if not s.act.attendances %}z{% endif %}">حضور {{ s.act.attendances|default:0 }}</span>
+        <span class="{% if not s.act.evaluations %}z{% endif %}">تقييم {{ s.act.evaluations|default:0 }}</span>
+        <span class="{% if not s.act.certificates %}z{% endif %}">شهادة {{ s.act.certificates|default:0 }}</span>
+        <span class="{% if not s.act.surahs %}z{% endif %}">سور {{ s.act.surahs }}</span>
+      </div>
+      <a href="{% url 'students:detail' s.pk %}" class="btn btn-sm btn-light" target="_blank" title="عرض"><i class="bi bi-eye"></i></a>
+    </div>
+    {% endfor %}
+  </div>
+  {% endwith %}{% endfor %}
+  <p class="text-muted small no-results dup-hidden">لا توجد نتائج للبحث.</p>
+</form>
+{% else %}
 <p class="text-muted">✅ لا يوجد طلاب مكررون.</p>
-{% endfor %}
+{% endif %}
+</div>
 
-<h5 class="fw-bold mt-5 mb-3"><i class="bi bi-people"></i> أولياء أمور بنفس الاسم <span class="badge bg-warning text-dark">{{ parent_groups|length }}</span></h5>
-<p class="small text-muted">قد يكونون أشخاصاً مختلفين بنفس الاسم — راجع الهاتف والأبناء قبل الدمج.</p>
-{% for group in parent_groups %}
-<div class="dup-card">
-  <div class="dup-head"><i class="bi bi-person-lines-fill"></i> {{ group.0.get_full_name }} <span class="text-muted fw-normal">— {{ group|length }} حسابات</span></div>
-  {% for p in group %}
-  <div class="dup-row">
-    <div class="info">
-      <div class="fw-bold">{{ p.username }} {% if not p.is_active %}<span class="badge bg-secondary">معطّل</span>{% endif %}</div>
-      <div class="meta">
-        <span dir="ltr"><i class="bi bi-telephone"></i> {{ p.phone|default:"—" }}</span>
-        <span><i class="bi bi-calendar"></i> {{ p.date_joined|date:"d/m/Y" }}</span>
-        <span><i class="bi bi-people"></i> الأبناء: {% for c in p.children.all %}{{ c.first_name }}{% if not forloop.last %}، {% endif %}{% empty %}لا يوجد{% endfor %}</span>
+<!-- ═════════════ أولياء الأمور ═════════════ -->
+<div class="tab-pane fade" id="tab-parents">
+{% if parent_groups %}
+<form method="post" action="{% url 'students:duplicates_bulk_parents' %}" class="dup-form" data-kind="p" data-unit="حساب يندمج">
+  {% csrf_token %}
+  <div class="dup-tools">
+    <div class="row1">
+      <input type="search" class="form-control form-control-sm search" placeholder="ابحث بالاسم أو الهاتف أو اسم المستخدم…">
+      <button type="button" class="chip-f on" data-filter="all">الكل</button>
+      <button type="button" class="chip-f" data-filter="same">نفس الرقم / بدون رقم ({{ safe_parent_groups }})</button>
+      <button type="button" class="chip-f" data-filter="diff">أرقام مختلفة</button>
+      <span class="sep"></span>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-sel="safe"><i class="bi bi-shield-check"></i> تحديد الآمن فقط</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-sel="all"><i class="bi bi-check2-all"></i> تحديد الكل</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-sel="none"><i class="bi bi-x-lg"></i> إلغاء التحديد</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-sel="invert"><i class="bi bi-arrow-left-right"></i> عكس</button>
+    </div>
+    <div class="row2">
+      <span class="count">محدد: <b class="n-groups">0</b> مجموعة — <b class="n-drops">0</b> حساب يندمج</span>
+      <span class="small text-muted">«أرقام مختلفة» غالباً أشخاص مختلفين بنفس الاسم — مش متحددين تلقائياً.</span>
+      <span class="ms-auto"></span>
+      {% if can_merge %}
+      <button class="btn btn-sm btn-success" name="action" value="merge"
+              data-confirm="دمج {d} حساب في {g} مجموعة؟ الأبناء هيتنقلوا للحساب المُبقى عليه والحسابات الزيادة هتتعطل.">
+        <i class="bi bi-intersect"></i> دمج المحدد</button>
+      {% else %}
+      <span class="small text-muted">الدمج للمدير العام فقط</span>
+      {% endif %}
+    </div>
+  </div>
+
+  {% for g in parent_groups %}{% with i=forloop.counter %}
+  <div class="dup-card {% if g.phones_differ %}warn{% endif %}" data-group="{{ i }}" data-same="{{ g.phones_differ|yesno:'0,1' }}">
+    <div class="dup-head">
+      <input class="form-check-input gsel" type="checkbox" name="pg" value="{{ i }}" {% if not g.phones_differ %}checked{% endif %}>
+      <i class="bi bi-person-lines-fill"></i> {{ g.items.0.get_full_name }}
+      <span class="text-muted fw-normal small">{{ g.items|length }} حسابات</span>
+      {% if g.phones_differ %}<span class="warn-tag">أرقام مختلفة — راجع قبل الدمج</span>{% else %}<span class="ok-tag">نفس الرقم أو بدون رقم</span>{% endif %}
+      {% if can_merge %}<button class="btn btn-sm btn-outline-success one" type="button" data-one="merge"><i class="bi bi-intersect"></i> دمج دي بس</button>{% endif %}
+    </div>
+    {% for p in g.items %}
+    <div class="dup-row" data-pk="{{ p.pk }}">
+      <div class="pick">
+        <input class="k" type="radio" id="pk{{ p.pk }}" name="pkeep-{{ i }}" value="{{ p.pk }}" {% if p.pk == g.keeper.pk %}checked{% endif %}>
+        <label for="pk{{ p.pk }}">إبقاء</label>
+        <input class="d" type="checkbox" id="pd{{ p.pk }}" name="pdrop-{{ i }}" value="{{ p.pk }}" {% if p.pk != g.keeper.pk and p.is_active %}checked{% endif %}>
+        <label for="pd{{ p.pk }}">دمج</label>
+      </div>
+      <div class="info">
+        <div class="fw-bold">{{ p.username }} {% if not p.is_active %}<span class="badge bg-secondary">معطّل</span>{% endif %}</div>
+        <div class="meta">
+          <span dir="ltr"><i class="bi bi-telephone"></i> {{ p.phone|default:"—" }}</span>
+          <span><i class="bi bi-calendar"></i> {{ p.date_joined|date:"d/m/Y" }}</span>
+          <span><i class="bi bi-people"></i> الأبناء: {% for c in p.children.all %}{{ c.first_name }}{% if not forloop.last %}، {% endif %}{% empty %}لا يوجد{% endfor %}</span>
+        </div>
       </div>
     </div>
-    {% if can_merge and not forloop.first and p.is_active %}
-    <form method="post" action="{% url 'students:merge_parents' %}" onsubmit="return confirm('دمج هذا الحساب في حساب {{ group.0.username }}؟ سيُعطَّل هذا الحساب وتُنقل أبناؤه')">{% csrf_token %}
-      <input type="hidden" name="keep" value="{{ group.0.pk }}"><input type="hidden" name="drop" value="{{ p.pk }}">
-      <button class="btn btn-sm btn-outline-primary"><i class="bi bi-intersect"></i> دمج في {{ group.0.username }}</button></form>
-    {% endif %}
+    {% endfor %}
   </div>
-  {% endfor %}
-</div>
-{% empty %}
+  {% endwith %}{% endfor %}
+  <p class="text-muted small no-results dup-hidden">لا توجد نتائج للبحث.</p>
+</form>
+{% else %}
 <p class="text-muted">✅ لا يوجد أولياء أمور مكررون.</p>
-{% endfor %}
+{% endif %}
+</div>
+</div>
+
+<script>
+(function () {
+  document.querySelectorAll('.dup-form').forEach(function (form) {
+    var kind = form.dataset.kind;
+    var cards = Array.prototype.slice.call(form.querySelectorAll('.dup-card'));
+    var filter = 'all';
+
+    function syncCard(card) {
+      var keep = card.querySelector('input.k:checked'), sel = card.querySelector('.gsel').checked;
+      card.querySelectorAll('.dup-row').forEach(function (row) {
+        var k = row.querySelector('input.k'), d = row.querySelector('input.d');
+        var isKeep = keep && k === keep;
+        if (isKeep) d.checked = false;
+        d.disabled = isKeep;
+        row.classList.toggle('is-keep', isKeep);
+        row.classList.toggle('is-drop', sel && !isKeep && d.checked);
+      });
+      card.classList.toggle('sel', card.querySelector('.gsel').checked);
+    }
+    function updateCount() {
+      var g = 0, d = 0;
+      cards.forEach(function (c) {
+        if (!c.querySelector('.gsel').checked) return;
+        var n = c.querySelectorAll('input.d:checked').length;
+        if (n) { g++; d += n; }
+      });
+      form.querySelector('.n-groups').textContent = g;
+      form.querySelector('.n-drops').textContent = d;
+      form.querySelectorAll('button[name=action]').forEach(function (b) { b.disabled = d === 0; });
+      return { g: g, d: d };
+    }
+    function visible(c) { return !c.classList.contains('dup-hidden'); }
+    function applyFilter() {
+      var q = (form.querySelector('.search').value || '').trim().toLowerCase(), shown = 0;
+      cards.forEach(function (c) {
+        var okF = filter === 'all' || (filter === 'same' ? c.dataset.same === '1' : c.dataset.same === '0');
+        var okQ = !q || c.textContent.toLowerCase().indexOf(q) !== -1;
+        var show = okF && okQ;
+        c.classList.toggle('dup-hidden', !show);
+        if (!show) { c.querySelector('.gsel').checked = false; syncCard(c); }  // المخفي ما يتنفذش عليه
+        if (show) shown++;
+      });
+      form.querySelector('.no-results').classList.toggle('dup-hidden', shown > 0);
+      updateCount();
+    }
+
+    cards.forEach(function (c) {
+      syncCard(c);
+      c.addEventListener('change', function (e) {
+        if (e.target.matches('input.k')) {  // اختيار تسجيل للإبقاء = الباقي زيادة
+          c.querySelectorAll('input.d').forEach(function (d) { d.checked = true; });
+          c.querySelector('.gsel').checked = true;
+        }
+        if (e.target.matches('input.d') && e.target.checked) c.querySelector('.gsel').checked = true;
+        syncCard(c); updateCount();
+      });
+      var one = c.querySelector('[data-one]');
+      if (one) one.addEventListener('click', function () {
+        cards.forEach(function (o) { o.querySelector('.gsel').checked = (o === c); syncCard(o); });
+        var n = updateCount();
+        if (!n.d) { alert('اختار تسجيل «زيادة» واحد على الأقل'); return; }
+        if (!confirm('دمج المجموعة دي؟')) return;
+        var h = document.createElement('input'); h.type = 'hidden'; h.name = 'action'; h.value = one.dataset.one;
+        form.appendChild(h); form.submit();
+      });
+    });
+
+    form.querySelectorAll('[data-sel]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        cards.filter(visible).forEach(function (c) {
+          var cb = c.querySelector('.gsel');
+          cb.checked = b.dataset.sel === 'all' ? true : b.dataset.sel === 'none' ? false
+                     : b.dataset.sel === 'safe' ? c.dataset.same === '1' : !cb.checked;
+          syncCard(c);
+        });
+        updateCount();
+      });
+    });
+    form.querySelectorAll('[data-filter]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        filter = b.dataset.filter;
+        form.querySelectorAll('[data-filter]').forEach(function (x) { x.classList.toggle('on', x === b); });
+        applyFilter();
+      });
+    });
+    var t; form.querySelector('.search').addEventListener('input', function () { clearTimeout(t); t = setTimeout(applyFilter, 150); });
+
+    var rule = form.querySelector('.keep-rule');
+    if (rule) rule.addEventListener('change', function () {
+      cards.forEach(function (c) {
+        var rows = Array.prototype.slice.call(c.querySelectorAll('.dup-row')), best = null, score = function (r) {
+          var act = +r.dataset.act, date = +r.dataset.date, pk = +r.dataset.pk, hall = +r.dataset.inhall;
+          switch (rule.value) {
+            case 'hall':   return [hall, act, -date];
+            case 'oldest': return [-date, -pk, 0];
+            case 'newest': return [date, pk, 0];
+            default:       return [act, hall, -date];
+          }
+        };
+        rows.forEach(function (r) {
+          if (!best) { best = r; return; }
+          var a = score(r), b = score(best);
+          for (var i = 0; i < a.length; i++) { if (a[i] !== b[i]) { if (a[i] > b[i]) best = r; break; } }
+        });
+        best.querySelector('input.k').checked = true;
+        c.querySelectorAll('input.d').forEach(function (d) { d.checked = true; });
+        syncCard(c);
+      });
+      updateCount();
+    });
+
+    form.addEventListener('submit', function (e) {
+      var btn = e.submitter, n = updateCount();
+      if (!btn || !btn.dataset.confirm) return;
+      if (!n.d) { e.preventDefault(); return; }
+      if (!confirm(btn.dataset.confirm.replace('{g}', n.g).replace('{d}', n.d))) e.preventDefault();
+    });
+    applyFilter();
+  });
+})();
+</script>
 {% endblock %}
