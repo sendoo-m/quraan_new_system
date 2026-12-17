@@ -122,15 +122,10 @@
             <div><h2>بيانات ولي الأمر</h2><p>سيتم إنشاء حساب لك لمتابعة ابنك (الحضور، التقييمات، المستوى)</p></div>
         </div>
         <div class="row g-3">
-            <div class="col-sm-6 q-field mb-0">
-                <label class="q-label" for="{{ parent_form.first_name.id_for_label }}">الاسم الأول <span class="req">*</span></label>
-                <div class="q-input-wrap"><i class="fa-regular fa-user q-icon"></i>{{ parent_form.first_name }}</div>
-                <div class="q-error">{{ parent_form.first_name.errors }}</div>
-            </div>
-            <div class="col-sm-6 q-field mb-0">
-                <label class="q-label" for="{{ parent_form.last_name.id_for_label }}">باقي الاسم <span class="req">*</span></label>
-                {{ parent_form.last_name }}
-                <div class="q-error">{{ parent_form.last_name.errors }}</div>
+            <div class="col-12 q-field mb-0">
+                <label class="q-label" for="{{ parent_form.full_name.id_for_label }}">اسم ولي الأمر (ثلاثي) <span class="req">*</span></label>
+                <div class="q-input-wrap"><i class="fa-regular fa-user q-icon"></i>{{ parent_form.full_name }}</div>
+                <div class="q-error">{{ parent_form.full_name.errors }}</div>
             </div>
             <div class="col-sm-6 q-field mb-0">
                 <label class="q-label" for="{{ parent_form.phone.id_for_label }}">رقم الموبايل <span class="req">*</span></label>
@@ -169,15 +164,11 @@
             <div><h2>بيانات الطالب</h2><p>يُقبل من {{ min_months_label }} حتى {{ max_age }} سنة{% if ref_date %} — السن يُحسب في {{ ref_date|date:"j F Y" }}{% endif %}</p></div>
         </div>
         <div class="row g-3">
-            <div class="col-sm-6 q-field mb-0">
-                <label class="q-label" for="{{ student_form.first_name.id_for_label }}">اسم الطالب <span class="req">*</span></label>
-                <div class="q-input-wrap"><i class="fa-regular fa-user q-icon"></i>{{ student_form.first_name }}</div>
-                <div class="q-error">{{ student_form.first_name.errors }}</div>
-            </div>
-            <div class="col-sm-6 q-field mb-0">
-                <label class="q-label" for="{{ student_form.last_name.id_for_label }}">باقي الاسم (رباعي) <span class="req">*</span></label>
-                {{ student_form.last_name }}
-                <div class="q-error">{{ student_form.last_name.errors }}</div>
+            <div class="col-12 q-field mb-0">
+                <label class="q-label" for="{{ student_form.full_name.id_for_label }}">اسم الطالب رباعي <span class="req">*</span></label>
+                <div class="q-input-wrap"><i class="fa-regular fa-user q-icon"></i>{{ student_form.full_name }}</div>
+                <div class="q-hint" style="font-size:.8rem;color:#6b7280;margin-top:.25rem">اكتب الاسم مرة واحدة: اسم الطالب ثم الأب ثم الجد ثم العائلة</div>
+                <div class="q-error">{{ student_form.full_name.errors }}</div>
             </div>
             <div class="col-12 q-field mb-0">
                 <label class="q-label">الطالب <span class="req">*</span></label>
@@ -330,11 +321,12 @@
     function validate(i) {
         var ok = true;
         if (i === 0) {
-            ['first_name', 'last_name', 'username', 'phone', 'password', 'password_confirm'].forEach(function (n) {
+            ['full_name', 'username', 'phone', 'password', 'password_confirm'].forEach(function (n) {
                 var el = form.querySelectorAll('[data-panel="0"] [name$="-' + n + '"]')[0];
                 if (!el) return;
                 var v = el.value.trim(), msg = '';
                 if (!v) msg = 'هذا الحقل مطلوب';
+                else if (n === 'full_name' && v.split(/\s+/).length < 2) msg = 'اكتب الاسم ثنائي على الأقل';
                 else if (n === 'phone' && !/^\+?\d{8,15}$/.test(v.replace(/[\s-]/g, ''))) msg = 'رقم الموبايل غير صحيح';
                 else if (n === 'username' && /\s/.test(v)) msg = 'بدون مسافات';
                 else if (n === 'password' && v.length < 6) msg = '6 أحرف على الأقل';
@@ -345,9 +337,10 @@
         }
         if (i === 1) {
             var p = form.querySelector('[data-panel="1"]');
-            ['first_name', 'last_name', 'date_of_birth'].forEach(function (n) {
+            ['full_name', 'date_of_birth'].forEach(function (n) {
                 var el = p.querySelector('[name$="-' + n + '"]'), v = el.value.trim(), msg = '';
                 if (!v) msg = 'هذا الحقل مطلوب';
+                else if (n === 'full_name' && v.split(/\s+/).length < 3) msg = 'اكتب اسم الطالب ثلاثي على الأقل (الاسم والأب والجد)';
                 else if (n === 'date_of_birth') msg = ageError(v);
                 if (!setError(el, msg)) ok = false;
             });
@@ -415,9 +408,9 @@
         var p0 = form.querySelector('[data-panel="0"]'), p1 = form.querySelector('[data-panel="1"]');
         var val = function (root, n) { return root.querySelector('[name$="-' + n + '"]').value.trim(); };
         var set = function (k, v) { form.querySelector('[data-r="' + k + '"]').textContent = v || '—'; };
-        set('parent_name', val(p0, 'first_name') + ' ' + val(p0, 'last_name'));
+        set('parent_name', val(p0, 'full_name'));
         set('phone', val(p0, 'phone')); set('username', val(p0, 'username'));
-        set('student_name', val(p1, 'first_name') + ' ' + val(p1, 'last_name'));
+        set('student_name', val(p1, 'full_name'));
         var am = ageMonths(dob.value); set('age', am === null ? '' : ageText(am));
         set('bus', bus.checked ? 'نعم — ' + $('bus_notes').value : 'لا');
         var names = Array.prototype.map.call(form.querySelectorAll('.sp-chip input:checked'), function (c) { return c.nextElementSibling.textContent; });

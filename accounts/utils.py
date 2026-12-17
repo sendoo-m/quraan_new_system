@@ -37,3 +37,31 @@ PHONE_RE = re.compile(r'^\+?\d{8,15}$')
 
 def is_valid_phone(value):
     return bool(PHONE_RE.match(value or ''))
+
+
+# ── الاسم الكامل: تقسيمه وإزالة تكرار الاسم الأول ───────────────────────────
+_NAME_PREFIXES = {'عبد', 'ابو', 'abd', 'abdel', 'abdul', 'abu', 'abo'}
+
+
+def split_full_name(full):
+    """«أدهم عمرو محمد طوسون» → ('أدهم', 'عمرو محمد طوسون'). «عبد الله محمد …» يبقى «عبد الله» اسماً أول."""
+    words = (full or '').split()
+    if not words:
+        return '', ''
+    n = 2 if len(words) > 2 and normalize_ar_name(words[0]) in _NAME_PREFIXES else 1
+    return ' '.join(words[:n]), ' '.join(words[n:])
+
+
+def strip_repeated_first_name(first, last):
+    """
+    لو باقي الاسم يبدأ بالاسم الأول نفسه (خطأ التسجيل القديم: «أدهم» + «أدهم عمرو محمد طوسون»)
+    يرجّع باقي الاسم بدون التكرار؛ وإلا يرجّعه كما هو. المقارنة تتجاهل الهمزات والمسافات وحالة الحروف.
+    """
+    words = (last or '').split()
+    key = normalize_ar_name(first)
+    if not key:
+        return ' '.join(words)
+    for k in range(1, min(3, len(words) - 1) + 1):
+        if normalize_ar_name(' '.join(words[:k])) == key:
+            return ' '.join(words[k:])
+    return ' '.join(words)
