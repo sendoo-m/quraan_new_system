@@ -23,7 +23,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from accounts.models import User
-from accounts.utils import normalize_phone
+from accounts.utils import normalize_phone, strip_repeated_first_name
 from halls.models import Hall, ScheduleTemplate, Subject
 from quran.models import Surah
 from students.models import AgeGroup, Student
@@ -203,7 +203,8 @@ class Command(BaseCommand):
         statuses = {k for k, _ in Student.STATUS_CHOICES}
         for r in sorted(rows, key=lambda x: x['id']):
             parent = self._user(r.get('ولي الأمر'), User.ROLE_PARENT, phone_of.get(_s(r.get('ولي الأمر')), ''),
-                                full_name=r.get('last_name'))
+                                # اسم ولي الأمر = باقي اسم الابن بدون اسمه هو (الأب والجد والعائلة)
+                                full_name=strip_repeated_first_name(_s(r.get('first_name')), _s(r.get('last_name'))))
             if parent is None:
                 self.notes.append(f'طالب #{r["id"]} {r.get("first_name")}: بدون ولي أمر — تُخطّي.')
                 self.report['طالب متخطّى'] += 1
@@ -214,7 +215,8 @@ class Command(BaseCommand):
             status = _s(r.get('status')) or Student.STATUS_ACTIVE
             if status not in statuses:
                 status = Student.STATUS_ACTIVE
-            first, last = _s(r['first_name']), _s(r.get('last_name'))
+            first = _s(r['first_name'])
+            last = strip_repeated_first_name(first, _s(r.get('last_name')))
             clash = Student.objects.filter(parent=parent, first_name=first, last_name=last).exclude(pk=r['id']).first()
             if clash:  # نفس الطالب مسجّل برقم آخر — حدّث القديم ولا تكرّره
                 self.notes.append(f'طالب #{r["id"]} «{first} {last}» موجود برقم #{clash.pk} — دُمج فيه.')

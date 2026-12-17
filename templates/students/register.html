@@ -29,15 +29,11 @@
             {% endif %}
 
             <div class="row g-3">
-                <div class="col-md-6">
-                    <label class="form-label fw-semibold">{{ form.first_name.label }}</label>
-                    {{ form.first_name }}
-                    <div class="text-danger small mt-1">{{ form.first_name.errors }}</div>
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label fw-semibold">{{ form.last_name.label }}</label>
-                    {{ form.last_name }}
-                    <div class="text-danger small mt-1">{{ form.last_name.errors }}</div>
+                <div class="col-12">
+                    <label class="form-label fw-semibold" for="{{ form.full_name.id_for_label }}">{{ form.full_name.label }}</label>
+                    {{ form.full_name }}
+                    <div class="form-text">اكتب الاسم كاملاً مرة واحدة: اسم الطالب ثم الأب ثم الجد ثم العائلة</div>
+                    <div class="text-danger small mt-1">{{ form.full_name.errors }}</div>
                 </div>
                 <div class="col-md-6">
                     <label class="form-label fw-semibold">النوع</label>

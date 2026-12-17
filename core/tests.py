@@ -133,6 +133,24 @@ class PublicRegisterTests(BaseData):
         self.assertEqual(child.first_name, 'مالك')
         self.assertEqual(child.get_completed_juz_count(), 1)
 
+    def test_single_full_name_field_is_split(self):
+        data = self.payload()
+        for k in ('parent-first_name', 'parent-last_name', 'student-first_name', 'student-last_name'):
+            data.pop(k)
+        data.update({'parent-full_name': 'عمرو محمد طوسون', 'student-full_name': '  أدهم  عمرو محمد طوسون '})
+        r = self.client.post(reverse('home'), data)
+        self.assertRedirects(r, reverse('dashboard:parent'), fetch_redirect_response=False)
+        p = User.objects.get(username='hossam')
+        self.assertEqual((p.first_name, p.last_name), ('عمرو', 'محمد طوسون'))
+        child = p.children.get()
+        self.assertEqual((child.first_name, child.last_name), ('أدهم', 'عمرو محمد طوسون'))
+
+    def test_full_name_too_short_is_rejected(self):
+        data = self.payload(**{'student-full_name': 'أدهم'})
+        r = self.client.post(reverse('home'), data)
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(User.objects.filter(username='hossam').exists())
+
     def test_invalid_student_creates_no_parent(self):
         r = self.client.post(reverse('home'), self.payload(**{'student-date_of_birth': years_ago(40).isoformat()}))
         self.assertEqual(r.status_code, 200)
@@ -627,3 +645,37 @@ class CertificateTests(BaseData):
         self.client.post(reverse('certificates:distribute'), {'use': [young.pk, self.tpl.pk]})
         self.assertEqual(IssuedCertificate.objects.filter(student=self.girl, template__in=[young, self.tpl]).get().template, young)
         self.assertEqual(self.client.get(reverse('certificates:distribute')).status_code, 200)
+
+
+class RepeatedNameTests(BaseData):
+    def test_split_and_strip_helpers(self):
+        from accounts.utils import split_full_name, strip_repeated_first_name
+        self.assertEqual(split_full_name('أدهم عمرو محمد طوسون'), ('أدهم', 'عمرو محمد طوسون'))
+        self.assertEqual(split_full_name('عبد الله محمد أحمد'), ('عبد الله', 'محمد أحمد'))
+        self.assertEqual(strip_repeated_first_name('أدهم', 'أدهم عمرو محمد طوسون'), 'عمرو محمد طوسون')
+        self.assertEqual(strip_repeated_first_name('Eleen', 'eleen ibrahem mohamed'), 'ibrahem mohamed')
+        self.assertEqual(strip_repeated_first_name('ادهم', 'أدهم عمرو'), 'عمرو')          # همزات مختلفة
+        self.assertEqual(strip_repeated_first_name('عبدالله', 'عبد الله محمد'), 'محمد')   # مسافة داخل الاسم
+        self.assertEqual(strip_repeated_first_name('كارما', 'كارما'), 'كارما')             # مفيش باقي
+        self.assertEqual(strip_repeated_first_name('أدهم', 'عمرو محمد'), 'عمرو محمد')
+
+    def test_fix_command_fixes_students_and_parents_named_after_child(self):
+        import os, tempfile
+        from django.core.management import call_command
+        dad = make_user('dad9', User.ROLE_PARENT, phone='01012121212')
+        dad.first_name, dad.last_name = 'أدهم', 'عمرو محمد طوسون'   # اتسمّى باسم ابنه في الاستيراد
+        dad.save()
+        kid = Student.objects.create(first_name='أدهم', last_name='أدهم عمرو محمد طوسون', parent=dad,
+                                     date_of_birth=years_ago(8))
+        ok = Student.objects.create(first_name='زيد', last_name='خالد علي', parent=self.parent,
+                                    date_of_birth=years_ago(8))
+        report = os.path.join(tempfile.mkdtemp(), 'names.xlsx')
+        call_command('fix_repeated_names', report=report, stdout=open(os.devnull, 'w'))
+        kid.refresh_from_db(); dad.refresh_from_db(); ok.refresh_from_db()
+        self.assertEqual(kid.get_full_name(), 'أدهم عمرو محمد طوسون')
+        self.assertEqual((dad.first_name, dad.last_name), ('عمرو', 'محمد طوسون'))
+        self.assertEqual(ok.last_name, 'خالد علي')
+        call_command('fix_repeated_names', undo=report, stdout=open(os.devnull, 'w'))
+        kid.refresh_from_db(); dad.refresh_from_db()
+        self.assertEqual(kid.last_name, 'أدهم عمرو محمد طوسون')
+        self.assertEqual(dad.first_name, 'أدهم')

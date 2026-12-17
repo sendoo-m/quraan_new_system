@@ -3,7 +3,7 @@ from .models import Student
 from quran.models import Surah
 from django.contrib.auth.password_validation import validate_password
 from accounts.models import User, SiteSettings
-from accounts.utils import normalize_phone, is_valid_phone
+from accounts.utils import normalize_phone, is_valid_phone, split_full_name, strip_repeated_first_name
 
 
 def surahs_grouped_by_juz():
@@ -44,7 +44,56 @@ def _clean_optional_phone(value):
     return phone
 
 
-class StudentRegistrationForm(forms.ModelForm):
+class FullNameMixin:
+    """
+    حقل واحد «الاسم رباعي» بدل خانتين (الاسم الأول + باقي الاسم).
+    كان الأهل يكتبون الاسم كاملاً في الخانة الثانية فيتكرر الاسم الأول
+    («أدهم أدهم عمرو محمد طوسون»). الآن النظام يقسّم الاسم بنفسه.
+    """
+    full_name_min_words = 3
+    full_name_label = 'الاسم رباعي'
+    full_name_placeholder = 'مثال: أدهم عمرو محمد طوسون'
+
+    def _setup_full_name(self):
+        inst = getattr(self, 'instance', None)
+        initial = ''
+        if inst is not None and inst.pk:
+            initial = ' '.join(filter(None, [inst.first_name, inst.last_name]))
+        self.fields['full_name'] = forms.CharField(
+            label=self.full_name_label, required=False, initial=initial, max_length=150,
+            widget=forms.TextInput(attrs={
+                'class': 'form-control', 'placeholder': self.full_name_placeholder,
+                'autocomplete': 'name',
+            }),
+        )
+        self.fields['first_name'].required = False
+        self.fields['last_name'].required = False
+
+    def clean_full_name(self):
+        full = ' '.join((self.cleaned_data.get('full_name') or '').split())
+        if full:
+            inst = getattr(self, 'instance', None)
+            # عند التعديل نكتفي بالثنائي حتى لا تتعطل الأسماء القديمة القصيرة
+            min_words = 2 if inst is not None and inst.pk else self.full_name_min_words
+            if len(full.split()) < min_words:
+                word = {2: 'ثنائي', 3: 'ثلاثي', 4: 'رباعي'}.get(min_words, '')
+                raise forms.ValidationError(f'اكتب الاسم {word} على الأقل (الاسم واسم الأب والجد)'
+                                            if min_words >= 3 else f'اكتب الاسم {word} على الأقل')
+            first, last = split_full_name(full)
+        else:
+            # توافق مع الصفحات القديمة التي ترسل الخانتين
+            first = ' '.join((self.cleaned_data.get('first_name') or '').split())
+            last = ' '.join((self.cleaned_data.get('last_name') or '').split())
+            if not first:
+                raise forms.ValidationError('اكتب الاسم')
+            last = strip_repeated_first_name(first, last)
+            full = f'{first} {last}'.strip()
+        self.cleaned_data['first_name'] = first
+        self.cleaned_data['last_name'] = last
+        return full
+
+
+class StudentRegistrationForm(FullNameMixin, forms.ModelForm):
     gender = forms.ChoiceField(
         choices=Student.GENDER_CHOICES, widget=forms.RadioSelect, label='النوع',
         error_messages={'required': 'اختر: ولد أم بنت'},
@@ -98,6 +147,7 @@ class StudentRegistrationForm(forms.ModelForm):
     def __init__(self, *args, parent=None, **kwargs):
         super().__init__(*args, **kwargs)
         self._parent = parent  # ← نمرر ولي الأمر للـ validation
+        self._setup_full_name()
 
     def clean_emergency_phone(self):
         return _clean_optional_phone(self.cleaned_data.get('emergency_phone'))
@@ -176,7 +226,7 @@ class TransferStudentForm(forms.Form):
         return hall
 
 
-class StudentUpdateForm(forms.ModelForm):
+class StudentUpdateForm(FullNameMixin, forms.ModelForm):
     gender = forms.ChoiceField(
         choices=Student.GENDER_CHOICES, widget=forms.RadioSelect, label='النوع',
         error_messages={'required': 'اختر: ولد أم بنت'},
@@ -225,6 +275,7 @@ class StudentUpdateForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields['date_of_birth'].input_formats = ['%Y-%m-%d']
         self.fields['memorized_surahs'].queryset   = Surah.objects.all().order_by('number')
+        self._setup_full_name()
 
     def clean(self):
         cleaned   = super().clean()
@@ -239,7 +290,10 @@ class StudentUpdateForm(forms.ModelForm):
 
         return cleaned
 
-class ParentRegisterForm(forms.ModelForm):
+class ParentRegisterForm(FullNameMixin, forms.ModelForm):
+    full_name_min_words = 2
+    full_name_label = 'اسم ولي الأمر'
+    full_name_placeholder = 'مثال: عمرو محمد طوسون'
     password = forms.CharField(
         widget=forms.PasswordInput(attrs={
             'class': 'form-control', 'placeholder': 'كلمة المرور'
@@ -283,6 +337,7 @@ class ParentRegisterForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         # الهاتف مطلوب لولي الأمر: يُستخدم للتواصل ولتسجيل الدخول
         self.fields['phone'].required = True
+        self._setup_full_name()
 
     def clean_username(self):
         username = (self.cleaned_data.get('username') or '').strip()
@@ -317,7 +372,7 @@ class ParentRegisterForm(forms.ModelForm):
         return cleaned
 
 
-class ParentStudentUpdateForm(forms.ModelForm):
+class ParentStudentUpdateForm(FullNameMixin, forms.ModelForm):
     """فورم تعديل بيانات الطالب من جهة ولي الأمر — بدون حالة أو قاعة"""
     gender = forms.ChoiceField(
         choices=Student.GENDER_CHOICES, widget=forms.RadioSelect, label='النوع',
@@ -369,6 +424,7 @@ class ParentStudentUpdateForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['date_of_birth'].input_formats = ['%Y-%m-%d']
+        self._setup_full_name()
 
     def clean(self):
         cleaned   = super().clean()

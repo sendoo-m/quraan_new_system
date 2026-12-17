@@ -206,18 +206,12 @@
                         <div class="alert alert-danger rounded-3 mb-3">{{ form.non_field_errors }}</div>
                     {% endif %}
                     <div class="row g-3">
-                        <div class="col-12 col-sm-6">
+                        <div class="col-12">
                             <div class="field-block">
-                                <label class="field-label">{{ form.first_name.label }}</label>
-                                {{ form.first_name }}
-                                <div class="field-error">{{ form.first_name.errors }}</div>
-                            </div>
-                        </div>
-                        <div class="col-12 col-sm-6">
-                            <div class="field-block">
-                                <label class="field-label">{{ form.last_name.label }}</label>
-                                {{ form.last_name }}
-                                <div class="field-error">{{ form.last_name.errors }}</div>
+                                <label class="field-label" for="{{ form.full_name.id_for_label }}">{{ form.full_name.label }}</label>
+                                {{ form.full_name }}
+                                <div class="form-text">الاسم كاملاً مرة واحدة: اسم الطالب ثم الأب ثم الجد ثم العائلة</div>
+                                <div class="field-error">{{ form.full_name.errors }}</div>
                             </div>
                         </div>
                         <div class="col-12 col-sm-6">
