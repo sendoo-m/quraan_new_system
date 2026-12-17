@@ -7,6 +7,7 @@ from django.db import models
 from accounts.models import User
 from students.models import Student
 from .defaults import FONTS, FRAMES, default_layout
+from django.utils.translation import gettext_lazy as _
 
 
 def shrink_image(field, max_px=1800):
@@ -32,47 +33,47 @@ def shrink_image(field, max_px=1800):
 
 
 class CertificateWording(models.Model):
-    title       = models.CharField(max_length=100, verbose_name='اسم الصيغة')
-    before_name = models.TextField(verbose_name='النص قبل اسم الطالب')
-    after_name  = models.TextField(verbose_name='النص بعد اسم الطالب')
+    title       = models.CharField(max_length=100, verbose_name=_('اسم الصيغة'))
+    before_name = models.TextField(verbose_name=_('النص قبل اسم الطالب'))
+    after_name  = models.TextField(verbose_name=_('النص بعد اسم الطالب'))
     is_builtin  = models.BooleanField(default=False)
     created_by  = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
 
     class Meta:
         ordering = ['-is_builtin', 'pk']
-        verbose_name = 'صيغة شهادة'
-        verbose_name_plural = 'صيغ الشهادات'
+        verbose_name = _('صيغة شهادة')
+        verbose_name_plural = _('صيغ الشهادات')
 
     def __str__(self):
         return self.title
 
 
 class CertificateTemplate(models.Model):
-    ORIENTATIONS = [('portrait', 'عمودي (طولي)'), ('landscape', 'أفقي (عرضي)')]
+    ORIENTATIONS = [('portrait', _('عمودي (طولي)')), ('landscape', _('أفقي (عرضي)'))]
 
-    name        = models.CharField(max_length=120, verbose_name='اسم التصميم')
-    orientation = models.CharField(max_length=10, choices=ORIENTATIONS, default='landscape', verbose_name='الاتجاه')
+    name        = models.CharField(max_length=120, verbose_name=_('اسم التصميم'))
+    orientation = models.CharField(max_length=10, choices=ORIENTATIONS, default='landscape', verbose_name=_('الاتجاه'))
     theme       = models.CharField(max_length=20, blank=True)
 
-    bg_color     = models.CharField(max_length=9, default='#fffaf0', verbose_name='لون الخلفية')
-    accent_color = models.CharField(max_length=9, default='#b8902a', verbose_name='لون الإطار والزخارف')
-    text_color   = models.CharField(max_length=9, default='#3b2f16', verbose_name='لون النص')
-    name_color   = models.CharField(max_length=9, default='#0b5d4b', verbose_name='لون اسم الطالب')
-    frame        = models.CharField(max_length=12, choices=FRAMES, default='islamic', verbose_name='الإطار')
-    font_title   = models.CharField(max_length=40, choices=FONTS, default='Aref Ruqaa', verbose_name='خط العنوان والاسم')
-    font_body    = models.CharField(max_length=40, choices=FONTS, default='Amiri', verbose_name='خط النص')
+    bg_color     = models.CharField(max_length=9, default='#fffaf0', verbose_name=_('لون الخلفية'))
+    accent_color = models.CharField(max_length=9, default='#b8902a', verbose_name=_('لون الإطار والزخارف'))
+    text_color   = models.CharField(max_length=9, default='#3b2f16', verbose_name=_('لون النص'))
+    name_color   = models.CharField(max_length=9, default='#0b5d4b', verbose_name=_('لون اسم الطالب'))
+    frame        = models.CharField(max_length=12, choices=FRAMES, default='islamic', verbose_name=_('الإطار'))
+    font_title   = models.CharField(max_length=40, choices=FONTS, default='Aref Ruqaa', verbose_name=_('خط العنوان والاسم'))
+    font_body    = models.CharField(max_length=40, choices=FONTS, default='Amiri', verbose_name=_('خط النص'))
 
-    background_image   = models.ImageField(upload_to='certificates/', blank=True, verbose_name='صورة الخلفية')
-    background_opacity = models.PositiveSmallIntegerField(default=100, verbose_name='شفافية صورة الخلفية %')
-    use_background     = models.BooleanField(default=False, verbose_name='استخدام صورة خلفية')
-    logo1 = models.ImageField(upload_to='certificates/', blank=True, verbose_name='شعار المقرأة')
-    logo2 = models.ImageField(upload_to='certificates/', blank=True, verbose_name='الشعار الثاني')
+    background_image   = models.ImageField(upload_to='certificates/', blank=True, verbose_name=_('صورة الخلفية'))
+    background_opacity = models.PositiveSmallIntegerField(default=100, verbose_name=_('شفافية صورة الخلفية %'))
+    use_background     = models.BooleanField(default=False, verbose_name=_('استخدام صورة خلفية'))
+    logo1 = models.ImageField(upload_to='certificates/', blank=True, verbose_name=_('شعار المقرأة'))
+    logo2 = models.ImageField(upload_to='certificates/', blank=True, verbose_name=_('الشعار الثاني'))
 
-    top_text   = models.CharField(max_length=200, default='بسم الله الرحمن الرحيم', blank=True, verbose_name='النص العلوي')
-    title_text = models.CharField(max_length=100, default='شهادة تقدير', verbose_name='عنوان الشهادة')
-    wording    = models.ForeignKey(CertificateWording, on_delete=models.SET_NULL, null=True, blank=True, verbose_name='الصيغة')
-    before_name = models.TextField(blank=True, verbose_name='النص قبل الاسم')
-    after_name  = models.TextField(blank=True, verbose_name='النص بعد الاسم')
+    top_text   = models.CharField(max_length=200, default='بسم الله الرحمن الرحيم', blank=True, verbose_name=_('النص العلوي'))
+    title_text = models.CharField(max_length=100, default='شهادة تقدير', verbose_name=_('عنوان الشهادة'))
+    wording    = models.ForeignKey(CertificateWording, on_delete=models.SET_NULL, null=True, blank=True, verbose_name=_('الصيغة'))
+    before_name = models.TextField(blank=True, verbose_name=_('النص قبل الاسم'))
+    after_name  = models.TextField(blank=True, verbose_name=_('النص بعد الاسم'))
     date_prefix = models.CharField(max_length=60, default='تحريراً في', blank=True)
 
     # التوقيعات: [{"title": "مدير المقرأة", "name": "…"}] — صور التوقيع في الحقول sig_image_n
@@ -83,21 +84,21 @@ class CertificateTemplate(models.Model):
     sig_image_4 = models.ImageField(upload_to='certificates/', blank=True)
 
     # لمن هذا النموذج؟ — يُستخدم في التوزيع التلقائي عند وجود أكثر من نموذج
-    TARGETS = [('', 'الجميع'), ('m', 'الطلاب (أولاد)'), ('f', 'الطالبات (بنات)')]
-    target_gender = models.CharField(max_length=1, choices=TARGETS, blank=True, default='', verbose_name='النوع')
-    min_age = models.PositiveSmallIntegerField(null=True, blank=True, verbose_name='من سن')
-    max_age = models.PositiveSmallIntegerField(null=True, blank=True, verbose_name='إلى سن')
+    TARGETS = [('', _('الجميع')), ('m', _('الطلاب (أولاد)')), ('f', _('الطالبات (بنات)'))]
+    target_gender = models.CharField(max_length=1, choices=TARGETS, blank=True, default='', verbose_name=_('النوع'))
+    min_age = models.PositiveSmallIntegerField(null=True, blank=True, verbose_name=_('من سن'))
+    max_age = models.PositiveSmallIntegerField(null=True, blank=True, verbose_name=_('إلى سن'))
 
     layout       = models.JSONField(default=default_layout, blank=True)
-    is_published = models.BooleanField(default=False, verbose_name='ظاهرة لأولياء الأمور')
+    is_published = models.BooleanField(default=False, verbose_name=_('ظاهرة لأولياء الأمور'))
     created_by   = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
     created_at   = models.DateTimeField(auto_now_add=True)
     updated_at   = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ['-updated_at']
-        verbose_name = 'تصميم شهادة'
-        verbose_name_plural = 'تصاميم الشهادات'
+        verbose_name = _('تصميم شهادة')
+        verbose_name_plural = _('تصاميم الشهادات')
 
     def __str__(self):
         return self.name
@@ -170,7 +171,7 @@ def _code():
 
 
 class IssuedCertificate(models.Model):
-    GENDERS = [('m', 'طالب'), ('f', 'طالبة')]
+    GENDERS = [('m', _('طالب')), ('f', _('طالبة'))]
 
     template = models.ForeignKey(CertificateTemplate, on_delete=models.CASCADE, related_name='issued')
     student  = models.ForeignKey(Student, on_delete=models.CASCADE, related_name='certificates')
@@ -186,8 +187,8 @@ class IssuedCertificate(models.Model):
     class Meta:
         unique_together = [('template', 'student')]
         ordering = ['student_name']
-        verbose_name = 'شهادة صادرة'
-        verbose_name_plural = 'الشهادات الصادرة'
+        verbose_name = _('شهادة صادرة')
+        verbose_name_plural = _('الشهادات الصادرة')
 
     def __str__(self):
         return f'{self.student_name} — {self.template.name}'

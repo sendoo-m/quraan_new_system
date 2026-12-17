@@ -1,5 +1,6 @@
 from django.contrib.auth.models import AbstractUser
 from django.db import models
+from django.utils.translation import gettext_lazy as _
 
 
 class User(AbstractUser):
@@ -10,39 +11,39 @@ class User(AbstractUser):
     ROLE_PARENT             = 'parent'
 
     ROLES = [
-        (ROLE_GENERAL_MANAGER,    'مدير عام'),
-        (ROLE_GENERAL_SUPERVISOR, 'مشرف عام'),
-        (ROLE_HALL_SUPERVISOR,    'مشرف قاعات'),
-        (ROLE_TEACHER,            'معلم'),
-        (ROLE_PARENT,             'ولي أمر'),
+        (ROLE_GENERAL_MANAGER,    _('مدير عام')),
+        (ROLE_GENERAL_SUPERVISOR, _('مشرف عام')),
+        (ROLE_HALL_SUPERVISOR,    _('مشرف قاعات')),
+        (ROLE_TEACHER,            _('معلم')),
+        (ROLE_PARENT,             _('ولي أمر')),
     ]
 
     role = models.CharField(
         max_length=30,
         choices=ROLES,
         default=ROLE_PARENT,
-        verbose_name='الدور الوظيفي'
+        verbose_name=_('الدور الوظيفي')
     )
     phone = models.CharField(
         max_length=20,
         blank=True,
         null=True,
         unique=True,           # ← جديد: لا يُسمح بتكرار رقم الهاتف
-        verbose_name='رقم الهاتف'
+        verbose_name=_('رقم الهاتف')
     )
     profile_picture = models.ImageField(
         upload_to='profiles/',
         blank=True,
         null=True,
-        verbose_name='الصورة الشخصية'
+        verbose_name=_('الصورة الشخصية')
     )
 
-    can_manage_users       = models.BooleanField(default=False, verbose_name='إدارة المستخدمين')
-    can_manage_halls       = models.BooleanField(default=False, verbose_name='إدارة القاعات')
-    can_manage_students    = models.BooleanField(default=False, verbose_name='إدارة الطلاب')
-    can_manage_attendance  = models.BooleanField(default=False, verbose_name='إدارة الحضور')
-    can_manage_evaluations = models.BooleanField(default=False, verbose_name='إدارة التقييمات')
-    can_manage_settings    = models.BooleanField(default=False, verbose_name='إدارة الإعدادات')
+    can_manage_users       = models.BooleanField(default=False, verbose_name=_('إدارة المستخدمين'))
+    can_manage_halls       = models.BooleanField(default=False, verbose_name=_('إدارة القاعات'))
+    can_manage_students    = models.BooleanField(default=False, verbose_name=_('إدارة الطلاب'))
+    can_manage_attendance  = models.BooleanField(default=False, verbose_name=_('إدارة الحضور'))
+    can_manage_evaluations = models.BooleanField(default=False, verbose_name=_('إدارة التقييمات'))
+    can_manage_settings    = models.BooleanField(default=False, verbose_name=_('إدارة الإعدادات'))
 
     @property
     def is_general_manager(self):
@@ -91,46 +92,46 @@ class User(AbstractUser):
         return f"{self.get_full_name()} ({self.get_role_display()})"
 
     class Meta:
-        verbose_name        = 'مستخدم'
-        verbose_name_plural = 'المستخدمون'
+        verbose_name        = _('مستخدم')
+        verbose_name_plural = _('المستخدمون')
 
 class SiteSettings(models.Model):
-    name = models.CharField(max_length=200, default='مقرأة القرآن الكريم', verbose_name='اسم المقرأة')
-    logo = models.ImageField(upload_to='settings/', blank=True, null=True, verbose_name='الشعار')
-    address = models.CharField(max_length=300, blank=True, verbose_name='العنوان')
-    phone = models.CharField(max_length=20, blank=True, verbose_name='الهاتف')
-    email = models.EmailField(blank=True, verbose_name='البريد الإلكتروني')
-    description = models.TextField(blank=True, verbose_name='نبذة عن المقرأة')
+    name = models.CharField(max_length=200, default='مقرأة القرآن الكريم', verbose_name=_('اسم المقرأة'))
+    logo = models.ImageField(upload_to='settings/', blank=True, null=True, verbose_name=_('الشعار'))
+    address = models.CharField(max_length=300, blank=True, verbose_name=_('العنوان'))
+    phone = models.CharField(max_length=20, blank=True, verbose_name=_('الهاتف'))
+    email = models.EmailField(blank=True, verbose_name=_('البريد الإلكتروني'))
+    description = models.TextField(blank=True, verbose_name=_('نبذة عن المقرأة'))
 
-    allow_registration = models.BooleanField(default=True, verbose_name='السماح بالتسجيل')
-    auto_assign_halls = models.BooleanField(default=True, verbose_name='التسكين التلقائي')
-    max_age_limit = models.PositiveIntegerField(default=15, verbose_name='الحد الأقصى للسن')
-    min_age_limit = models.PositiveIntegerField(default=3, verbose_name='الحد الأدنى للسن')
+    allow_registration = models.BooleanField(default=True, verbose_name=_('السماح بالتسجيل'))
+    auto_assign_halls = models.BooleanField(default=True, verbose_name=_('التسكين التلقائي'))
+    max_age_limit = models.PositiveIntegerField(default=15, verbose_name=_('الحد الأقصى للسن'))
+    min_age_limit = models.PositiveIntegerField(default=3, verbose_name=_('الحد الأدنى للسن'))
     min_age_months = models.PositiveIntegerField(
         default=42,
-        choices=[(m, l) for m, l in [(30,'سنتان ونصف'),(36,'3 سنوات'),(42,'3 سنوات ونصف'),(48,'4 سنوات'),(54,'4 سنوات ونصف'),(60,'5 سنوات'),(66,'5 سنوات ونصف'),(72,'6 سنوات')]],
-        verbose_name='الحد الأدنى للسن عند التسجيل',
+        choices=[(m, l) for m, l in [(30,_('سنتان ونصف')),(36,_('3 سنوات')),(42,_('3 سنوات ونصف')),(48,_('4 سنوات')),(54,_('4 سنوات ونصف')),(60,_('5 سنوات')),(66,_('5 سنوات ونصف')),(72,_('6 سنوات'))]],
+        verbose_name=_('الحد الأدنى للسن عند التسجيل'),
     )
     age_reference_date = models.DateField(
         null=True, blank=True,
-        verbose_name='تاريخ احتساب السن',
-        help_text='مثلاً بداية التسجيل (1 يوليو). يُحسب عمر الطفل في هذا التاريخ. اتركه فارغاً لاحتسابه بتاريخ اليوم'
+        verbose_name=_('تاريخ احتساب السن'),
+        help_text=_('مثلاً بداية التسجيل (1 يوليو). يُحسب عمر الطفل في هذا التاريخ. اتركه فارغاً لاحتسابه بتاريخ اليوم')
     )
     classification_last_juz = models.PositiveIntegerField(
         default=23,
-        verbose_name='التصنيف بالأجزاء حتى جزء',
-        help_text='من أتمّ حفظ هذا الجزء (من جزء عمّ نزولاً) يُسكَّن في قاعة «مستوى أعلى»'
+        verbose_name=_('التصنيف بالأجزاء حتى جزء'),
+        help_text=_('من أتمّ حفظ هذا الجزء (من جزء عمّ نزولاً) يُسكَّن في قاعة «مستوى أعلى»')
     )
 
-    attendance_start_time = models.TimeField(default='08:00', verbose_name='وقت بداية الحضور')
-    late_threshold_minutes = models.PositiveIntegerField(default=15, verbose_name='دقائق التأخير')
+    attendance_start_time = models.TimeField(default='08:00', verbose_name=_('وقت بداية الحضور'))
+    late_threshold_minutes = models.PositiveIntegerField(default=15, verbose_name=_('دقائق التأخير'))
 
     # رفع الصور والصوت مباشرة من المتصفح إلى Cloudinary (مجاني) — لا يُستهلك شيء من مساحة الموقع
     media_cloud_name    = models.CharField(max_length=80, blank=True, verbose_name='Cloudinary — Cloud name')
     media_upload_preset = models.CharField(max_length=80, blank=True, verbose_name='Cloudinary — Upload preset (Unsigned)')
 
-    facebook = models.URLField(blank=True, verbose_name='فيسبوك')
-    whatsapp = models.CharField(max_length=20, blank=True, verbose_name='واتساب')
+    facebook = models.URLField(blank=True, verbose_name=_('فيسبوك'))
+    whatsapp = models.CharField(max_length=20, blank=True, verbose_name=_('واتساب'))
 
     updated_at = models.DateTimeField(auto_now=True)
     updated_by = models.ForeignKey(
@@ -138,7 +139,7 @@ class SiteSettings(models.Model):
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        verbose_name='آخر تعديل بواسطة'
+        verbose_name=_('آخر تعديل بواسطة')
     )
 
     def save(self, *args, **kwargs):
@@ -156,8 +157,8 @@ class SiteSettings(models.Model):
         return self.name
 
     class Meta:
-        verbose_name = 'إعدادات الموقع'
-        verbose_name_plural = 'إعدادات الموقع'
+        verbose_name = _('إعدادات الموقع')
+        verbose_name_plural = _('إعدادات الموقع')
 
 
 class GeneralSupervisorHallAssignment(models.Model):
@@ -166,13 +167,13 @@ class GeneralSupervisorHallAssignment(models.Model):
         on_delete=models.CASCADE,
         related_name='hall_assignments',
         limit_choices_to={'role': User.ROLE_GENERAL_SUPERVISOR},
-        verbose_name='المشرف العام'
+        verbose_name=_('المشرف العام')
     )
     hall = models.ForeignKey(
         'halls.Hall',
         on_delete=models.CASCADE,
         related_name='general_supervisor_assignments',
-        verbose_name='القاعة'
+        verbose_name=_('القاعة')
     )
     assigned_at = models.DateTimeField(auto_now_add=True)
 
@@ -180,8 +181,8 @@ class GeneralSupervisorHallAssignment(models.Model):
         return f"{self.supervisor.get_full_name()} → {self.hall.name}"
 
     class Meta:
-        verbose_name = 'إسناد قاعة لمشرف عام'
-        verbose_name_plural = 'إسنادات القاعات للمشرفين العامين'
+        verbose_name = _('إسناد قاعة لمشرف عام')
+        verbose_name_plural = _('إسنادات القاعات للمشرفين العامين')
         unique_together = ['supervisor', 'hall']
 
   

@@ -1,0 +1,86 @@
+{% extends "admin/index.html" %}
+{% load admin_dashboard %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+.qa-dash { margin: 0 0 22px; }
+.qa-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.qa-kpi { display: block; background: var(--body-bg); border: 1px solid var(--hairline-color); border-radius: 14px; padding: 14px 16px;
+  box-shadow: 0 1px 2px rgba(0,0,0,.04); color: var(--body-fg); text-decoration: none; transition: transform .12s, box-shadow .12s; }
+a.qa-kpi:hover { transform: translateY(-2px); box-shadow: 0 8px 20px -10px rgba(0,0,0,.25); text-decoration: none; }
+.qa-kpi .n { font-size: 26px; font-weight: 700; line-height: 1.1; color: var(--body-fg); }
+.qa-kpi .l { font-size: 12px; color: var(--body-quiet-color); margin-top: 3px; }
+.qa-kpi .s { font-size: 11.5px; margin-top: 6px; }
+.qa-kpi .ic { float: right; font-size: 22px; opacity: .85; }
+.qa-kpi.warn { border-color: #fcd34d; background: #fffbeb; } .qa-kpi.ok { border-color: #a7f3d0; }
+html[data-theme="dark"] .qa-kpi.warn { background: #3a2f12; }
+.qa-row { display: grid; grid-template-columns: 1.1fr 1fr; gap: 14px; }
+@media (max-width: 1100px) { .qa-row { grid-template-columns: 1fr; } }
+.qa-card { background: var(--body-bg); border: 1px solid var(--hairline-color); border-radius: 14px; padding: 14px 16px; }
+.qa-card h3 { margin: 0 0 10px; font-size: 14px; color: var(--body-fg); }
+.qa-quick { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.qa-quick a { display: flex; align-items: center; gap: 8px; padding: 9px 11px; border-radius: 10px; background: var(--darkened-bg);
+  color: var(--body-fg); font-weight: 600; font-size: 12.5px; text-decoration: none; }
+.qa-quick a:hover { background: var(--selected-bg); color: var(--link-fg); }
+.qa-hall { display: grid; grid-template-columns: 1fr 120px 60px; gap: 8px; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--hairline-color); font-size: 12.5px; }
+.qa-hall:last-child { border-bottom: 0; }
+.qa-hall .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: rtl; text-align: left; unicode-bidi: plaintext; }
+.qa-hall .qa-cap { width: 120px; margin: 0; }
+.qa-today { font-size: 12px; color: var(--body-quiet-color); margin: -6px 0 14px; }
+</style>
+{% endblock %}
+
+{% block content %}
+{% admin_dashboard_stats as d %}
+<div class="qa-dash">
+  <p class="qa-today">Today: {{ d.today|date:"l, j F Y" }}</p>
+  <div class="qa-kpis">
+    <a class="qa-kpi ok" href="{% url 'admin:students_student_changelist' %}?status__exact=active">
+      <span class="ic">🎓</span><div class="n">{{ d.students.active }}</div><div class="l">Active students</div>
+      <div class="s">👦 {{ d.students.boys }} · 👧 {{ d.students.girls }} · +{{ d.students.new_week }} this week</div></a>
+    <a class="qa-kpi {% if d.students.pending or d.students.rejected %}warn{% endif %}" href="{% url 'admin:students_student_changelist' %}?status__exact=pending">
+      <span class="ic">⏳</span><div class="n">{{ d.students.pending }}</div><div class="l">Pending assignment</div>
+      <div class="s">{{ d.students.rejected }} rejected (no hall) · {{ d.students.removed }} removed</div></a>
+    <a class="qa-kpi" href="{% url 'admin:halls_hall_changelist' %}?is_active__exact=1">
+      <span class="ic">🏫</span><div class="n">{{ d.halls_count }}</div><div class="l">Active halls</div>
+      <div class="s">{% if d.full_halls %}{{ d.full_halls }} full{% else %}seats available{% endif %}</div></a>
+    <a class="qa-kpi" href="{% url 'admin:attendance_studentattendance_changelist' %}?date__gte={{ d.today|date:'Y-m-d' }}">
+      <span class="ic">✅</span><div class="n">{% if d.att_rate is not None %}{{ d.att_rate }}%{% else %}—{% endif %}</div><div class="l">Attendance today</div>
+      <div class="s">{{ d.att.present }} present of {{ d.att.total }} recorded</div></a>
+    <a class="qa-kpi" href="{% url 'admin:accounts_user_changelist' %}?role=staff">
+      <span class="ic">👥</span><div class="n">{{ d.staff }}</div><div class="l">Staff accounts</div>
+      <div class="s">{{ d.teachers }} teachers · {{ d.parents }} parents</div></a>
+    <a class="qa-kpi" href="{% url 'admin:certificates_issuedcertificate_changelist' %}">
+      <span class="ic">🏆</span><div class="n">{{ d.certs }}</div><div class="l">Certificates issued</div>
+      <div class="s">{{ d.followups_today }} follow-ups · {{ d.evals_today }} evaluations today</div></a>
+  </div>
+
+  <div class="qa-row">
+    <div class="qa-card">
+      <h3>Quick actions</h3>
+      <div class="qa-quick">
+        <a href="{% url 'admin:students_student_add' %}">➕ Add student</a>
+        <a href="{% url 'admin:accounts_user_add' %}">👤 Add user</a>
+        <a href="{% url 'admin:halls_hall_add' %}">🏫 Add hall</a>
+        <a href="{% url 'admin:students_student_import' %}">📥 Import students</a>
+        <a href="{% url 'admin:students_student_export' %}">📤 Export students</a>
+        <a href="{% url 'admin:halls_scheduletemplate_changelist' %}">🗓️ Schedules</a>
+        <a href="{% url 'admin:certificates_certificatetemplate_changelist' %}">🏆 Certificate designs</a>
+        <a href="{% url 'admin:accounts_sitesettings_changelist' %}">⚙️ Site settings</a>
+        <a href="{% url 'accounts:dashboard' %}">↗ Open the app</a>
+      </div>
+    </div>
+    <div class="qa-card">
+      <h3>Fullest halls</h3>
+      {% for h in d.top_halls %}
+        <div class="qa-hall">
+          <a class="name" dir="auto" href="{% url 'admin:halls_hall_change' h.id %}" title="{{ h.name }}">{{ h.name }}</a>
+          <span class="qa-cap"><span class="qa-cap-bar {% if h.pct >= 100 %}qa-bg-red{% elif h.pct >= 85 %}qa-bg-amber{% else %}qa-bg-green{% endif %}" style="display:block;width:{{ h.pct }}%"></span></span>
+          <span>{{ h.n }}/{{ h.max_students }}</span>
+        </div>
+      {% empty %}<p>No halls yet.</p>{% endfor %}
+    </div>
+  </div>
+</div>
+{{ block.super }}
+{% endblock %}

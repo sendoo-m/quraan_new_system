@@ -1,0 +1,73 @@
+{% extends "admin/base.html" %}
+{% load static %}
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:"Admin" }}{% endblock %}
+
+{% block extrastyle %}{{ block.super }}
+<script>try{if(localStorage.getItem('django.admin.navSidebarIsOpen')===null){localStorage.setItem('django.admin.navSidebarIsOpen','false')}}catch(e){}</script>
+<style>
+/* ── Quran Academy admin theme (teal + gold) ── */
+:root, html[data-theme="light"] {
+  --primary: #0f766e; --secondary: #0b5f59; --accent: #e3b341;
+  --primary-fg: #ffffff;
+  --header-color: #fdf3d6; --header-branding-color: #ffffff; --header-bg: #072e2d; --header-link-color: #ffffff;
+  --breadcrumbs-fg: #d5f5ee; --breadcrumbs-link-fg: #ffffff; --breadcrumbs-bg: #0f766e;
+  --link-fg: #0b5f59; --link-hover-color: #094b47; --link-selected-fg: #0f766e;
+  --button-bg: #0f766e; --button-hover-bg: #0b5f59;
+  --default-button-bg: #0b5f59; --default-button-hover-bg: #094b47;
+  --selected-row: #fdf7e7; --selected-bg: #e6f6f3;
+  --object-tools-bg: #0f766e; --object-tools-hover-bg: #0b5f59;
+  --message-success-bg: #dcfce7;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --primary: #14b8a6; --secondary: #0f766e; --header-bg: #04201f; --breadcrumbs-bg: #0b5f59; --link-fg: #5eead4; --link-selected-fg: #5eead4; --selected-row: #22303a; }
+}
+html[data-theme="dark"] { --primary: #14b8a6; --secondary: #0f766e; --header-bg: #04201f; --breadcrumbs-bg: #0b5f59; --link-fg: #5eead4; --link-selected-fg: #5eead4; --selected-row: #22303a; }
+
+body { font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Cairo", sans-serif; }
+#header { box-shadow: 0 2px 12px rgba(0,0,0,.18); }
+#branding h1 { display: flex; align-items: center; gap: .55rem; font-weight: 700; }
+#branding h1 .qa-logo { width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg,#e3b341,#c9971c);
+  display: inline-grid; place-items: center; color: #3b2a05; font-size: 18px; }
+#branding h1 .qa-logo img { width: 34px; height: 34px; border-radius: 10px; object-fit: cover; }
+#branding h1 small { font-weight: 400; opacity: .7; font-size: .7em; }
+div.breadcrumbs { border-bottom: 3px solid var(--accent); }
+.module h2, .module caption, .inline-group h2 { background: var(--secondary); }
+#nav-sidebar .current-model { background: var(--selected-bg); border-inline-start: 3px solid var(--accent); }
+.button, input[type=submit], input[type=button], .submit-row input, a.button { border-radius: 8px; }
+fieldset.module { border-radius: 10px; overflow: hidden; }
+#changelist-filter { border-radius: 10px; overflow: hidden; }
+#changelist-filter h2 { background: var(--secondary); color: #fff; }
+
+/* badges & bars used in lists */
+.qa-badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.qa-green { background: #dcfce7; color: #166534; } .qa-red { background: #fee2e2; color: #991b1b; }
+.qa-amber { background: #fef3c7; color: #92400e; } .qa-blue { background: #dbeafe; color: #1e40af; }
+.qa-gray { background: #f1f5f9; color: #475569; } .qa-purple { background: #ede9fe; color: #5b21b6; }
+.qa-teal { background: #ccfbf1; color: #115e59; } .qa-pink { background: #fce7f3; color: #9d174d; }
+.qa-cap { width: 90px; height: 7px; background: #e5e7eb; border-radius: 9px; overflow: hidden; display: inline-block; vertical-align: middle; margin-inline-end: 6px; }
+.qa-cap-bar { height: 100%; border-radius: 9px; }
+.qa-bg-green { background: #16a34a; } .qa-bg-amber { background: #f59e0b; } .qa-bg-red { background: #dc2626; }
+/* Arabic content inside English UI */
+td, th, .readonly, input[type=text], textarea, select { unicode-bidi: plaintext; }
+  .qa-badge { white-space: nowrap; }
+  .qa-muted { color: var(--body-quiet-color); }
+  #result_list td { vertical-align: middle; }
+  .qa-dash a, .qa-dash a:hover, .qa-badge { text-decoration: none !important; }
+  .qa-dash .qa-hall .name { unicode-bidi: plaintext; }
+  #result_list td.field-hall_link, #result_list td.field-parent_link { white-space: nowrap; }
+</style>
+{% endblock %}
+
+{% block branding %}
+<div id="site-name"><a href="{% url 'admin:index' %}"><h1 id="site-name-h1">
+  <span class="qa-logo">{% if SITE_LOGO and SITE_LOGO.url %}<img src="{{ SITE_LOGO.url }}" alt="">{% else %}☪{% endif %}</span>
+  {{ site_header|default:"Administration" }} <small>Admin</small></h1></a></div>
+{% if user.is_anonymous %}{% include "admin/color_theme_toggle.html" %}{% endif %}
+{% endblock %}
+
+{% block userlinks %}
+  <a href="{% url 'accounts:dashboard' %}">Open the app</a> /
+  {{ block.super }}
+{% endblock %}
+
+{% block nav-global %}{% endblock %}

@@ -68,6 +68,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
+    'core.middleware.AdminEnglishMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
@@ -140,6 +141,8 @@ FORMAT_MODULE_PATH = ['core.formats']  # تواريخ عربية مع نقطة �
 TIME_ZONE = 'Africa/Cairo'
 
 USE_I18N = True
+LOCALE_PATHS = [BASE_DIR / 'locale']
+LANGUAGES = [('ar', 'العربية'), ('en', 'English')]
 
 USE_TZ = True
 

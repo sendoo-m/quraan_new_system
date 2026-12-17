@@ -1,0 +1,640 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+msgid "3 سنوات"
+msgstr "3 years"
+
+msgid "3 سنوات ونصف"
+msgstr "3.5 years"
+
+msgid "4 سنوات"
+msgstr "4 years"
+
+msgid "4 سنوات ونصف"
+msgstr "4.5 years"
+
+msgid "5 سنوات"
+msgstr "5 years"
+
+msgid "5 سنوات ونصف"
+msgstr "5.5 years"
+
+msgid "6 سنوات"
+msgstr "6 years"
+
+msgid "آخر تعديل بواسطة"
+msgstr "Last updated by"
+
+msgid "أفقي (عرضي)"
+msgstr "Landscape"
+
+msgid "أقصى عدد للطلاب"
+msgstr "Capacity"
+
+msgid "إدارة الإعدادات"
+msgstr "Can manage settings"
+
+msgid "إدارة التقييمات"
+msgstr "Can manage evaluations"
+
+msgid "إدارة الحضور"
+msgstr "Can manage attendance"
+
+msgid "إدارة الطلاب"
+msgstr "Can manage students"
+
+msgid "إدارة القاعات"
+msgstr "Can manage halls"
+
+msgid "إدارة المستخدمين"
+msgstr "Can manage users"
+
+msgid "إسناد قاعة لمشرف عام"
+msgstr "Hall assignment"
+
+msgid "إسنادات القاعات للمشرفين العامين"
+msgstr "General supervisor hall assignments"
+
+msgid "إعدادات الموقع"
+msgstr "Site settings"
+
+msgid "إلى سن"
+msgstr "To age"
+
+msgid "استخدام صورة خلفية"
+msgstr "Use background image"
+
+msgid "اسم التصميم"
+msgstr "Design name"
+
+msgid "اسم الجدول"
+msgstr "Template name"
+
+msgid "اسم الرباعي"
+msgstr "Family name"
+
+msgid "اسم السورة"
+msgstr "Surah name"
+
+msgid "اسم الصيغة"
+msgstr "Wording title"
+
+msgid "اسم الفئة"
+msgstr "Name"
+
+msgid "اسم القاعة"
+msgstr "Hall name"
+
+msgid "اسم المادة"
+msgstr "Subject name"
+
+msgid "اسم المقرأة"
+msgstr "Academy name"
+
+msgid "الأحد"
+msgstr "Sunday"
+
+msgid "الأربعاء"
+msgstr "Wednesday"
+
+msgid "الإطار"
+msgstr "Frame"
+
+msgid "الاتجاه"
+msgstr "Orientation"
+
+msgid "الاثنين"
+msgstr "Monday"
+
+msgid "الاسم الأول"
+msgstr "First name"
+
+msgid "الاسم بالإنجليزي"
+msgstr "English name"
+
+msgid "البريد الإلكتروني"
+msgstr "Email"
+
+msgid "التاريخ"
+msgstr "Date"
+
+msgid "الترتيب"
+msgstr "Order"
+
+msgid "التسكين التلقائي"
+msgstr "Auto hall assignment"
+
+msgid "التصنيف بالأجزاء حتى جزء"
+msgstr "Classify by juz up to juz"
+
+msgid "الثلاثاء"
+msgstr "Tuesday"
+
+msgid "الجداول النموذجية"
+msgstr "Schedule templates"
+
+msgid "الجدول"
+msgstr "Template"
+
+msgid "الجدول الافتراضي"
+msgstr "Default template"
+
+msgid "الجدول النموذجي"
+msgstr "Schedule template"
+
+msgid "الجزء"
+msgstr "Juz"
+
+msgid "الجزء الحالي الذي تبدأ منه القاعة"
+msgstr "Starting juz"
+
+msgid "الجمعة"
+msgstr "Friday"
+
+msgid "الجميع"
+msgstr "Everyone"
+
+msgid "الحالة"
+msgstr "Status"
+
+msgid "الحد الأدنى للسن"
+msgstr "Minimum age"
+
+msgid "الحد الأدنى للسن عند التسجيل"
+msgstr "Minimum age at registration"
+
+msgid "الحد الأقصى للسن"
+msgstr "Maximum age"
+
+msgid "الخميس"
+msgstr "Thursday"
+
+msgid "الدور الوظيفي"
+msgstr "Role"
+
+msgid "الرابط"
+msgstr "Link"
+
+msgid "السبت"
+msgstr "Saturday"
+
+msgid "السماح بالتسجيل"
+msgstr "Allow registration"
+
+msgid "السور المحفوظة"
+msgstr "Memorized surahs"
+
+msgid "الشعار"
+msgstr "Logo"
+
+msgid "الشعار الثاني"
+msgstr "Second logo"
+
+msgid "الشهادات"
+msgstr "Certificates"
+
+msgid "الشهادات الصادرة"
+msgstr "Issued certificates"
+
+msgid "الصورة الشخصية"
+msgstr "Profile picture"
+
+msgid "الصيغة"
+msgstr "Wording"
+
+msgid "الطالب"
+msgstr "Student"
+
+msgid "الطالبات (بنات)"
+msgstr "Girls"
+
+msgid "الطلاب"
+msgstr "Students"
+
+msgid "الطلاب (أولاد)"
+msgstr "Boys"
+
+msgid "العنوان"
+msgstr "Address"
+
+msgid "الفئات العمرية"
+msgstr "Age groups"
+
+msgid "الفئة العمرية"
+msgstr "Age group"
+
+msgid "القاعات"
+msgstr "Halls"
+
+msgid "القاعة"
+msgstr "Hall"
+
+msgid "المادة"
+msgstr "Subject"
+
+msgid "المتابعات اليومية"
+msgstr "Daily follow-ups"
+
+msgid "المتابعة"
+msgstr "Follow-up"
+
+msgid "المستخدمون"
+msgstr "Users"
+
+msgid "المشرف العام"
+msgstr "General supervisor"
+
+msgid "المشرف العام المسؤول"
+msgstr "General supervisor"
+
+msgid "المطلوب حفظه"
+msgstr "Memorization task"
+
+msgid "المعلم"
+msgstr "Teacher"
+
+msgid "المواد الدراسية"
+msgstr "Subjects"
+
+msgid "الموظف"
+msgstr "Staff member"
+
+msgid "النص العلوي"
+msgstr "Top text"
+
+msgid "النص بعد اسم الطالب"
+msgstr "Text after the student's name"
+
+msgid "النص بعد الاسم"
+msgstr "Text after name"
+
+msgid "النص قبل اسم الطالب"
+msgstr "Text before the student's name"
+
+msgid "النص قبل الاسم"
+msgstr "Text before name"
+
+msgid "النوع"
+msgstr "Gender"
+
+msgid "الهاتف"
+msgstr "Phone"
+
+msgid "الواجب المطلوب"
+msgstr "Homework"
+
+msgid "اليوم"
+msgstr "Day"
+
+msgid "انسحب / لم يعد يحضر"
+msgstr "Withdrew / stopped attending"
+
+msgid "بنت"
+msgstr "Girl"
+
+msgid "تاريخ احتساب السن"
+msgstr "Age reference date"
+
+msgid "تاريخ التسجيل"
+msgstr "Registration date"
+
+msgid "تاريخ الحذف"
+msgstr "Removed on"
+
+msgid "تاريخ الميلاد"
+msgstr "Date of birth"
+
+msgid "تسجيل مكرر"
+msgstr "Duplicate registration"
+
+msgid "تصاميم الشهادات"
+msgstr "Certificate designs"
+
+msgid "تصميم شهادة"
+msgstr "Certificate design"
+
+msgid "تقييم الالتزام"
+msgstr "Commitment rating"
+
+msgid "تقييم الحفظ"
+msgstr "Memorization rating"
+
+msgid "تقييم السلوك"
+msgstr "Behavior rating"
+
+msgid "تقييم طالب"
+msgstr "Student evaluation"
+
+msgid "تقييمات الطلاب"
+msgstr "Student evaluations"
+
+msgid "تلاوة للحفظ"
+msgstr "Recitation"
+
+msgid "جداول القاعات"
+msgstr "Hall schedules"
+
+msgid "جدول قاعة"
+msgstr "Hall schedule"
+
+msgid "جدول نموذجي"
+msgstr "Schedule template"
+
+msgid "حاضر"
+msgstr "Present"
+
+msgid "حالة الطالب"
+msgstr "Status"
+
+msgid "حصة في الجدول"
+msgstr "Template session"
+
+msgid "حصص الجداول"
+msgstr "Template sessions"
+
+msgid "حضور الطلاب"
+msgstr "Student attendance"
+
+msgid "حضور الموظفين"
+msgstr "Staff attendance"
+
+msgid "حضور طالب"
+msgstr "Student attendance"
+
+msgid "حضور موظف"
+msgstr "Staff attendance"
+
+msgid "خط العنوان والاسم"
+msgstr "Title & name font"
+
+msgid "خط النص"
+msgstr "Body font"
+
+msgid "دقائق التأخير"
+msgstr "Late threshold (minutes)"
+
+msgid "رقم السورة"
+msgstr "Surah number"
+
+msgid "رقم الهاتف"
+msgstr "Phone number"
+
+msgid "رقم موبايل الطوارئ"
+msgstr "Emergency phone"
+
+msgid "سبب آخر"
+msgstr "Other"
+
+msgid "سبب الحذف"
+msgstr "Removal reason"
+
+msgid "سجّله"
+msgstr "Recorded by"
+
+msgid "سنتان ونصف"
+msgstr "2.5 years"
+
+msgid "سور القرآن الكريم"
+msgstr "Surahs"
+
+msgid "سورة"
+msgstr "Surah"
+
+msgid "شعار المقرأة"
+msgstr "Academy logo"
+
+msgid "شفافية صورة الخلفية %"
+msgstr "Background image opacity %"
+
+msgid "شهادة صادرة"
+msgstr "Issued certificate"
+
+msgid "صورة"
+msgstr "Image"
+
+msgid "صورة الخلفية"
+msgstr "Background image"
+
+msgid "صيغ الشهادات"
+msgstr "Certificate wordings"
+
+msgid "صيغة شهادة"
+msgstr "Certificate wording"
+
+msgid "طالب"
+msgstr "Student"
+
+msgid "طالبة"
+msgstr "Student (female)"
+
+msgid "ظاهرة لأولياء الأمور"
+msgstr "Visible to parents"
+
+msgid "عدد الآيات"
+msgstr "Verses"
+
+msgid "عدد الأجزاء المطلوبة قبل دخول القاعة"
+msgstr "Required completed juz"
+
+msgid "عمودي (طولي)"
+msgstr "Portrait"
+
+msgid "عنوان الشهادة"
+msgstr "Certificate title"
+
+msgid "غائب"
+msgstr "Absent"
+
+msgid "غياب بعذر"
+msgstr "Excused"
+
+msgid "غياب متكرر"
+msgstr "Repeated absence"
+
+msgid "غير نشط"
+msgstr "Inactive"
+
+msgid "فئة عمرية"
+msgstr "Age group"
+
+msgid "في انتظار التسكين"
+msgstr "Pending assignment"
+
+msgid "فيديو يوتيوب"
+msgstr "YouTube video"
+
+msgid "فيسبوك"
+msgstr "Facebook"
+
+msgid "قاعة"
+msgstr "Hall"
+
+msgid "قاعة مستوى أعلى"
+msgstr "Advanced hall"
+
+msgid "كان في قاعة"
+msgstr "Previous hall"
+
+msgid "كتبه"
+msgstr "Written by"
+
+msgid "لون اسم الطالب"
+msgstr "Student name color"
+
+msgid "لون الإطار والزخارف"
+msgstr "Frame & ornament color"
+
+msgid "لون الخلفية"
+msgstr "Background color"
+
+msgid "لون النص"
+msgstr "Text color"
+
+msgid "مادة"
+msgstr "Subject"
+
+msgid "متأخر"
+msgstr "Late"
+
+msgid "متابعة يومية"
+msgstr "Daily follow-up"
+
+msgid "متميز"
+msgstr "Distinguished"
+
+msgid "مثلاً بداية التسجيل (1 يوليو). يُحسب عمر الطفل في هذا التاريخ. اتركه فارغاً لاحتسابه بتاريخ اليوم"
+msgstr "E.g. the registration start (1 July). The child's age is calculated on this date. Leave empty to use today's date."
+
+msgid "محذوف من الكشوف"
+msgstr "Removed"
+
+msgid "مدير عام"
+msgstr "General manager"
+
+msgid "مرفوض لعدم وجود قاعة مناسبة"
+msgstr "Rejected (no suitable hall)"
+
+msgid "مستخدم"
+msgstr "User"
+
+msgid "مشرف القاعة"
+msgstr "Hall supervisor"
+
+msgid "مشرف عام"
+msgstr "General supervisor"
+
+msgid "مشرف قاعات"
+msgstr "Hall supervisor"
+
+msgid "معلم"
+msgstr "Teacher"
+
+msgid "مقطع صوتي"
+msgstr "Audio clip"
+
+msgid "ملاحظات"
+msgstr "Notes"
+
+msgid "ملاحظات إضافية"
+msgstr "Extra notes"
+
+msgid "ملاحظات الباص"
+msgstr "Bus notes"
+
+msgid "ملاحظات الحفظ"
+msgstr "Memorization notes"
+
+msgid "ملاحظات السلوك"
+msgstr "Behavior notes"
+
+msgid "ملاحظات عامة"
+msgstr "General notes"
+
+msgid "ملاحظات عامة لولي الأمر"
+msgstr "General notes for the parent"
+
+msgid "ملاحظة الحذف"
+msgstr "Removal note"
+
+msgid "من أتمّ حفظ هذا الجزء (من جزء عمّ نزولاً) يُسكَّن في قاعة «مستوى أعلى»"
+msgstr "Students who memorized past this juz (counting down from Juz Amma) are placed in an advanced hall."
+
+msgid "من سن"
+msgstr "From age"
+
+msgid "موقع القاعة"
+msgstr "Location"
+
+msgid "نبذة عن المقرأة"
+msgstr "About the academy"
+
+msgid "نشط"
+msgstr "Active"
+
+msgid "نشطة"
+msgstr "Active"
+
+msgid "واتساب"
+msgstr "WhatsApp"
+
+msgid "وسائط المتابعات"
+msgstr "Follow-up media"
+
+msgid "وسيط متابعة"
+msgstr "Follow-up media"
+
+msgid "وصف"
+msgstr "Description"
+
+msgid "وصف المادة"
+msgstr "Description"
+
+msgid "وقت الانصراف"
+msgstr "Departure time"
+
+msgid "وقت البداية"
+msgstr "Start time"
+
+msgid "وقت الحضور"
+msgstr "Arrival time"
+
+msgid "وقت النهاية"
+msgstr "End time"
+
+msgid "وقت بداية الحضور"
+msgstr "Attendance start time"
+
+msgid "ولد"
+msgstr "Boy"
+
+msgid "ولي أمر"
+msgstr "Parent"
+
+msgid "ولي الأمر"
+msgstr "Parent"
+
+msgid "يحتاج متابعة"
+msgstr "Needs attention"
+
+msgid "يشترك في الباص"
+msgstr "Uses bus"
+
+msgid "يُسكَّن فيها تلقائياً من حفظ بعد آخر جزء في التصنيف (الإعدادات العامة)"
+msgstr "Students who memorized past the classification limit (site settings) are placed here automatically."
+
+msgid "يُسند تلقائياً لأي قاعة جديدة"
+msgstr "Assigned automatically to every new hall."
+
+msgid "⚠️ يحتاج متابعة"
+msgstr "⚠️ Needs attention"
+
+msgid "✅ جيد"
+msgstr "✅ Good"
+
+msgid "➖ متوسط"
+msgstr "➖ Average"
+
+msgid "⭐ ممتاز"
+msgstr "⭐ Excellent"
