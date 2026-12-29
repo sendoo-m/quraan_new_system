@@ -47,7 +47,7 @@
 ## 🚀 تشغيل المشروع محلياً
 
 ### المتطلبات
-- Python 3.10+
+- Python 3.12+
 - Git
 
 ### خطوات التثبيت
@@ -123,7 +123,7 @@ quraan_new_system/
 # على PythonAnywhere Bash
 git clone https://github.com/sendoo-m/quraan_new_system.git
 cd quraan_new_system
-python3.10 -m venv venv
+python3.12 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
 python manage.py migrate
@@ -168,3 +168,6 @@ python manage.py collectstatic --noinput
 صُنع بـ ❤️ لخدمة تحفيظ القرآن الكريم
 
 </div>
+
+
+PythonAnywhere update and database transfer: [deployment guide](docs/PYTHONANYWHERE_UPDATE.md).

@@ -26,8 +26,10 @@ from django.conf import settings
 from django.conf.urls.static import static
 from students.views import PublicRegisterView
 from accounts.views import DashboardView
+from core.views import favicon
 
 urlpatterns = [
+    path('favicon.ico', favicon, name='favicon'),
     path('',           PublicRegisterView.as_view(), name='home'),
     path('admin/',     admin.site.urls),
     path('dashboard',  DashboardView.as_view(),      name='dashboard'),  # ← redirect view

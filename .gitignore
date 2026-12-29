@@ -6,4 +6,9 @@ db.sqlite3
 .env
 media/
 staticfiles/
+deployment_backups/
+db.sqlite3old
+/names_fixed.xlsx
+/names_review.xlsx
+/new_accounts.xlsx
 marketing/video/frames/
