@@ -7,6 +7,7 @@ from django.core.paginator import Paginator
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views import View
+from django.utils import timezone
 
 from accounts.models import User
 from accounts.permissions import HallSupervisorRequiredMixin, GeneralSupervisorRequiredMixin
@@ -126,7 +127,7 @@ class StudentAttendanceView(HallSupervisorRequiredMixin, View):
     def get(self, request):
         context = {
             'halls': get_halls_for_user(request.user),
-            'today': date.today(),
+            'today': timezone.localdate(),
         }
 
         return render(request, 'attendance/select_hall.html', context)
@@ -151,6 +152,22 @@ def get_first_post_value(post_data, key, default=None):
 
     return default
 
+
+def attendance_times(post, uid, status, existing, arrival_key, departure_key, now,
+                     automatic=True, action=''):
+    """Keep recorded times; fill new arrivals only for the selected current day."""
+    if status not in ('present', 'late'):
+        return None, None
+    arrival = (_parse_time(get_first_post_value(post, f'{arrival_key}_{uid}'))
+               or getattr(existing, arrival_key, None))
+    departure = (_parse_time(get_first_post_value(post, f'{departure_key}_{uid}'))
+                 or getattr(existing, departure_key, None))
+    if automatic:
+        arrival = arrival or now
+        if action in ('depart_all', f'depart:{uid}'):
+            departure = departure or now
+    return arrival, departure
+
 class TakeAttendanceView(HallSupervisorRequiredMixin, View):
     template_name = 'attendance/take_attendance.html'
 
@@ -160,7 +177,7 @@ class TakeAttendanceView(HallSupervisorRequiredMixin, View):
             pk=hall_id
         )
 
-        today = date.today()
+        today = timezone.localdate()
 
         students = Student.objects.filter(
             hall=hall,
@@ -208,6 +225,8 @@ class TakeAttendanceView(HallSupervisorRequiredMixin, View):
             'students_data': students_data,
             'already_taken': bool(existing_map),
             'statuses': StudentAttendance.STATUS_CHOICES,
+            'attendance_timezone': timezone.get_current_timezone_name(),
+            'attendance_now': timezone.localtime().isoformat(),
         }
 
         return render(request, self.template_name, context)
@@ -219,7 +238,7 @@ class TakeAttendanceView(HallSupervisorRequiredMixin, View):
             pk=hall_id
         )
 
-        today = date.today()
+        today = timezone.localdate()
 
         students = Student.objects.filter(
             hall=hall,
@@ -230,24 +249,23 @@ class TakeAttendanceView(HallSupervisorRequiredMixin, View):
         )
 
         saved = 0
+        action = request.POST.get('attendance_action', '')
+        now = timezone.localtime().time().replace(second=0, microsecond=0)
+        existing_map = {rec.student_id: rec for rec in StudentAttendance.objects.filter(
+            student__in=students, date=today)}
 
         for student in students:
+            if ':' in action and action not in (f'arrive:{student.id}', f'depart:{student.id}'):
+                continue
+            existing = existing_map.get(student.id)
+            if action in ('depart_all', f'depart:{student.id}') and (
+                not existing or existing.status not in ('present', 'late')
+            ):
+                continue
             status = get_first_post_value(
                 request.POST,
                 f'status_{student.id}',
                 StudentAttendance.STATUS_ABSENT
-            )
-
-            arrival_time = get_first_post_value(
-                request.POST,
-                f'arrival_time_{student.id}',
-                None
-            )
-
-            departure_time = get_first_post_value(
-                request.POST,
-                f'departure_time_{student.id}',
-                None
             )
 
             notes = get_first_post_value(
@@ -259,14 +277,22 @@ class TakeAttendanceView(HallSupervisorRequiredMixin, View):
             if status not in _STUDENT_STATUSES:
                 status = StudentAttendance.STATUS_ABSENT
 
+            if action == 'present_all' or action == f'arrive:{student.id}':
+                status = StudentAttendance.STATUS_PRESENT
+            elif action in ('depart_all', f'depart:{student.id}'):
+                status = existing.status
+            arrival, departure = attendance_times(
+                request.POST, student.id, status, existing,
+                'arrival_time', 'departure_time', now, action=action)
+
             StudentAttendance.objects.update_or_create(
                 student=student,
                 date=today,
                 defaults={
                     'hall': hall,
                     'status': status,
-                    'arrival_time': _parse_time(arrival_time),
-                    'departure_time': _parse_time(departure_time),
+                    'arrival_time': arrival,
+                    'departure_time': departure,
                     'notes': (notes or '')[:200],
                     'recorded_by': request.user,
                 }
@@ -279,6 +305,8 @@ class TakeAttendanceView(HallSupervisorRequiredMixin, View):
             f'✅ تم حفظ حضور وانصراف {saved} طالب بنجاح'
         )
 
+        if action:
+            return redirect('attendance:take', hall_id=hall.pk)
         return redirect('attendance:students')
     
 # ══════════════════════════════════════════
@@ -287,7 +315,7 @@ class TakeAttendanceView(HallSupervisorRequiredMixin, View):
 
 class StaffAttendanceView(GeneralSupervisorRequiredMixin, View):
     def get(self, request):
-        today = date.today()
+        today = timezone.localdate()
         selected_raw = request.GET.get('date', str(today))
         selected_date = parse_date(selected_raw, today)
 
@@ -354,7 +382,7 @@ class StaffAttendanceView(GeneralSupervisorRequiredMixin, View):
 
 class StaffAttendanceMarkView(GeneralSupervisorRequiredMixin, View):
     def get(self, request):
-        today = date.today()
+        today = timezone.localdate()
         target_raw = request.GET.get('date', str(today))
         target_date = parse_date(target_raw, today)
 
@@ -402,18 +430,25 @@ class StaffAttendanceMarkView(GeneralSupervisorRequiredMixin, View):
             'target_date': target_date,
             'today': today,
             'status_choices': StaffAttendance.STATUS_CHOICES,
+            'attendance_timezone': timezone.get_current_timezone_name(),
+            'attendance_now': timezone.localtime().isoformat(),
         }
 
         return render(request, 'attendance/staff_mark.html', context)
 
     @transaction.atomic
     def post(self, request):
-        today = date.today()
+        today = timezone.localdate()
         target_raw = request.POST.get('date', str(today))
         target_date = parse_date(target_raw, today)
 
-        staff_ids = request.POST.getlist('staff_ids')
+        staff_ids = list(dict.fromkeys(
+            value for value in request.POST.getlist('staff_ids') if value.isascii() and value.isdigit()))
         saved = 0
+        action = request.POST.get('attendance_action', '')
+        now = timezone.localtime().time().replace(second=0, microsecond=0)
+        existing_map = {rec.staff_id: rec for rec in StaffAttendance.objects.filter(
+            staff_id__in=staff_ids, date=target_date)}
 
         allowed_staff_ids = set(
             User.objects.filter(
@@ -432,34 +467,36 @@ class StaffAttendanceMarkView(GeneralSupervisorRequiredMixin, View):
             if uid_int not in allowed_staff_ids:
                 continue
 
-            status = request.POST.get(
-                f'status_{uid}',
-                StaffAttendance.STATUS_PRESENT
-            )
+            if ':' in action and action not in (f'arrive:{uid}', f'depart:{uid}'):
+                continue
+            existing = existing_map.get(uid_int)
+            if action in ('depart_all', f'depart:{uid}') and (
+                not existing or existing.status not in ('present', 'late')
+            ):
+                continue
+            status = get_first_post_value(
+                request.POST, f'status_{uid}', StaffAttendance.STATUS_PRESENT)
 
-            check_in = request.POST.get(
-                f'check_in_{uid}'
-            ) or None
-
-            check_out = request.POST.get(
-                f'check_out_{uid}'
-            ) or None
-
-            notes = request.POST.get(
-                f'notes_{uid}',
-                ''
-            )
+            notes = get_first_post_value(request.POST, f'notes_{uid}', '')
 
             if status not in _STAFF_STATUSES:
                 status = StaffAttendance.STATUS_PRESENT
+
+            if action == 'present_all' or action == f'arrive:{uid}':
+                status = StaffAttendance.STATUS_PRESENT
+            elif action in ('depart_all', f'depart:{uid}'):
+                status = existing.status
+            check_in, check_out = attendance_times(
+                request.POST, uid, status, existing, 'check_in', 'check_out', now,
+                automatic=(target_date == today), action=action)
 
             StaffAttendance.objects.update_or_create(
                 staff_id=uid_int,
                 date=target_date,
                 defaults={
                     'status': status,
-                    'check_in': _parse_time(check_in),
-                    'check_out': _parse_time(check_out),
+                    'check_in': check_in,
+                    'check_out': check_out,
                     'notes': notes or '',
                     'recorded_by': request.user,
                 }
@@ -472,6 +509,8 @@ class StaffAttendanceMarkView(GeneralSupervisorRequiredMixin, View):
             f'✅ تم حفظ حضور {saved} موظف ليوم {target_date}'
         )
 
+        if action:
+            return redirect(f'{request.path}?date={target_date.isoformat()}')
         return redirect('attendance:staff')
 
 
@@ -481,7 +520,7 @@ class StaffAttendanceMarkView(GeneralSupervisorRequiredMixin, View):
 
 class StaffAttendanceReportView(GeneralSupervisorRequiredMixin, View):
     def get(self, request):
-        today = date.today()
+        today = timezone.localdate()
         first_day = today.replace(day=1)
 
         from_date = parse_date(request.GET.get('from'), first_day)
@@ -609,7 +648,7 @@ class StaffAttendanceReportView(GeneralSupervisorRequiredMixin, View):
 
 class AttendanceReportView(HallSupervisorRequiredMixin, View):
     def get(self, request):
-        today = date.today()
+        today = timezone.localdate()
         first_day = today.replace(day=1)
 
         from_date = parse_date(request.GET.get('from'), first_day)
@@ -675,7 +714,7 @@ class StudentAttendanceSummaryView(HallSupervisorRequiredMixin, View):
     template_name = 'attendance/student_summary.html'
 
     def get(self, request):
-        today = date.today()
+        today = timezone.localdate()
         first_day = today.replace(day=1)
 
         from_date = parse_date(request.GET.get('from'), first_day)
@@ -766,7 +805,7 @@ class DailyAttendanceListView(HallSupervisorRequiredMixin, View):
     template_name = 'attendance/daily_attendance_list.html'
 
     def get(self, request):
-        today = date.today()
+        today = timezone.localdate()
         selected_date = parse_date(request.GET.get('date'), today)
         hall_id = _id_param(request.GET.get('hall', ''))
         status = request.GET.get('status', '')

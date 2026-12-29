@@ -3,10 +3,13 @@
 <div class="mv-wrap">
   {% for m in media %}
     {% if m.kind == 'youtube' %}
+    <div>
     <div class="mv-yt" data-yt="{{ m.youtube_id }}" title="{{ m.title }}">
       <img src="https://i.ytimg.com/vi/{{ m.youtube_id }}/hqdefault.jpg" alt="" loading="lazy">
       <span class="mv-play"><i class="bi bi-play-fill"></i></span>
       {% if m.title %}<span class="mv-cap">{{ m.title }}</span>{% endif %}
+    </div>
+    <a href="https://www.youtube.com/watch?v={{ m.youtube_id }}" target="_blank" rel="noopener" class="small">فتح الفيديو على يوتيوب</a>
     </div>
     {% elif m.kind == 'image' %}
     <a class="mv-img" href="{{ m.image_src }}" target="_blank" rel="noopener">
@@ -79,8 +82,17 @@
     document.querySelectorAll('.mv-yt:not([data-ready])').forEach(function (el) {
       el.dataset.ready = 1;
       el.addEventListener('click', function () {
-        el.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + el.dataset.yt + '?autoplay=1&rel=0" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>';
-      });
+        if (!/^[A-Za-z0-9_-]{11}$/.test(el.dataset.yt)) return;
+        var frame = document.createElement('iframe');
+        var url = new URL('https://www.youtube-nocookie.com/embed/' + el.dataset.yt);
+        url.search = new URLSearchParams({autoplay: '1', rel: '0', playsinline: '1', origin: window.location.origin});
+        frame.referrerPolicy = 'strict-origin-when-cross-origin';
+        frame.title = el.title || 'فيديو يوتيوب';
+        frame.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
+        frame.allowFullscreen = true;
+        frame.src = url.href;
+        el.replaceChildren(frame);
+      }, {once: true});
     });
     document.querySelectorAll('.rq-player:not([data-ready])').forEach(setupPlayer);
   }

@@ -172,6 +172,9 @@ LOGOUT_REDIRECT_URL = '/accounts/login/'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
+# YouTube embeds require the referring site's origin, including across domains.
+SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
+
 # مدة الجلسة عند اختيار "تذكرني" (30 يوماً)
 SESSION_COOKIE_AGE = 60 * 60 * 24 * 30
 

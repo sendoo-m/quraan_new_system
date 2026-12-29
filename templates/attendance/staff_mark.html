@@ -313,7 +313,7 @@ select.sel-excused { border-color: #67e8f9; background: #ecfeff; color: #0891b2;
     {% endif %}
 </div>
 
-<form method="post" id="staffAttForm">
+<form method="post" id="staffAttForm" data-auto-attendance="{% if target_date == today %}true{% else %}false{% endif %}" data-timezone="{{ attendance_timezone }}" data-server-now="{{ attendance_now }}">
     {% csrf_token %}
     <input type="hidden" name="date" value="{{ target_date|date:"Y-m-d" }}">
     {% for item in staff_data %}
@@ -332,9 +332,11 @@ select.sel-excused { border-color: #67e8f9; background: #ecfeff; color: #0891b2;
     {% if staff_data %}
     <div class="staff-toolbar">
         <div class="d-flex align-items-center gap-2 flex-wrap">
-            <button type="button" id="markAllPresent" class="btn-staff-present">
-                <i class="bi bi-check-all"></i>تحديد الكل حاضر
+            <button type="submit" name="attendance_action" value="present_all" id="markAllPresent" class="btn-staff-present">
+                <i class="bi bi-check-all"></i>حفظ حضور الجميع
             </button>
+            {% if target_date == today %}<button type="submit" name="attendance_action" value="depart_all" class="btn btn-sm btn-outline-primary px-3">حفظ انصراف الحاضرين الآن</button>
+            {% endif %}
             <button type="button" id="markAllAbsent" class="btn btn-sm btn-outline-danger px-3">
                 <i class="bi bi-x-circle me-1"></i>تحديد الكل غائب
             </button>
@@ -383,8 +385,8 @@ select.sel-excused { border-color: #67e8f9; background: #ecfeff; color: #0891b2;
                                 </select>
                             </div>
                         </td>
-                        <td><input type="time" name="check_in_{{ item.user.id }}"  value="{{ item.check_in|default:'' }}"></td>
-                        <td><input type="time" name="check_out_{{ item.user.id }}" value="{{ item.check_out|default:'' }}"></td>
+                        <td><input type="time" name="check_in_{{ item.user.id }}"  value="{{ item.check_in|time:"H:i"|default:'' }}"></td>
+                        <td><input type="time" name="check_out_{{ item.user.id }}" value="{{ item.check_out|time:"H:i"|default:'' }}"></td>
                         <td><input type="text" name="notes_{{ item.user.id }}"     value="{{ item.notes|default:'' }}" placeholder="ملاحظة اختيارية..."></td>
                     </tr>
                     {% empty %}
@@ -420,11 +422,11 @@ select.sel-excused { border-color: #67e8f9; background: #ecfeff; color: #0891b2;
                 <div class="staff-mobile-times">
                     <div>
                         <div class="staff-mobile-label"><i class="bi bi-box-arrow-in-right me-1"></i>وقت الحضور</div>
-                        <input type="time" name="check_in_{{ item.user.id }}"  value="{{ item.check_in|default:'' }}">
+                        <input type="time" name="check_in_{{ item.user.id }}"  value="{{ item.check_in|time:"H:i"|default:'' }}">
                     </div>
                     <div>
                         <div class="staff-mobile-label"><i class="bi bi-box-arrow-right me-1"></i>وقت الانصراف</div>
-                        <input type="time" name="check_out_{{ item.user.id }}" value="{{ item.check_out|default:'' }}">
+                        <input type="time" name="check_out_{{ item.user.id }}" value="{{ item.check_out|time:"H:i"|default:'' }}">
                     </div>
                 </div>
                 <div class="staff-mobile-notes">
@@ -460,6 +462,8 @@ select.sel-excused { border-color: #67e8f9; background: #ecfeff; color: #0891b2;
 {% endblock %}
 
 {% block extra_js %}
+{% load static %}
+<script src="{% static 'js/attendance.js' %}?v=1"></script>
 <script>
 (function () {
     const STATUS_MAP = {

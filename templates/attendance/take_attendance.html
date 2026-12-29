@@ -302,7 +302,7 @@
     </div>
 </div>
 
-<form method="post" id="attendanceForm">
+<form method="post" id="attendanceForm" data-auto-attendance="true" data-timezone="{{ attendance_timezone }}" data-server-now="{{ attendance_now }}">
     {% csrf_token %}
 
     <div class="att-stats-bar">
@@ -327,9 +327,10 @@
     {% if students_data %}
     <div class="att-toolbar">
         <div class="att-toolbar-left">
-            <button type="button" id="markAllPresent" class="btn btn-sm btn-success px-3">
-                <i class="bi bi-check-all me-1"></i>تحديد الكل حاضر
+            <button type="submit" name="attendance_action" value="present_all" id="markAllPresent" class="btn btn-sm btn-success px-3">
+                <i class="bi bi-check-all me-1"></i>حفظ حضور الجميع الآن
             </button>
+            <button type="submit" name="attendance_action" value="depart_all" class="btn btn-sm btn-outline-primary px-3">حفظ انصراف الحاضرين الآن</button>
             <button type="button" id="clearAll" class="btn btn-sm btn-outline-secondary px-3">
                 <i class="bi bi-arrow-counterclockwise me-1"></i>مسح الكل
             </button>
@@ -543,6 +544,8 @@
 {% endblock %}
 
 {% block extra_js %}
+{% load static %}
+<script src="{% static 'js/attendance.js' %}?v=1"></script>
 <script>
 (function () {
     const STATUS_COLORS = {
@@ -624,7 +627,7 @@
 
     function syncRowsByStudent(studentId, value) {
         document.querySelectorAll(`.student-row[data-id="${studentId}"]`).forEach(row => {
-            const radio = row.querySelector(`input[name="status_${studentId}"][value="${value}"]`);
+            const radio = row.querySelector(`input[type="radio"][value="${value}"]`);
 
             if (radio) {
                 radio.checked = true;
