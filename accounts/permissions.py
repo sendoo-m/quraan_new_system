@@ -13,6 +13,11 @@ class BasePermissionMixin(UserPassesTestMixin):
     - لو المستخدم غير مسجل: redirect لصفحة الدخول.
     - لو مسجل لكن ليس لديه صلاحية: 403 PermissionDenied.
     """
+    def get_test_func(self):
+        original = super().get_test_func()
+        from .role_permissions import request_has_extra_permission
+        return lambda: original() or request_has_extra_permission(self.request)
+
     def handle_no_permission(self):
         if not self.request.user.is_authenticated:
             return redirect('accounts:login')
@@ -95,9 +100,12 @@ def _is_general_supervisor_for_hall(user, hall):
     )
 
 
-def user_can_access_hall(user, hall):
+def user_can_access_hall(user, hall, resource='halls'):
     if not user.is_authenticated:
         return False
+    from .role_permissions import has_extra_permission
+    if has_extra_permission(user, resource):
+        return True
     if user.is_general_manager:
         return True
     if user.is_general_supervisor:
@@ -109,9 +117,12 @@ def user_can_access_hall(user, hall):
     return False
 
 
-def user_can_access_student(user, student):
+def user_can_access_student(user, student, resource='students'):
     if not user.is_authenticated:
         return False
+    from .role_permissions import has_extra_permission
+    if has_extra_permission(user, resource):
+        return True
     if user.is_general_manager:
         return True
     if user.is_parent:

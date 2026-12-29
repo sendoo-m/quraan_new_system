@@ -1,0 +1,9 @@
+{% for item in AUTO_PAGES %}
+{% if item.page.paginator.num_pages > 1 %}
+<nav class="d-flex align-items-center justify-content-center gap-3 flex-wrap my-4" aria-label="صفحات {{ item.label }}">
+  {% if item.previous %}<a class="btn btn-outline-primary btn-sm" href="{{ item.previous }}">السابق</a>{% endif %}
+  <span>{{ item.label }} — الصفحة {{ item.page.number }} من {{ item.page.paginator.num_pages }} · {{ item.page.paginator.count }} سجل</span>
+  {% if item.next %}<a class="btn btn-outline-primary btn-sm" href="{{ item.next }}">التالي</a>{% endif %}
+</nav>
+{% endif %}
+{% endfor %}

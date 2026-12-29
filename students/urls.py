@@ -4,6 +4,8 @@ from . import views, views_manage as vm
 app_name = 'students'
 
 urlpatterns = [
+    path('bulk-action/', views.BulkStudentActionView.as_view(), name='bulk_action'),
+    path('bulk-assign/', views.BulkAssignHallView.as_view(), name='bulk_assign'),
     path('',                      views.StudentListView.as_view(),    name='list'),
     path('register/',             views.StudentRegisterView.as_view(),name='register'),
     path('<int:pk>/',             views.StudentDetailView.as_view(),  name='detail'),

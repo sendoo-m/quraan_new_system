@@ -1,9 +1,11 @@
+from accounts.role_permissions import has_extra_permission
 """
 إدارة الكشوف: حذف الطالب من الكشوف (مع بقاء سجله) واسترجاعه، الحذف النهائي،
 وصفحة التسجيلات المكررة مع دمج حسابات أولياء الأمور.
 """
 from collections import defaultdict
 
+from core.pagination import paginate
 from django.contrib import messages
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
@@ -28,7 +30,7 @@ def _supervisor_hall_ids(user):
 
 def can_manage(user, student):
     """المدير العام دائماً؛ المشرف العام لطلاب قاعاته (أو قاعتهم السابقة إن كانوا محذوفين)."""
-    if user.is_general_manager:
+    if user.is_general_manager or has_extra_permission(user, 'students'):
         return True
     if not user.is_general_supervisor:
         return False
@@ -133,8 +135,8 @@ class DuplicatesView(GeneralSupervisorRequiredMixin, View):
             })
 
         return render(request, self.template_name, {
-            'student_groups': student_groups,
-            'parent_groups': parent_groups,
+            'student_groups': paginate(request, student_groups, key='student_page', label='Student duplicates'),
+            'parent_groups': paginate(request, parent_groups, key='parent_page', label='Parent duplicates'),
             'can_merge': request.user.is_general_manager,
             'safe_parent_groups': sum(1 for g in parent_groups if not g['phones_differ']),
         })

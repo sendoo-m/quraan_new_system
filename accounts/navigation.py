@@ -71,6 +71,7 @@ def build_menu(user):
         groups.append(('الإدارة', [
             _i('الإعدادات العامة', 'bi-gear', 'settings:home'),
             _i('المستخدمون', 'bi-person-badge', 'settings:users'),
+            _i('صلاحيات الأدوار', 'bi-shield-lock', 'settings:role_permissions'),
             _i('الفئات العمرية', 'bi-diagram-3', 'settings:age_groups'),
         ]))
 
@@ -107,6 +108,22 @@ def nav_context(request):
         return {}
     try:
         groups, bottom = build_menu(user)
+        from .role_permissions import has_extra_permission
+        existing = {item['url'] for _, items in groups for item in items}
+        additions = []
+        for section, label, icon, url in [
+            ('students', 'الطلاب', 'bi-mortarboard', 'students:list'),
+            ('halls', 'القاعات', 'bi-building', 'halls:list'),
+            ('attendance', 'حضور الطلاب', 'bi-check2-square', 'attendance:students'),
+            ('attendance', 'حضور الموظفين', 'bi-person-check', 'attendance:staff'),
+            ('evaluations', 'سجل المتابعات', 'bi-journal-text', 'evaluations:all_followups'),
+            ('certificates', 'الشهادات', 'bi-award', 'certificates:home')]:
+            if has_extra_permission(user, section, 'view') and reverse(url) not in existing:
+                additions.append(_i(label, icon, url))
+        if has_extra_permission(user, 'evaluations', 'add') and reverse('evaluations:add_followup') not in existing:
+            additions.append(_i('إضافة متابعة', 'bi-journal-plus', 'evaluations:add_followup'))
+        if additions:
+            groups.append(('الصلاحيات الإضافية', additions))
     except Exception:  # لا نُسقط الصفحة بسبب القائمة
         return {}
     best = mark_active(groups, bottom, request.path)

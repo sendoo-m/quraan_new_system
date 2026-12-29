@@ -1,5 +1,9 @@
 from django.db import models
 from django.utils import timezone
+import uuid
+from django.core.files.storage import FileSystemStorage
+from django.conf import settings
+from .validators import media_url
 from django.core.validators import MinValueValidator, MaxValueValidator
 from accounts.models import User
 from students.models import Student
@@ -45,11 +49,21 @@ class DailyFollowUp(models.Model):
         unique_together     = ['hall', 'date']
 
 
+def audio_storage():
+    return FileSystemStorage(location=settings.PRIVATE_MEDIA_ROOT)
+
+
+class AudioUpload(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='audio_uploads')
+    file = models.FileField(storage=audio_storage, upload_to='audio/%Y/%m/')
+    content_type = models.CharField(max_length=80)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
 class FollowUpMedia(models.Model):
     """
-    وسائط المتابعة اليومية — لا يُرفع أي ملف على سيرفر الموقع:
-    الفيديو على يوتيوب، والصور/الصوت على Cloudinary أو Google Drive، والتلاوات من خوادم القرآن العامة.
-    نحفظ الرابط فقط.
+    وسائط المتابعة: روابط خارجية، أو تسجيلات صوتية محمية من AudioUpload.
     """
     KIND_YOUTUBE    = 'youtube'
     KIND_IMAGE      = 'image'
@@ -64,7 +78,7 @@ class FollowUpMedia(models.Model):
 
     followup = models.ForeignKey(DailyFollowUp, on_delete=models.CASCADE, related_name='media', verbose_name=_('المتابعة'))
     kind     = models.CharField(max_length=12, choices=KIND_CHOICES, verbose_name=_('النوع'))
-    url      = models.URLField(max_length=500, blank=True, verbose_name=_('الرابط'))
+    url      = models.CharField(max_length=500, blank=True, validators=[media_url], verbose_name=_('الرابط'))
     title    = models.CharField(max_length=150, blank=True, verbose_name=_('العنوان'))
     # للتلاوة: رقم السورة والآيات والقارئ
     surah_number = models.PositiveSmallIntegerField(null=True, blank=True)

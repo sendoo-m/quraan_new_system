@@ -363,7 +363,7 @@
                 <i class="bi bi-file-earmark-excel-fill"></i>تصدير Excel
             </a>
 
-            {% if user.is_general_manager or user.is_general_supervisor %}
+            {% if user.is_general_manager or user.is_general_supervisor or EXTRA_PERMISSIONS.halls.change %}
             <a href="{% url 'halls:update' hall.pk %}" class="btn-hd btn-hd-warning">
                 <i class="bi bi-pencil-fill"></i>تعديل
             </a>

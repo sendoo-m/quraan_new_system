@@ -1,0 +1,18 @@
+{% if can_bulk_actions %}
+<form method="post" action="{% url 'students:bulk_action' %}?{{ request.GET.urlencode }}" id="studentBulkForm" class="student-bulk-bar" data-total="{{ total }}" hidden>
+  {% csrf_token %}
+  <input type="hidden" name="all_filtered" value="0" id="allFilteredStudents">
+  <span class="student-bulk-count"><i class="bi bi-check2-square"></i> <strong id="selectedStudentsCount">0</strong> <span>طالب محدد</span></span>
+  <select name="action" id="studentBulkAction" class="form-select form-select-sm" aria-label="إجراء على الطلاب المحددين" required>
+    <option value="">اختر إجراءً للمحددين…</option>
+    {% if can_bulk_assign %}<option value="auto_assign">تسكين تلقائي</option><option value="activate">تنشيط الطلاب</option><option value="deactivate">إلغاء التنشيط</option>{% endif %}
+    {% if can_bulk_remove %}<option value="remove">حذف من الكشوف مع حفظ السجلات</option>{% endif %}
+    {% if can_bulk_delete and request.GET.status == 'withdrawn' %}<option value="delete">حذف نهائي للمحذوفين وسجلاتهم</option>{% endif %}
+  </select>
+  <button type="submit" class="btn btn-sm btn-primary" id="applyStudentBulk" disabled>تطبيق الإجراء</button>
+  <button type="button" class="student-bulk-link" id="selectFilteredStudents">تحديد كل نتائج البحث ({{ total }})</button>
+  <button type="button" class="student-bulk-link ms-auto" id="clearStudentSelection">إلغاء التحديد</button>
+</form>
+<div class="student-mobile-select d-md-none"><label><input type="checkbox" class="form-check-input select-student-page"> تحديد كل طلاب الصفحة</label></div>
+{% load static %}<script src="{% static 'js/student-selection.js' %}?v=2" defer></script>
+{% endif %}

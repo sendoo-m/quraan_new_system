@@ -12,6 +12,7 @@ from django.db.models import Count
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views import View
 
+from accounts.role_permissions import has_extra_permission
 from accounts.permissions import GeneralSupervisorRequiredMixin
 from .models import ALL_DAYS, Hall, ScheduleTemplate, ScheduleTemplateEntry, Subject
 
@@ -23,9 +24,9 @@ def _parse_time(value):
         return None
 
 
-def _halls_for(user):
+def _halls_for(user, include_extra=True):
     qs = Hall.objects.filter(is_active=True).select_related('age_group', 'schedule_template')
-    if user.is_general_manager:
+    if user.is_general_manager or (include_extra and has_extra_permission(user, 'halls')):
         return qs
     if user.is_general_supervisor:
         return qs.filter(general_supervisor_assignments__supervisor=user).distinct()
@@ -37,11 +38,11 @@ def _can_edit_grid(user, tmpl):
     تعديل حصص الجدول يؤثر على كل القاعات التابعة له:
     المدير العام دائماً، والمشرف العام فقط إن كانت كل قاعات الجدول من قاعاته.
     """
-    if user.is_general_manager:
+    if user.is_general_manager or has_extra_permission(user, 'halls', 'change'):
         return True
     if not user.is_general_supervisor:
         return False
-    mine = set(_halls_for(user).values_list('pk', flat=True))
+    mine = set(_halls_for(user, include_extra=False).values_list('pk', flat=True))
     return set(tmpl.halls.values_list('pk', flat=True)) <= mine
 
 

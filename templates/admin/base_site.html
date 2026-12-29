@@ -1,6 +1,6 @@
 {% extends "admin/base.html" %}
 {% load static %}
-{% block extrahead %}{{ block.super }}{% include "partials/favicon.html" %}{% endblock %}
+{% block extrahead %}{{ block.super }}{% include "partials/favicon.html" %}<link rel="stylesheet" href="{% static 'css/admin-layout.css' %}?v=1">{% endblock %}
 {% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:"Admin" }}{% endblock %}
 
 {% block extrastyle %}{{ block.super }}

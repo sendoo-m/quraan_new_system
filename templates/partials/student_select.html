@@ -1,0 +1,3 @@
+{% if can_bulk_actions %}
+<input type="checkbox" class="form-check-input student-selection" name="student_ids" value="{{ student.pk }}" data-student-select="{{ student.pk }}" form="studentBulkForm" aria-label="تحديد {{ student.get_full_name }}">
+{% endif %}

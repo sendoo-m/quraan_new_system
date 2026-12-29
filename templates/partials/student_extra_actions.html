@@ -1,0 +1,7 @@
+{% if EXTRA_PERMISSIONS.students.delete and not user.is_general_manager and not user.is_general_supervisor %}
+{% if student.status == 'withdrawn' %}
+<form method="post" action="{% url 'students:delete' student.pk %}" class="d-inline" onsubmit="return confirm('حذف نهائي للطالب وسجلاته؟')">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button type="submit" class="btn btn-sm btn-outline-danger">حذف نهائي</button></form>
+{% else %}
+<button type="button" class="btn btn-sm btn-outline-danger" data-remove="{% url 'students:remove' student.pk %}" data-name="{{ student.get_full_name }}" data-abs="{{ student.absences }}">حذف من الكشوف</button>
+{% endif %}
+{% endif %}

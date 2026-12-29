@@ -5,6 +5,7 @@
 import json
 from datetime import date
 
+from core.pagination import paginate
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import transaction
@@ -14,6 +15,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views import View
 
+from accounts.role_permissions import has_extra_permission
 from accounts.models import SiteSettings, User
 from accounts.permissions import GeneralSupervisorRequiredMixin, user_can_access_student
 from accounts.utils import normalize_ar_name, normalize_phone
@@ -76,11 +78,13 @@ def page_context(request, t, cert, design=False):
 def _can_see(user, cert):
     if not user.is_authenticated:
         return cert.template.is_published
+    if has_extra_permission(user, 'certificates', 'view'):
+        return True
     if user.is_general_manager or user.is_general_supervisor:
         return True
     if user.is_parent:
         return cert.student.parent_id == user.pk and cert.template.is_published
-    return user_can_access_student(user, cert.student)
+    return user_can_access_student(user, cert.student, resource='certificates')
 
 
 def _eligible_students():
@@ -92,12 +96,12 @@ def _eligible_students():
 
 class CertificateHomeView(GeneralSupervisorRequiredMixin, View):
     def get(self, request):
-        done = stats_text(sync_all(by=request.user))
+        done = stats_text(sync_all(by=request.user)) if request.user.is_general_manager or request.user.is_general_supervisor else ''
         if done:
             messages.info(request, 'تحديث تلقائي حسب السن: ' + done + '.')
         templates = CertificateTemplate.objects.annotate(n=Count('issued')).order_by('-updated_at')
         return render(request, 'certificates/home.html', {
-            'templates': templates, 'themes': THEMES,
+            'templates': paginate(request, templates), 'themes': THEMES,
             'issued_total': IssuedCertificate.objects.count(),
             'students_total': _eligible_students().count(),
             'wordings': _wording_previews(),
@@ -457,7 +461,7 @@ class MyCertificatesView(LoginRequiredMixin, View):
             sync_children(request.user)
         certs = (IssuedCertificate.objects.filter(student__parent=request.user, template__is_published=True)
                  .select_related('template', 'student').order_by('-issued_on'))
-        return render(request, 'certificates/mine.html', {'certs': certs})
+        return render(request, 'certificates/mine.html', {'certs': paginate(request, certs)})
 
 
 # ───────────────────────── الصفحات العامة ─────────────────────────

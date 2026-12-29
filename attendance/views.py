@@ -1,9 +1,11 @@
 from datetime import date, datetime
+from accounts.role_permissions import has_extra_permission
+from core.pagination import paginate
 from django import forms
 from django.db import transaction
 
 from django.contrib import messages
-from django.core.paginator import Paginator
+from core.pagination import ConfiguredPaginator as Paginator
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views import View
@@ -79,7 +81,7 @@ def get_halls_for_user(user):
         'general_supervisor_assignments__supervisor'
     )
 
-    if user.is_general_manager:
+    if user.is_general_manager or has_extra_permission(user, 'attendance'):
         return base_qs
 
     if user.is_general_supervisor:
@@ -227,6 +229,7 @@ class TakeAttendanceView(HallSupervisorRequiredMixin, View):
             'statuses': StudentAttendance.STATUS_CHOICES,
             'attendance_timezone': timezone.get_current_timezone_name(),
             'attendance_now': timezone.localtime().isoformat(),
+            'can_record': request.user.is_general_manager or request.user.is_general_supervisor or request.user.is_hall_supervisor or has_extra_permission(request.user, 'attendance', 'change'),
         }
 
         return render(request, self.template_name, context)
@@ -432,6 +435,7 @@ class StaffAttendanceMarkView(GeneralSupervisorRequiredMixin, View):
             'status_choices': StaffAttendance.STATUS_CHOICES,
             'attendance_timezone': timezone.get_current_timezone_name(),
             'attendance_now': timezone.localtime().isoformat(),
+            'can_record': request.user.is_general_manager or request.user.is_general_supervisor or has_extra_permission(request.user, 'attendance', 'change'),
         }
 
         return render(request, 'attendance/staff_mark.html', context)
@@ -571,7 +575,7 @@ class StaffAttendanceReportView(GeneralSupervisorRequiredMixin, View):
             all_records = all_records.filter(staff__role=role)
 
         context = {
-            'staff_report': staff_report,
+            'staff_report': paginate(request, staff_report),
             'from_date': from_date,
             'to_date': to_date,
             'role_choices': [
@@ -707,7 +711,7 @@ class AttendanceReportView(HallSupervisorRequiredMixin, View):
 
 from django.db.models import Count, Q, F, FloatField, ExpressionWrapper, Value
 from django.db.models.functions import Coalesce
-from django.core.paginator import Paginator
+from core.pagination import ConfiguredPaginator as Paginator
 from datetime import date
 
 class StudentAttendanceSummaryView(HallSupervisorRequiredMixin, View):
@@ -880,8 +884,8 @@ class DailyAttendanceListView(HallSupervisorRequiredMixin, View):
             'selected_hall': hall_id,
             'selected_status': status,
             'search': search,
-            'student_records': student_records,
-            'staff_records': staff_records,
+            'student_records': paginate(request, student_records, key='student_page', label='Students'),
+            'staff_records': paginate(request, staff_records, key='staff_page', label='Staff'),
             'student_stats': student_stats,
             'staff_stats': staff_stats,
             'status_choices': StudentAttendance.STATUS_CHOICES,
@@ -892,7 +896,7 @@ class DailyAttendanceListView(HallSupervisorRequiredMixin, View):
 # from datetime import date, datetime
 
 # from django.contrib import messages
-# from django.core.paginator import Paginator
+# from core.pagination import ConfiguredPaginator as Paginator
 # from django.db.models import Q
 # from django.shortcuts import get_object_or_404, redirect, render
 # from django.views import View
@@ -912,7 +916,7 @@ class DailyAttendanceListView(HallSupervisorRequiredMixin, View):
 
 
 # def get_halls_for_user(user):
-#     if user.is_general_manager:
+#     if user.is_general_manager or has_extra_permission(user, 'attendance'):
 #         return Hall.objects.filter(is_active=True)
 #     if user.is_general_supervisor:
 #         return Hall.objects.filter(is_active=True, general_supervisor=user)

@@ -43,7 +43,7 @@ class RoleFilter(admin.SimpleListFilter):
 
 
 @admin.register(User)
-class CustomUserAdmin(UserAdmin):
+class CustomUserAdmin(BaseAdmin, UserAdmin):
     list_display = ('username', 'full_name', 'role_badge', 'phone', 'children_count', 'is_active', 'last_login')
     list_display_links = ('username', 'full_name')
     list_filter = (RoleFilter, 'is_active', 'is_staff', 'is_superuser', 'date_joined')
@@ -123,7 +123,7 @@ class SiteSettingsAdmin(BaseAdmin):
     list_display = ('name', 'phone', 'allow_registration', 'auto_assign_halls', 'updated_at')
     readonly_fields = ('updated_at', 'updated_by', 'logo_preview')
     fieldsets = (
-        ('Academy', {'fields': ('name', 'logo', 'logo_preview', 'address', 'phone', 'email', 'description')}),
+        ('Academy', {'fields': ('name', 'logo', 'logo_preview', 'address', 'phone', 'email', 'description', 'page_size')}),
         ('Registration', {'fields': ('allow_registration', 'auto_assign_halls', 'min_age_months', 'age_reference_date',
                                      'min_age_limit', 'max_age_limit', 'classification_last_juz')}),
         ('Attendance', {'fields': ('attendance_start_time', 'late_threshold_minutes')}),

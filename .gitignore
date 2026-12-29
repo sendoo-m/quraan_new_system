@@ -5,6 +5,7 @@ __pycache__/
 db.sqlite3
 .env
 media/
+private_media/
 staticfiles/
 deployment_backups/
 db.sqlite3old

@@ -315,6 +315,7 @@ select.sel-excused { border-color: #67e8f9; background: #ecfeff; color: #0891b2;
 
 <form method="post" id="staffAttForm" data-auto-attendance="{% if target_date == today %}true{% else %}false{% endif %}" data-timezone="{{ attendance_timezone }}" data-server-now="{{ attendance_now }}">
     {% csrf_token %}
+    <fieldset style="border:0;padding:0;margin:0;min-width:0" {% if not can_record %}disabled{% endif %}>
     <input type="hidden" name="date" value="{{ target_date|date:"Y-m-d" }}">
     {% for item in staff_data %}
         <input type="hidden" name="staff_ids" value="{{ item.user.id }}">
@@ -458,6 +459,7 @@ select.sel-excused { border-color: #67e8f9; background: #ecfeff; color: #0891b2;
     </div>
     {% endif %}
 
+</fieldset>
 </form>
 {% endblock %}
 

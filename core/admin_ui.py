@@ -60,3 +60,10 @@ class BaseAdmin(admin.ModelAdmin):
     list_per_page = 50
     save_on_top = True
     empty_value_display = '—'
+
+    def get_changelist_instance(self, request):
+        from copy import copy
+        from .pagination import page_size
+        local_admin = copy(self)
+        local_admin.list_per_page = page_size()
+        return super(BaseAdmin, local_admin).get_changelist_instance(request)

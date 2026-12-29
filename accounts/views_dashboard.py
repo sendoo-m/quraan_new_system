@@ -1,3 +1,4 @@
+from core.pagination import paginate
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.views import View
@@ -214,7 +215,7 @@ class ParentStudentReportView(ParentRequiredMixin, View):
             'recorded_by'
         ).all()
 
-        recent_attendances = all_attendance.order_by('-date')[:30]
+        recent_attendances = paginate(request, all_attendance.order_by('-date'), key='attendance_page', label='Attendance')
 
         attend_stats = {
             'present': all_attendance.filter(
@@ -266,9 +267,7 @@ class ParentStudentReportView(ParentRequiredMixin, View):
             ).count(),
         }
 
-        recent_evals = all_evals.select_related(
-            'teacher'
-        ).order_by('-date')[:20]
+        recent_evals = paginate(request, all_evals.select_related('teacher').order_by('-date'), key='evaluation_page', label='Evaluations')
 
         followups = DailyFollowUp.objects.filter(
             hall=child.hall
@@ -280,7 +279,7 @@ class ParentStudentReportView(ParentRequiredMixin, View):
             'recent_attendances': recent_attendances,
             'eval_stats': eval_stats,
             'recent_evals': recent_evals,
-            'followups': followups[:10],
+            'followups': paginate(request, followups, key='followup_page', label='Follow-ups'),
             'surahs_count': child.memorized_surahs.count(),
         }
 

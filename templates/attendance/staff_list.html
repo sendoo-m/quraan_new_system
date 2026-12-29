@@ -202,7 +202,7 @@
         </div>
     </div>
     <div class="sl-hero-actions">
-        {% if request.user.is_general_supervisor or request.user.is_general_manager %}
+        {% if request.user.is_general_supervisor or request.user.is_general_manager or EXTRA_PERMISSIONS.attendance.change %}
         <a href="{% url 'attendance:staff_mark' %}?date={{ selected_date|date:"Y-m-d" }}" class="btn-hero btn-hero-success">
             <i class="bi bi-pencil-square"></i>تسجيل حضور
         </a>

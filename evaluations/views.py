@@ -1,3 +1,5 @@
+from accounts.role_permissions import has_extra_permission
+from core.pagination import paginate
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.views import View
@@ -21,7 +23,7 @@ def _id_param(value):
     return value if value.isdigit() else ''
 
 
-def get_halls_for_user(user):
+def get_halls_for_user(user, include_extra=True):
     """
     القاعات المسموحة للمستخدم.
     تدعم النظام الجديد: أكثر من مشرف عام على نفس القاعة عبر hall_assignments.
@@ -32,7 +34,7 @@ def get_halls_for_user(user):
 
     base_qs = Hall.objects.filter(is_active=True)
 
-    if user.is_general_manager:
+    if user.is_general_manager or (include_extra and has_extra_permission(user, 'evaluations')):
         return base_qs
 
     if user.is_general_supervisor:
@@ -57,7 +59,7 @@ def get_students_for_user(user):
     """
     qs = Student.objects.select_related('hall', 'parent', 'age_group')
 
-    if user.is_general_manager:
+    if user.is_general_manager or has_extra_permission(user, 'evaluations'):
         return qs
 
     if user.is_general_supervisor:
@@ -139,6 +141,12 @@ class AddFollowUpView(HallSupervisorRequiredMixin, View):
             date=today
         ).first()
 
+        if existing and not has_extra_permission(request.user, 'evaluations', 'change'):
+            legacy_role = request.user.is_general_supervisor or request.user.is_hall_supervisor
+            if not legacy_role or not get_halls_for_user(request.user, include_extra=False).filter(pk=hall.pk).exists():
+                from django.core.exceptions import PermissionDenied
+                raise PermissionDenied('إضافة متابعة لا تمنح صلاحية تعديل متابعة موجودة.')
+
         form = DailyFollowUpForm(
             request.POST,
             instance=existing
@@ -150,7 +158,7 @@ class AddFollowUpView(HallSupervisorRequiredMixin, View):
             followup.date = today
             followup.created_by = request.user
             followup.save()
-            items, media_errors = parse_media(request.POST)
+            items, media_errors = parse_media(request.POST, user=request.user)
             save_media(followup, items)
             for e in media_errors:
                 messages.warning(request, f'⚠️ {e}')
@@ -188,11 +196,11 @@ class HallFollowUpListView(HallSupervisorRequiredMixin, View):
 
         followups = DailyFollowUp.objects.filter(
             hall=hall
-        ).prefetch_related('media').order_by('-date')[:30]
+        ).prefetch_related('media').order_by('-date')
 
         return render(request, self.template_name, {
             'hall': hall,
-            'followups': followups,
+            'followups': paginate(request, followups),
         })
 
 
@@ -479,11 +487,10 @@ class AllFollowUpsView(HallSupervisorRequiredMixin, View):
         if hall_id:
             followups = followups.filter(hall_id=hall_id)
 
-        followups = followups[:60]
 
         return render(request, self.template_name, {
             'halls': halls,
-            'followups': followups,
+            'followups': paginate(request, followups),
             'hall_id': hall_id,
         })
     
@@ -521,7 +528,7 @@ class EditFollowUpView(HallSupervisorRequiredMixin, View):
             updated.hall = followup.hall
             updated.date = followup.date
             updated.save()
-            items, media_errors = parse_media(request.POST)
+            items, media_errors = parse_media(request.POST, user=request.user)
             save_media(updated, items)
             for e in media_errors:
                 messages.warning(request, f'⚠️ {e}')

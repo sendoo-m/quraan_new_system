@@ -13,7 +13,12 @@ def user_role_context(request):
     if not request.user.is_authenticated:
         return {}
     user = request.user
+    from .role_permissions import has_extra_permission
+    from .models import RolePermission
     return {
+        'EXTRA_PERMISSIONS': {resource: {action: has_extra_permission(user, resource, action)
+                              for action, _ in RolePermission.ACTIONS}
+                              for resource, _ in RolePermission.RESOURCES},
         'is_general_manager':    user.is_general_manager,
         'is_general_supervisor': user.is_general_supervisor,
         'is_hall_supervisor':    user.is_hall_supervisor,

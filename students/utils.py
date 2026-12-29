@@ -30,7 +30,7 @@ def is_beyond_classification(completed_juz, last_juz):
     return completed_juz >= 30 - last_juz + 1
 
 
-def auto_assign_hall(student):
+def auto_assign_hall(student, allowed_halls=None):
     from accounts.models import SiteSettings
 
     age           = student.calculate_age()
@@ -59,6 +59,8 @@ def auto_assign_hall(student):
         is_active=True,
         required_completed_juz_count__lte=completed_juz,
     )
+    if allowed_halls is not None:
+        base = base.filter(pk__in=allowed_halls)
 
     # ① حفظ بعد آخر جزء في التصنيف (مثلاً بعد الزمر والشورى) → قاعة مستوى أعلى فقط
     if is_beyond_classification(completed_juz, last_juz):

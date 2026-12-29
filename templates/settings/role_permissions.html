@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block page_title %}مصفوفة صلاحيات الأدوار{% endblock %}
+{% block content %}
+<div class="page-card p-4 mb-3">
+  <h2>صلاحيات إضافية للأدوار</h2>
+  <p>الصلاحيات الحالية لكل دور تظل كما هي. الاختيارات التالية تضيف إليها، وتطبق تلقائياً على كل من يحمل الدور الآن أو لاحقاً.</p>
+  <p class="text-warning-emphasis mb-0">الإضافات تشمل جميع سجلات القسم، حتى خارج القاعات المسندة للمستخدم. أي صلاحية تنفيذ تمنح عرض القسم أيضاً. إزالة الاختيار تلغي الإضافة فقط. إدارة المستخدمين والإعدادات ومصفوفة الصلاحيات تبقى للمدير العام.</p>
+</div>
+<form method="post">{% csrf_token %}
+{% for role in roles %}
+<section class="page-card p-3 mb-3">
+  <h3 class="h5">{{ role.label }}</h3>
+  <div class="table-responsive"><table class="table align-middle">
+    <thead><tr><th>القسم</th>{% for key, label in actions %}<th class="text-center">{{ label }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for resource in role.resources %}<tr><th>{{ resource.label }}</th>{% for cell in resource.cells %}<td class="text-center"><input type="checkbox" class="form-check-input" name="grants" value="{{ cell.value }}" {% if not cell.enabled %}disabled title="هذا الإجراء غير متاح في هذا القسم"{% endif %} {% if cell.selected %}checked{% endif %} aria-label="{{ role.label }} — {{ resource.label }} — {{ cell.label }}"></td>{% endfor %}</tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endfor %}
+<button class="btn btn-primary" type="submit">حفظ وتطبيق الصلاحيات الإضافية</button>
+<a href="{% url 'settings:home' %}" class="btn btn-outline-secondary">رجوع</a>
+</form>
+{% endblock %}

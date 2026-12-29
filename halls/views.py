@@ -1,3 +1,5 @@
+from accounts.role_permissions import has_extra_permission
+from core.pagination import paginate
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.views import View
@@ -95,7 +97,7 @@ class HallListView(StaffRequiredMixin, View):
             'general_supervisor_assignments__supervisor'
         )
 
-        if user.is_general_manager:
+        if user.is_general_manager or has_extra_permission(user, 'halls'):
             return qs
 
         if user.is_general_supervisor:
@@ -114,7 +116,7 @@ class HallListView(StaffRequiredMixin, View):
     def get(self, request):
         halls = self.get_queryset(request)
         return render(request, 'halls/list.html', {
-            'halls': halls,
+            'halls': paginate(request, halls),
             'total': halls.count(),
             'active': halls.filter(is_active=True).count(),
         })
@@ -176,7 +178,7 @@ class HallDetailView(StaffRequiredMixin, View):
 
         return render(request, 'halls/detail.html', {
             'hall': hall,
-            'students': hall.students.filter(status='active').select_related('parent'),
+            'students': paginate(request, hall.students.filter(status='active').select_related('parent')),
             'schedules': hall.schedules.select_related('subject').order_by('day', 'start_time'),
             'general_supervisor_names': get_general_supervisor_names(hall),
         })
@@ -294,7 +296,7 @@ class AllSchedulesView(StaffRequiredMixin, View):
             'general_supervisor_assignments__supervisor'
         )
 
-        if user.is_general_manager:
+        if user.is_general_manager or has_extra_permission(user, 'halls'):
             return qs
 
         if user.is_general_supervisor:
@@ -360,7 +362,7 @@ class AllSchedulesView(StaffRequiredMixin, View):
             })
 
         return render(request, 'halls/all_schedules.html', {
-            'timetable': timetable,
+            'timetable': paginate(request, timetable),
             'all_halls': self.get_allowed_halls(request),
             'all_templates': templates,
             'selected_hall': hall_id,
@@ -378,7 +380,7 @@ class SubjectListView(GeneralSupervisorRequiredMixin, View):
         subjects = Subject.objects.all()
 
         return render(request, 'halls/subjects/list.html', {
-            'subjects': subjects,
+            'subjects': paginate(request, subjects),
             'total': subjects.count(),
             'active': subjects.filter(is_active=True).count(),
         })
@@ -460,7 +462,7 @@ class ScheduleTemplateListView(GeneralSupervisorRequiredMixin, View):
         templates = ScheduleTemplate.objects.prefetch_related('entries', 'halls')
 
         return render(request, 'halls/tmpl/list.html', {
-            'templates': templates,
+            'templates': paginate(request, templates),
             'total': templates.count(),
         })
 

@@ -1,4 +1,4 @@
-<!-- محرر وسائط المتابعة: يوتيوب، صور، صوت، تلاوة للحفظ — لا يُرفع شيء على سيرفر الموقع -->
+<!-- محرر وسائط المتابعة: الصوتيات محمية على الموقع، والصور والروابط الخارجية اختيارية. -->
 <style>
 .me-box{border:1.5px dashed #cbd5e1;border-radius:18px;padding:16px;background:#f8fafc;margin-top:6px}
 .me-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
@@ -61,16 +61,17 @@
   </div>
 
   <div class="me-pane" data-pane="aud">
-    {% if cloud_name and upload_preset %}
     <div class="d-flex gap-2 flex-wrap">
       <button type="button" class="btn btn-outline-danger rec-btn" id="recBtn"><i class="bi bi-mic-fill"></i> <span>تسجيل صوتي الآن</span></button>
       <label class="btn btn-outline-primary mb-0"><i class="bi bi-file-earmark-music"></i> رفع ملف صوتي
         <input type="file" accept="audio/*" hidden id="audFile"></label>
     </div>
     <div class="me-progress" id="audProg"><div></div></div>
-    <div class="me-hint">سجّل تلاوة المعلم أو نطق الآيات بصوته من الموبايل مباشرة، أو ارفع ملفاً صوتياً — يُرفع على Cloudinary.</div>
+    <audio id="recordingPreview" controls hidden class="w-100 mt-2"></audio>
+    <button type="button" id="retryAudio" class="btn btn-sm btn-outline-primary mt-2" hidden>إعادة محاولة رفع التسجيل</button>
+    <button type="button" id="discardAudio" class="btn btn-sm btn-outline-secondary mt-2" hidden>تجاهل التسجيل غير المرفوع</button>
+    <div class="me-hint" id="audioStatus" role="status" aria-live="polite">التسجيل يتطلب HTTPS والسماح بالميكروفون. الحد الأقصى 10 دقائق أو 15 ميجابايت. تُحفظ الصوتيات على الموقع وتُتاح لمن يملك صلاحية المتابعة.</div>
     <hr class="my-2"><div class="small fw-bold mb-1">أو الصق رابط مقطع</div>
-    {% endif %}
     <div class="me-row">
       <input type="url" class="form-control" id="audUrl" placeholder="رابط ملف صوتي (Google Drive أو mp3 مباشر)" dir="ltr">
       <button type="button" class="btn btn-outline-primary" id="audAdd" style="flex:0 0 auto"><i class="bi bi-plus-lg"></i> إضافة</button>
@@ -94,6 +95,8 @@
   <div id="meInputs"></div>
 </div>
 
+{% load static %}
+<script src="{% static 'js/audio-recorder.js' %}?v=1"></script>
 <script>
 (function () {
   var CLOUD = '{{ cloud_name|escapejs }}', PRESET = '{{ upload_preset|escapejs }}';
@@ -113,19 +116,23 @@
 
   function ytId(u) { var m = /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/.exec(u || ''); return m && m[1]; }
   function driveId(u) { var m = /drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:.*&)?id=|thumbnail\?id=)([A-Za-z0-9_-]{20,})/.exec(u || ''); return m && m[1]; }
-  function esc(s) { var d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
+  function esc(s) { var d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
 
   function render() {
     list.innerHTML = ''; inputs.innerHTML = '';
     items.forEach(function (it, i) {
       var th = '', label = '';
       if (it.kind === 'youtube') { th = '<div class="th" style="background-image:url(https://i.ytimg.com/vi/' + ytId(it.url) + '/mqdefault.jpg)"><i class="bi bi-play-circle-fill"></i></div>'; label = 'فيديو'; }
-      else if (it.kind === 'image') { var d = driveId(it.url); th = '<div class="th" style="background-image:url(\'' + (d ? 'https://drive.google.com/thumbnail?id=' + d + '&sz=w400' : it.url) + '\')"></div>'; label = 'صورة'; }
+      else if (it.kind === 'image') { th = '<div class="th image-thumbnail"></div>'; label = 'صورة'; }
       else if (it.kind === 'audio') { th = '<div class="th aud"><i class="bi bi-music-note-beamed"></i></div>'; label = 'مقطع صوتي'; }
       else { th = '<div class="th rec"><i class="bi bi-book-half"></i></div>'; label = 'سورة ' + surahName(it.surah) + ' (' + it.from + '–' + it.to + ')'; }
       var el = document.createElement('div'); el.className = 'me-item';
       el.innerHTML = th + '<button type="button" class="x" title="حذف">&times;</button><div class="cap">' + esc(label) +
         '<input placeholder="عنوان (اختياري)" value="' + esc(it.title) + '"></div>';
+      if (it.kind === 'image') {
+        var d = driveId(it.url);
+        el.querySelector('.image-thumbnail').style.backgroundImage = 'url(' + JSON.stringify(d ? 'https://drive.google.com/thumbnail?id=' + d + '&sz=w400' : it.url) + ')';
+      }
       el.querySelector('.x').onclick = function () { items.splice(i, 1); render(); };
       el.querySelector('input').oninput = function (e) { it.title = e.target.value; sync(); };
       list.appendChild(el);
@@ -199,33 +206,7 @@
     }
     imgFiles.value = '';
   };
-  var audFile = root.querySelector('#audFile');
-  if (audFile) audFile.onchange = async function () {
-    var f = audFile.files[0]; if (!f) return;
-    if (f.size > 15 * 1024 * 1024) { alert('الملف أكبر من 15 ميجا'); return; }
-    try { add({ kind: 'audio', url: await upload(f, 'video', root.querySelector('#audProg')), title: f.name.replace(/\.[^.]+$/, '') }); }
-    catch (e) { alert('تعذّر الرفع: ' + e); }
-    audFile.value = '';
-  };
-  var recBtn = root.querySelector('#recBtn'), rec = null, chunks = [];
-  if (recBtn) recBtn.onclick = async function () {
-    if (rec && rec.state === 'recording') { rec.stop(); return; }
-    if (!navigator.mediaDevices || !window.MediaRecorder) { alert('المتصفح لا يدعم التسجيل — استخدم رفع ملف'); return; }
-    try {
-      var stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      rec = new MediaRecorder(stream); chunks = [];
-      rec.ondataavailable = function (e) { chunks.push(e.data); };
-      rec.onstop = async function () {
-        stream.getTracks().forEach(function (t) { t.stop(); });
-        recBtn.innerHTML = '<i class="bi bi-mic-fill"></i> <span>تسجيل صوتي الآن</span>';
-        var blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
-        try { add({ kind: 'audio', url: await upload(blob, 'video', root.querySelector('#audProg')), title: 'تسجيل صوتي' }); }
-        catch (e) { alert('تعذّر رفع التسجيل: ' + e); }
-      };
-      rec.start();
-      recBtn.innerHTML = '<span class="rec-dot"></span> <span>إيقاف وحفظ التسجيل</span>';
-    } catch (e) { alert('لم يُسمح باستخدام الميكروفون'); }
-  };
+  window.initAudioRecorder(root, add, '{% url "evaluations:audio_upload" %}');
 
   render();
 })();

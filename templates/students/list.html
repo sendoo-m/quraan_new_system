@@ -210,7 +210,7 @@
         <div class="sl-stat-lbl">المحذوفون من الكشوف</div>
     </a>
 </div>
-{% if user.is_general_manager or user.is_general_supervisor %}
+{% if user.is_general_manager or user.is_general_supervisor or EXTRA_PERMISSIONS.students.change %}
 <div class="d-flex flex-wrap gap-2 mb-3">
     <a href="?absent=3" class="btn btn-sm btn-outline-danger"><i class="bi bi-calendar-x"></i> كثيرو الغياب (3 مرات فأكثر)</a>
     <a href="{% url 'students:duplicates' %}" class="btn btn-sm btn-outline-warning"><i class="bi bi-files"></i> التسجيلات المكررة</a>
@@ -279,13 +279,15 @@
         </div>
     </div>
 
+    {% include "partials/student_bulk_actions.html" %}
+
     {% if students %}
     <!-- ديسكتوب -->
     <div class="d-none d-md-block table-responsive">
         <table class="table sl-table mb-0">
             <thead>
                 <tr>
-                    <th>#</th>
+                    {% if can_bulk_actions %}<th style="width:42px"><input type="checkbox" class="form-check-input select-student-page" aria-label="تحديد كل طلاب الصفحة"></th>{% endif %}<th>#</th>
                     <th>الطالب</th>
                     <th>ولي الأمر</th>
                     <th class="d-none d-xxl-table-cell">الفئة العمرية</th>
@@ -299,7 +301,7 @@
             <tbody>
                 {% for student in students %}
                 <tr>
-                    <td class="text-muted small">{{ students.start_index|add:forloop.counter0 }}</td>
+                    {% if can_bulk_actions %}<td>{% include "partials/student_select.html" %}</td>{% endif %}<td class="text-muted small">{{ students.start_index|add:forloop.counter0 }}</td>
                     <td>
                         <div style="display:flex; align-items:center; gap:.6rem;">
                             <div class="std-avatar">{{ student.first_name|first }}{{ student.last_name|first }}</div>
@@ -335,6 +337,7 @@
                     <td class="text-muted small text-nowrap d-none d-xl-table-cell">{{ student.registration_date|date:"j M Y" }}</td>
                     <td>
                         <div class="d-flex align-items-center gap-1 justify-content-end">
+                            {% include "partials/student_extra_actions.html" %}
                             {% if user.is_teacher and not user.is_general_manager and not user.is_general_supervisor %}
                                 <a href="{% url 'evaluations:evaluate' student.pk %}" class="btn btn-sm btn-primary"><i class="bi bi-star ms-1"></i>تقييم</a>
                             {% elif student.status == 'pending' or student.status == 'rejected' %}{% if user.is_general_supervisor or user.is_general_manager %}
@@ -353,13 +356,13 @@
                                 <ul class="dropdown-menu dropdown-menu-start">
                                     <li><a class="dropdown-item" href="{% url 'students:detail' student.pk %}"><i class="bi bi-eye ms-2 text-primary"></i>عرض الملف</a></li>
                                     {% if user.is_teacher %}<li><a class="dropdown-item" href="{% url 'evaluations:evaluate' student.pk %}"><i class="bi bi-star ms-2 text-warning"></i>تقييم</a></li>{% endif %}
-                                    {% if user.is_general_manager or user.is_general_supervisor %}
+                                    {% if user.is_general_manager or user.is_general_supervisor or EXTRA_PERMISSIONS.students.change %}
                                     <li><a class="dropdown-item" href="{% url 'students:update' student.pk %}"><i class="bi bi-pencil ms-2 text-primary"></i>تعديل البيانات</a></li>
                                     {% if student.status == 'active' %}<li><a class="dropdown-item" href="{% url 'students:transfer' student.pk %}"><i class="bi bi-arrow-left-right ms-2 text-primary"></i>نقل لقاعة أخرى</a></li>{% endif %}
                                     <li><a class="dropdown-item" href="{% url 'students:manual_assign' student.pk %}"><i class="bi bi-house-add ms-2 text-primary"></i>تسكين يدوي</a></li>
                                     <li><hr class="dropdown-divider"></li>
                                     {% if student.status == 'withdrawn' %}
-                                        {% if user.is_general_manager %}
+                                        {% if user.is_general_manager or EXTRA_PERMISSIONS.students.delete %}
                                         <li><form method="post" action="{% url 'students:delete' student.pk %}" onsubmit="return confirm('حذف نهائي؟ سيُحذف سجل الحضور والتقييمات أيضاً')">{% csrf_token %}
                                             <input type="hidden" name="next" value="{{ request.get_full_path }}">
                                             <button class="dropdown-item text-danger"><i class="bi bi-trash3 ms-2"></i>حذف نهائي</button></form></li>
@@ -385,6 +388,7 @@
         <div class="sl-mobile-card s-{{ student.status }}">
             <div class="sl-mobile-body">
                 <div class="sl-mobile-top">
+                    {% include "partials/student_select.html" %}
                     <div class="std-avatar">{{ student.first_name|first }}{{ student.last_name|first }}</div>
                     <div style="flex:1; min-width:0;">
                         <div class="fw-bold" style="font-size:.92rem;">{{ student.get_full_name }}</div>
@@ -408,7 +412,7 @@
                     <span><i class="bi bi-people"></i>{{ student.age_group.name|default:"—" }}</span>
                     {% if student.absences %}<span class="text-danger"><i class="bi bi-calendar-x"></i>غياب {{ student.absences }}</span>{% endif %}
                 </div>
-                <div class="sl-mobile-actions">
+                <div class="sl-mobile-actions">{% include "partials/student_extra_actions.html" %}
                     <a href="{% url 'students:detail' student.pk %}" class="action-btn ab-view"><i class="bi bi-eye"></i>عرض</a>
 
                     {% if user.is_teacher %}
@@ -432,7 +436,7 @@
                                 <form method="post" action="{% url 'students:restore' student.pk %}" class="d-inline">{% csrf_token %}
                                     <input type="hidden" name="next" value="{{ request.get_full_path }}">
                                     <button class="action-btn ab-assign" style="border:none;cursor:pointer"><i class="bi bi-arrow-counterclockwise"></i>استرجاع</button></form>
-                                {% if user.is_general_manager %}
+                                {% if user.is_general_manager or EXTRA_PERMISSIONS.students.delete %}
                                 <form method="post" action="{% url 'students:delete' student.pk %}" class="d-inline" onsubmit="return confirm('حذف نهائي؟ سيُحذف سجل الحضور والتقييمات أيضاً')">{% csrf_token %}
                                     <input type="hidden" name="next" value="{{ request.get_full_path }}">
                                     <button class="action-btn" style="border:1px solid #fecaca;background:#fef2f2;color:#dc2626;cursor:pointer"><i class="bi bi-trash3"></i>نهائي</button></form>
@@ -485,7 +489,7 @@
     {% endif %}
 </div>
 
-{% if user.is_general_supervisor or user.is_general_manager %}
+{% if user.is_general_supervisor or user.is_general_manager or EXTRA_PERMISSIONS.students.delete %}
 <div class="modal fade" id="removeModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content" style="border-radius:18px">
   <form method="post" id="removeForm">{% csrf_token %}
     <input type="hidden" name="next" value="{{ request.get_full_path }}">

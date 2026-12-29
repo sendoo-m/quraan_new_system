@@ -7,7 +7,7 @@ class SiteSettingsForm(forms.ModelForm):
     class Meta:
         model  = SiteSettings
         fields = [
-            'name', 'logo', 'address', 'phone', 'email', 'description',
+            'name', 'logo', 'address', 'phone', 'email', 'description', 'page_size',
             'allow_registration', 'auto_assign_halls',
             'min_age_months', 'age_reference_date', 'max_age_limit', 'classification_last_juz',
             'attendance_start_time', 'late_threshold_minutes',
@@ -15,6 +15,7 @@ class SiteSettingsForm(forms.ModelForm):
             'media_cloud_name', 'media_upload_preset',
         ]
         widgets = {
+            'page_size': forms.NumberInput(attrs={'class': 'form-control', 'min': 1, 'max': 200}),
             'name':        forms.TextInput(attrs={'class': 'form-control'}),
             'logo':        forms.ClearableFileInput(attrs={'class': 'form-control'}),
             'address':     forms.TextInput(attrs={'class': 'form-control'}),

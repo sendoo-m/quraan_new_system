@@ -59,7 +59,7 @@ a{text-decoration:none}
 /* ── الهيكل ── */
 .app-layout{min-height:100vh;display:flex}
 .main-panel{flex:1;margin-right:var(--side-w);min-width:0;display:flex;flex-direction:column}
-.page-content{padding:22px 26px 40px;max-width:1500px;width:100%;margin:0 auto}
+.page-content{padding:22px 26px 40px;width:100%;margin:0;min-width:0}
 
 /* ── القائمة الجانبية ── */
 .sidebar{width:var(--side-w);position:fixed;top:0;right:0;bottom:0;z-index:1040;color:#e2f3ef;display:flex;flex-direction:column;
@@ -92,7 +92,7 @@ a{text-decoration:none}
 
 /* ── الشريط العلوي ── */
 .topbar{height:var(--top-h);position:sticky;top:0;z-index:1030;background:rgba(243,245,247,.86);backdrop-filter:blur(12px);border-bottom:1px solid rgba(15,23,42,.05)}
-.topbar .inner{height:100%;display:flex;align-items:center;gap:.9rem;padding:0 26px;max-width:1500px;margin:0 auto}
+.topbar .inner{height:100%;display:flex;align-items:center;gap:.9rem;padding:0 26px;width:100%;margin:0}
 .page-title{margin:0;font-size:1.25rem;font-weight:800;color:var(--ink);line-height:1.25}
 .page-subtitle{color:var(--muted);font-size:.8rem}
 .icon-btn{width:42px;height:42px;border-radius:12px;display:inline-grid;place-items:center;background:#fff;border:1px solid var(--line);color:#334155;font-size:1.15rem;flex-shrink:0}
@@ -195,4 +195,13 @@ a.kpi:hover{transform:translateY(-2px);box-shadow:var(--sh-2);color:inherit}
 .toast-stack .alert{margin:0;box-shadow:var(--sh-2);animation:fadeUp .3s ease both}
 @media print{.sidebar,.topbar,.bottom-nav,.toast-stack{display:none!important}.main-panel{margin:0!important}}
 .min-w-0{min-width:0}
+.student-bulk-bar{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap;padding:.8rem 1.1rem;background:#eff8f6;border-block:1px solid #d0e7e1}
+.student-bulk-bar[hidden]{display:none!important}
+.student-bulk-bar .form-select{width:auto;max-width:340px;min-width:210px;background-color:#fff}
+.student-bulk-count{display:inline-flex;align-items:center;gap:.35rem;color:#0b5f59;white-space:nowrap;font-size:.85rem}
+.student-bulk-link{border:0;background:transparent;color:#0f766e;font-size:.8rem;padding:.3rem;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.student-mobile-select{padding:.65rem 1.1rem;border-bottom:1px solid var(--line);font-size:.85rem}
+.student-is-selected{background:#f0fdfa!important;box-shadow:inset -3px 0 #0f766e}
+.student-is-selected td{background:transparent!important}
+@media(max-width:575.98px){.student-bulk-bar .form-select{width:100%;max-width:none}.student-bulk-bar{gap:.6rem;padding:.75rem}}
 .hall-ic{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-size:1.2rem;flex-shrink:0}

@@ -1,9 +1,11 @@
 from django.urls import path
 from . import views_settings as views
+from .views_permissions import RolePermissionsView
 
 app_name = 'settings'
 
 urlpatterns = [
+    path('role-permissions/', RolePermissionsView.as_view(), name='role_permissions'),
     # الرئيسية
     path('',                              views.SettingsHomeView.as_view(),      name='home'),
     path('site/',                         views.SiteSettingsView.as_view(),      name='site'),

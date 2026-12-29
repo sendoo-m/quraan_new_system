@@ -304,6 +304,7 @@
 
 <form method="post" id="attendanceForm" data-auto-attendance="true" data-timezone="{{ attendance_timezone }}" data-server-now="{{ attendance_now }}">
     {% csrf_token %}
+    <fieldset style="border:0;padding:0;margin:0;min-width:0" {% if not can_record %}disabled{% endif %}>
 
     <div class="att-stats-bar">
         <div class="att-stat present">
@@ -540,6 +541,7 @@
         </div>
     </div>
     {% endif %}
+</fieldset>
 </form>
 {% endblock %}
 

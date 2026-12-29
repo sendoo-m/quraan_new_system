@@ -2,8 +2,9 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.views import View
 from django.db.models import Count
-from django.core.paginator import Paginator
+from core.pagination import ConfiguredPaginator as Paginator
 
+from core.pagination import paginate
 from accounts.permissions import GeneralManagerRequiredMixin
 from accounts.models import User, SiteSettings, GeneralSupervisorHallAssignment
 from students.models import Student, AgeGroup
@@ -214,7 +215,7 @@ class AgeGroupsView(GeneralManagerRequiredMixin, View):
             halls_count=Count('halls', distinct=True)
         )
         context = {
-            'age_groups': age_groups,
+            'age_groups': paginate(request, age_groups),
             'total': age_groups.count(),
         }
         return render(request, 'settings/age_groups.html', context)
@@ -337,7 +338,7 @@ class AgeGroupDeleteView(GeneralManagerRequiredMixin, View):
 # # ============================================================
 # # إدارة المستخدمين
 # # ============================================================
-# from django.core.paginator import Paginator  # ← أضفها فوق
+# from core.pagination import ConfiguredPaginator as Paginator  # ← أضفها فوق
 
 # class UsersManageView(GeneralManagerRequiredMixin, View):
 #     def get(self, request):

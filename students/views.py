@@ -1,11 +1,14 @@
+from accounts.role_permissions import has_extra_permission
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.mixins import LoginRequiredMixin
+from core.pagination import paginate
 from django.contrib import messages
 from django.views import View
 from django.db.models import Q, Count
-from django.core.paginator import Paginator
+from core.pagination import ConfiguredPaginator as Paginator
 from django.db import transaction
 from django.contrib.auth import login
+from django.urls import reverse
 
 from accounts.permissions import (
     StaffRequiredMixin,
@@ -33,12 +36,12 @@ class StudentListView(StaffRequiredMixin, View):
             'parent', 'hall', 'age_group'
         ).prefetch_related('memorized_surahs')
 
-        if user.is_general_manager:
+        if user.is_general_manager or has_extra_permission(user, 'students'):
             return qs
 
         if user.is_general_supervisor:
             hall_ids = user.hall_assignments.values_list('hall_id', flat=True)
-            return qs.filter(hall_id__in=hall_ids)
+            return qs.filter(Q(hall_id__in=hall_ids) | Q(hall__general_supervisor=user) | Q(hall__isnull=True, status__in=['pending', 'rejected']))
 
         if user.is_hall_supervisor:
             return qs.filter(hall__supervisor=user)
@@ -48,7 +51,7 @@ class StudentListView(StaffRequiredMixin, View):
 
         return qs.none()
 
-    def get(self, request):
+    def get_filtered_queryset(self, request):
         students  = self.get_base_queryset(request)
         status    = request.GET.get('status', '')
         age_group = request.GET.get('age_group', '')
@@ -68,8 +71,12 @@ class StudentListView(StaffRequiredMixin, View):
         if min_abs.isdigit():
             students = students.filter(absences__gte=int(min_abs)).order_by('-absences')
         if age_group:
+            if not (age_group.isascii() and age_group.isdigit()):
+                return students.none()
             students = students.filter(age_group__id=age_group)
         if hall_id:
+            if not (hall_id.isascii() and hall_id.isdigit()):
+                return students.none()
             students = students.filter(hall_id=hall_id)
         if search:
             students = students.filter(
@@ -80,21 +87,30 @@ class StudentListView(StaffRequiredMixin, View):
                 Q(parent__username__icontains=search)
             )
 
+        return students
+
+    def get(self, request):
+        scope = self.get_base_queryset(request)
+        students = self.get_filtered_queryset(request)
+
         paginator = Paginator(students, 10)
         page      = request.GET.get('page', 1)
         students  = paginator.get_page(page)
 
         halls = Hall.objects.filter(is_active=True)
-        if request.user.is_general_supervisor:
+        if request.user.is_general_supervisor and not has_extra_permission(request.user, 'students'):
             hall_ids = request.user.hall_assignments.values_list('hall_id', flat=True)
             halls = halls.filter(id__in=hall_ids)
-        elif request.user.is_hall_supervisor:
+        elif request.user.is_hall_supervisor and not has_extra_permission(request.user, 'students'):
             halls = halls.filter(supervisor=request.user)
-        elif request.user.is_teacher:
+        elif request.user.is_teacher and not has_extra_permission(request.user, 'students'):
             halls = halls.filter(teacher=request.user)
 
         context = {
             'students':   students,
+            'can_bulk_assign': request.user.is_general_manager or request.user.is_general_supervisor or has_extra_permission(request.user, 'students', 'change'),
+            'can_bulk_remove': request.user.is_general_manager or request.user.is_general_supervisor or has_extra_permission(request.user, 'students', 'delete'),
+            'can_bulk_delete': request.user.is_general_manager or has_extra_permission(request.user, 'students', 'delete'),
             'halls':      halls,
             'age_groups': AgeGroup.objects.filter(is_active=True),
             'statuses':   Student.STATUS_CHOICES,
@@ -103,6 +119,7 @@ class StudentListView(StaffRequiredMixin, View):
             'removal_reasons': Student.REMOVAL_REASONS,
         }
         c = context['counts']
+        context['can_bulk_actions'] = context['can_bulk_assign'] or context['can_bulk_remove'] or context['can_bulk_delete']
         context['count_current'] = sum(v for k, v in c.items() if k != Student.STATUS_WITHDRAWN)
         return render(request, 'students/list.html', context)
 
@@ -114,7 +131,8 @@ class StudentRegisterView(LoginRequiredMixin, View):
         if not (
             request.user.is_parent or
             request.user.is_general_manager or
-            request.user.is_general_supervisor
+            request.user.is_general_supervisor or
+            has_extra_permission(request.user, 'students', 'add')
         ):
             messages.error(request, 'ليس لديك صلاحية تسجيل طالب')
             return redirect('dashboard')
@@ -134,6 +152,10 @@ class StudentRegisterView(LoginRequiredMixin, View):
         })
 
     def post(self, request):
+        if not (request.user.is_parent or request.user.is_general_manager or request.user.is_general_supervisor or has_extra_permission(request.user, 'students', 'add')):
+            from django.core.exceptions import PermissionDenied
+            raise PermissionDenied
+
         if request.user.is_parent:
             settings = SiteSettings.get_settings()
             if not settings.allow_registration:
@@ -194,16 +216,115 @@ class StudentDetailView(LoginRequiredMixin, View):
 
         context = {
             'student':     student,
-            'evaluations': StudentEvaluation.objects.filter(
-                               student=student).order_by('-date')[:10],
-            'attendances': StudentAttendance.objects.filter(
-                               student=student).order_by('-date')[:20],
-            'followups':   DailyFollowUp.objects.filter(
-                               hall=student.hall).order_by('-date')[:10]
-                           if student.hall else [],
+            'evaluations': paginate(request, StudentEvaluation.objects.filter(student=student).order_by('-date'), key='evaluation_page', label='Evaluations'),
+            'attendances': paginate(request, StudentAttendance.objects.filter(student=student).order_by('-date'), key='attendance_page', label='Attendance'),
+            'followups': paginate(request, DailyFollowUp.objects.filter(hall=student.hall).order_by('-date'), key='followup_page', label='Follow-ups') if student.hall else [],
             'surahs':      student.memorized_surahs.all(),
         }
         return render(request, 'students/detail.html', context)
+
+
+class BulkAssignHallView(GeneralSupervisorRequiredMixin, View):
+    @transaction.atomic
+    def post(self, request):
+        scope = StudentListView().get_filtered_queryset(request)
+        if request.POST.get('all_filtered') != '1':
+            ids = {value for value in request.POST.getlist('student_ids') if value.isascii() and value.isdigit()}
+            scope = scope.filter(pk__in=ids)
+        scope = scope.filter(hall__isnull=True, status__in=['pending', 'rejected'])
+        if scope.count() > 1000:
+            messages.error(request, 'الحد الأقصى 1000 طالب في العملية. ضيّق البحث ثم أعد المحاولة.')
+            return redirect('students:list')
+        allowed_halls = Hall.objects.filter(is_active=True)
+        if not (request.user.is_general_manager or has_extra_permission(request.user, 'students', 'change')):
+            allowed_halls = allowed_halls.filter(
+                Q(general_supervisor_assignments__supervisor=request.user) | Q(general_supervisor=request.user)).distinct()
+        hall_ids = list(allowed_halls.values_list('pk', flat=True))
+        # Lock candidate halls in a stable order so concurrent batches respect capacity.
+        list(Hall.objects.select_for_update().filter(pk__in=hall_ids).order_by('pk'))
+        student_ids = list(scope.values_list('pk', flat=True).distinct())
+        students = Student.objects.select_for_update().filter(pk__in=student_ids).order_by('pk')
+        assigned, failed, details = 0, 0, []
+        for student in students:
+            if student.hall_id or student.status not in ('pending', 'rejected'):
+                continue
+            hall, reason = auto_assign_hall(student, allowed_halls=hall_ids)
+            if hall:
+                assigned += 1
+            else:
+                failed += 1
+                if len(details) < 5:
+                    details.append(f'{student.get_full_name()}: {reason}')
+        messages.success(request, f'تم تسكين {assigned} طالب. تعذّر تسكين {failed}. الطلاب المسكنون بالفعل لم يتغيروا.')
+        if details:
+            messages.warning(request, ' — '.join(details))
+        query = request.GET.copy()
+        query.pop('page', None)
+        return redirect(reverse('students:list') + ('?' + query.urlencode() if query else ''))
+
+
+class BulkStudentActionView(GeneralSupervisorRequiredMixin, View):
+    @transaction.atomic
+    def post(self, request):
+        from django.utils import timezone
+        from django.core.exceptions import PermissionDenied
+        from django.urls import reverse
+        action = request.POST.get('action')
+        if action not in ('auto_assign', 'activate', 'deactivate', 'remove', 'delete'):
+            messages.error(request, 'اختر إجراءً صالحاً للطلاب المحددين.')
+            return redirect('students:list')
+        if action == 'delete' and not (request.user.is_general_manager or has_extra_permission(request.user, 'students', 'delete')):
+            raise PermissionDenied
+        if action == 'auto_assign':
+            return BulkAssignHallView().post(request)
+        scope = StudentListView().get_filtered_queryset(request)
+        if request.POST.get('all_filtered') != '1':
+            ids = {value for value in request.POST.getlist('student_ids') if value.isascii() and value.isdigit()}
+            scope = scope.filter(pk__in=ids)
+        if scope.count() > 1000:
+            messages.error(request, 'الحد الأقصى 1000 طالب. ضيّق البحث ثم أعد المحاولة.')
+            return redirect('students:list')
+        ids = list(scope.values_list('pk', flat=True).distinct())
+        hall_ids = list(Student.objects.filter(pk__in=ids, hall__isnull=False).values_list('hall_id', flat=True))
+        list(Hall.objects.select_for_update().filter(pk__in=hall_ids).order_by('pk'))
+        changed, skipped = 0, 0
+        for student in Student.objects.select_for_update().filter(pk__in=ids).order_by('pk'):
+            if action == 'delete':
+                if student.status != Student.STATUS_WITHDRAWN:
+                    skipped += 1
+                    continue
+                student.delete()
+                changed += 1
+                continue
+            if student.status == Student.STATUS_WITHDRAWN:
+                skipped += 1
+                continue
+            if action == 'activate':
+                if student.status == Student.STATUS_ACTIVE or not student.hall_id or not student.hall.is_active or not student.hall.accepts_student(student)[0]:
+                    skipped += 1
+                    continue
+                student.status = Student.STATUS_ACTIVE
+            elif action == 'deactivate':
+                if student.status != Student.STATUS_ACTIVE:
+                    skipped += 1
+                    continue
+                student.status = Student.STATUS_INACTIVE
+            else:
+                student.last_hall = student.hall
+                student.hall = None
+                student.status = Student.STATUS_WITHDRAWN
+                student.removed_at = timezone.now()
+                student.removal_reason = 'other'
+                student.removal_note = 'حذف جماعي من قائمة الطلاب'
+            student.save()
+            changed += 1
+        verbs = {'activate': 'تنشيط', 'deactivate': 'إلغاء تنشيط', 'remove': 'حذف من الكشوف', 'delete': 'حذف نهائي'}
+        messages.success(request, f'{verbs[action]}: تم تنفيذ الإجراء على {changed} طالب، وتخطي {skipped} لعدم انطباق الشروط.')
+        if action == 'activate' and skipped:
+            messages.info(request, 'التنشيط يتطلب تسكين الطالب في قاعة نشطة بها مكان وتناسبه. الطلاب النشطون بالفعل لا يتغيرون.')
+        query = request.GET.copy()
+        query.pop('page', None)
+        return redirect(reverse('students:list') + ('?' + query.urlencode() if query else ''))
 
 
 class AssignHallView(GeneralSupervisorRequiredMixin, View):

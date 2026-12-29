@@ -1,5 +1,6 @@
 from django.contrib.auth.models import AbstractUser
 from django.db import models
+from django.core.validators import MinValueValidator, MaxValueValidator
 from django.utils.translation import gettext_lazy as _
 
 
@@ -96,6 +97,7 @@ class User(AbstractUser):
         verbose_name_plural = _('المستخدمون')
 
 class SiteSettings(models.Model):
+    page_size = models.PositiveSmallIntegerField(default=20, validators=[MinValueValidator(1), MaxValueValidator(200)], verbose_name=_('عدد الصفوف في الصفحة'))
     name = models.CharField(max_length=200, default='مقرأة القرآن الكريم', verbose_name=_('اسم المقرأة'))
     logo = models.ImageField(upload_to='settings/', blank=True, null=True, verbose_name=_('الشعار'))
     address = models.CharField(max_length=300, blank=True, verbose_name=_('العنوان'))
@@ -161,6 +163,29 @@ class SiteSettings(models.Model):
         verbose_name_plural = _('إعدادات الموقع')
 
 
+class RolePermission(models.Model):
+    RESOURCES = [('students', _('الطلاب')), ('halls', _('القاعات والجداول')),
+                 ('attendance', _('الحضور والانصراف')), ('evaluations', _('المتابعات والتقييمات')),
+                 ('certificates', _('الشهادات'))]
+    ACTIONS = [('view', _('عرض')), ('add', _('إضافة')), ('change', _('تعديل وتنفيذ')),
+               ('delete', _('حذف'))]
+    SUPPORTED_ACTIONS = {
+        'students': {'view', 'add', 'change', 'delete'},
+        'halls': {'view', 'add', 'change', 'delete'},
+        'attendance': {'view', 'change'},
+        'evaluations': {'view', 'add', 'change'},
+        'certificates': {'view', 'add', 'change', 'delete'},
+    }
+    role = models.CharField(max_length=30, choices=User.ROLES)
+    resource = models.CharField(max_length=30, choices=RESOURCES)
+    action = models.CharField(max_length=10, choices=ACTIONS)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['role', 'resource', 'action'], name='unique_role_permission')]
+        verbose_name = _('صلاحية إضافية للدور')
+        verbose_name_plural = _('صلاحيات الأدوار الإضافية')
+
+
 class GeneralSupervisorHallAssignment(models.Model):
     supervisor = models.ForeignKey(
         User,
@@ -184,5 +209,3 @@ class GeneralSupervisorHallAssignment(models.Model):
         verbose_name = _('إسناد قاعة لمشرف عام')
         verbose_name_plural = _('إسنادات القاعات للمشرفين العامين')
         unique_together = ['supervisor', 'hall']
-
-  

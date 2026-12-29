@@ -27,9 +27,10 @@ def main():
                     raise SystemExit('Database integrity check failed')
         with ZipFile(archive, 'x', compression=ZIP_DEFLATED) as bundle:
             bundle.write(snapshot, 'db.sqlite3')
-            for file in sorted((root / 'media').rglob('*')):
-                if file.is_file():
-                    bundle.write(file, file.relative_to(root).as_posix())
+            for directory in ('media', 'private_media'):
+                for file in sorted((root / directory).rglob('*')):
+                    if file.is_file():
+                        bundle.write(file, file.relative_to(root).as_posix())
             bundle.writestr('manifest.json', json.dumps({
                 'created_utc': stamp,
                 'database_sha256': hashlib.sha256(snapshot.read_bytes()).hexdigest(),

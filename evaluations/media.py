@@ -35,7 +35,7 @@ def _int(v):
         return None
 
 
-def parse_media(post):
+def parse_media(post, user=None):
     """
     يقرأ media_kind[] / media_url[] / media_title[] / media_surah[] / media_from[] / media_to[] / media_reciter[]
     ويرجع (العناصر الصالحة، الأخطاء).
@@ -57,6 +57,20 @@ def parse_media(post):
                 continue
             items.append(dict(kind=kind, url=f'https://www.youtube.com/watch?v={vid}', title=title))
         elif kind in (FollowUpMedia.KIND_IMAGE, FollowUpMedia.KIND_AUDIO):
+            if kind == FollowUpMedia.KIND_AUDIO and url.startswith('/evaluations/audio/'):
+                from django.urls import resolve, Resolver404
+                from .audio import can_access_upload
+                from .models import AudioUpload
+                try:
+                    match = resolve(url)
+                    record = AudioUpload.objects.filter(pk=match.kwargs.get('pk')).first() if match.view_name == 'evaluations:audio' else None
+                except (Resolver404, ValueError):
+                    record = None
+                if not record or not user or not can_access_upload(user, record):
+                    errors.append('التسجيل الصوتي غير موجود أو غير مسموح لك باستخدامه')
+                    continue
+                items.append(dict(kind=kind, url=url, title=title))
+                continue
             if not url.startswith('https://'):
                 errors.append(f'الرابط يجب أن يبدأ بـ https:// — {url[:60]}')
                 continue
@@ -95,7 +109,7 @@ def editor_context(followup=None):
                               **{'from': m.ayah_from or '', 'to': m.ayah_to or ''}, reciter=m.reciter))
     st = SiteSettings.get_settings()
     return {
-        'media_json': json.dumps(items, ensure_ascii=False),
+        'media_json': json.dumps(items, ensure_ascii=False).replace('<', '\\u003c'),
         'surahs_json': json.dumps([[s.number, s.name_arabic, s.total_verses]
                                    for s in Surah.objects.order_by('-number')], ensure_ascii=False),
         'reciters': [(k, v[0]) for k, v in RECITERS.items()],

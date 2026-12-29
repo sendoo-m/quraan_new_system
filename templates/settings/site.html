@@ -13,6 +13,7 @@
 
 <form method="post" enctype="multipart/form-data" class="row g-4">
     {% csrf_token %}
+    <div class="col-12"><div class="page-card p-4"><label for="{{ form.page_size.id_for_label }}" class="form-label fw-bold">عدد الصفوف في الصفحة لجميع القوائم</label>{{ form.page_size }}{{ form.page_size.errors }}<div class="form-text">من 1 إلى 200 صف. يشمل القوائم والتقارير ولوحة الإدارة؛ كشوف التسجيل الجماعي تظل كاملة حتى لا تضيع سجلات عند الحفظ.</div><a class="btn btn-outline-primary mt-3" href="{% url 'settings:role_permissions' %}">مصفوفة صلاحيات الأدوار</a></div></div>
 
     <div class="col-lg-8">
         {% if form.non_field_errors %}
@@ -128,9 +129,9 @@
 
                 <div class="col-12">
                     <div class="border rounded-4 p-3" style="background:#f8fafc">
-                        <div class="fw-bold mb-1"><i class="bi bi-cloud-arrow-up text-success"></i> رفع الصور والتسجيلات الصوتية (اختياري — مجاني)</div>
+                        <div class="fw-bold mb-1"><i class="bi bi-cloud-arrow-up text-success"></i> رفع الصور عبر Cloudinary (اختياري)</div>
                         <div class="small text-muted mb-2" style="line-height:1.8">
-                            الصور والصوت تُرفع من متصفح المشرف مباشرة إلى <b>Cloudinary</b> (25 جيجا مجاناً) فلا تستهلك شيئاً من مساحة PythonAnywhere.
+                            الصور تُرفع من متصفح المشرف مباشرة إلى <b>Cloudinary</b>. الصوتيات والتسجيل الصوتي يعملان دون هذه الإعدادات ويُحفظان في مساحة الموقع مع حماية الوصول.
                             الإعداد مرة واحدة: ① سجّل في cloudinary.com ② انسخ <b>Cloud name</b> من الصفحة الرئيسية
                             ③ Settings ← Upload ← Upload presets ← Add upload preset ← اجعل Signing mode = <b>Unsigned</b> واحفظ ثم انسخ اسمه.
                             بدون هذا الإعداد يمكن لصق روابط الصور من Google Drive. الفيديو دائماً على يوتيوب.

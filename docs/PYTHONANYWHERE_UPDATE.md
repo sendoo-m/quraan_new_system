@@ -7,9 +7,10 @@ server database and `media/`. Do not upload an older deployment-data ZIP again.
 Open the console from the **Web > Virtualenv > Start a console in this virtualenv**
 link so the commands use the same Python environment as the website.
 
-Before updating, save a consistent SQLite backup outside the checkout and back up
-any server code/configuration edits. Review `git status --short`. Never use
-`git reset --hard` or restore the database to resolve code conflicts.
+For routine updates, follow the user's preference: do not create automatic backup
+archives or copies. Review `git status --short` and preserve the current database,
+uploaded files and `.env`. Never use `git reset --hard` or restore the database to
+resolve code conflicts. Merge any required server-specific configuration changes.
 
 ```bash
 cd /home/drmgamal/quraan_new_system
@@ -25,7 +26,8 @@ If a command fails, stop and inspect the error before proceeding. Keep `.env`,
 the database, and uploaded media on the server. If settings have local changes,
 preserve them before resolving the conflict; never display production secrets.
 Reload the site from the Web tab after all commands succeed, then check the error
-log. This update does not change the database schema. Attendance times use the
+log. Run migrations for each release; the audio/permissions/page-size release adds
+database tables and a setting. Attendance times use the
 configured Django time zone (`Africa/Cairo` in the repository).
 
 The attendance pages now provide individual **حضور الآن / انصراف الآن** buttons and
@@ -40,62 +42,60 @@ link is also available when a video cannot play inside the site. Private videos,
 owner restrictions on embedding, or browser/network blocking can still prevent
 playback and must be checked with the affected video on the deployed site.
 
-## Initial full replacement
+## Audio, bulk assignment, role permissions and page size release
 
-The project uses Django 6.0 and requires Python 3.12 or newer. The Web app
-Python version and the virtualenv version must match. Confirm both before updating.
+This release requires `python manage.py migrate --noinput` before reopening the
+site. It adds `accounts.0008` and `evaluations.0004`/`0005`; keep the live database.
+Keep the database, `media/`, and `private_media/` (if present) in place during migration.
+Preserve `.env` and adopt the current settings, including the role permission
+middleware, pagination context processor, and `PRIVATE_MEDIA_ROOT`.
 
-## Prepare the upload
+Run `python manage.py collectstatic --clear --noinput` in the correct virtualenv,
+then reload. The installed Django version must match `requirements.txt`: old admin
+static assets combined with newer Django templates can put Filter above the table.
+The custom admin layout now keeps filters on the right on desktop and uses the
+full available dashboard width. Refresh the browser after reload.
 
-Run `python scripts/package_deployment_data.py` locally. Upload the resulting
-ZIP from `deployment_backups/` directly through PythonAnywhere Files. It contains
-a consistent SQLite snapshot and all files in `media/`, including the site logo.
-It does not include `.env`, passwords from configuration, or local spreadsheets.
-The database itself contains private application data: never publish this archive.
+- Audio upload/recording is available in the daily follow-up media editor without
+  Cloudinary. Limit: 15 MB per file; microphone recordings stop after 10 minutes.
+  Microphone use requires HTTPS and the user's browser permission. Audio is saved
+  under `private_media/audio/` and served through authenticated application views.
+  **Do not add a public static mapping for `private_media/`.** Include this directory
+  in future backups. Existing external audio/image links continue to work. Audio
+  consumes the account's disk quota; remove an unwanted draft using the editor's
+  discard control. Failed uploads can be retried without losing the recording.
+- Students: use row checkboxes or the table-header checkbox to select students.
+  A compact action bar inside the table card appears only while students are
+  selected. Choose automatic assignment, activate, deactivate, or remove from lists;
+  permanent deletion is available for already withdrawn students to authorized users.
+  Select all filtered results to act across pages. Deletion asks for confirmation.
+  Bulk assignment respects age,
+  memorization and capacity, skips already placed/withdrawn students, and reports
+  failures. A general supervisor can place students only into their assigned halls.
+  The maximum batch is 1000 students.
+  Activation requires a suitable active hall with available capacity; it does not
+  bypass placement. Deactivation keeps the hall assignment. Removing from lists
+  frees the seat and retains attendance, evaluations and certificates for restore.
+- Settings > Site > Page size controls browsing lists/reports and model lists in
+  Django admin (1–200, default 20). Dashboard previews, print/export output,
+  dropdown options and bulk editing forms are intentionally not truncated.
+- Settings > Role permissions adds permissions to each role; no existing default
+  role privileges or per-user flags are removed. Added access covers all records
+  in the selected section. A view grant never grants write access. Remove a grant
+  to remove that addition only. Governance (users, settings, the matrix) and Django
+  admin authentication/permissions remain separately protected.
 
-## Back up the existing server first
+Verify audio upload/playback in an authorized follow-up, role visibility, one bulk
+assignment with known test students, configured page sizes and admin filters.
+Never test destructive actions or microphone capture against real data without
+the user's participation.
 
-Stop writes to the existing site during the replacement. Save the current Git
-commit, WSGI file, `.env`, database, and entire `media/` directory in a separate
-backup directory outside the checkout. Use SQLite's backup API for a live database,
-or copy the database only after stopping all writers. Keep this backup for rollback.
+## Existing production data
 
-The repository historically tracks `db.sqlite3` even though `.gitignore` lists it.
-Back up the server database before updating code; do not discard a modified server
-database to make `git pull` succeed. If the database is the only tracked modification,
-after verifying the backup, use `git restore -- db.sqlite3`, then `git pull --ff-only`.
-Review any other server changes before resolving them.
-
-## Apply the update
-
-1. Activate the site's virtualenv, using Python 3.12 or newer.
-2. Update the checkout with `git pull --ff-only` after the backup described above.
-3. Run `python -m pip install -r requirements.txt`.
-4. Extract the uploaded archive into a temporary directory and check its contents.
-   Replace the configured SQLite database with the uploaded snapshot and merge
-   the uploaded `media/` into the site's media directory. This replaces the live
-   records with the local snapshot; records added only on the server are not merged.
-   If `DATABASE_PATH` is set, replace that database rather than an unused checkout file.
-5. Keep the existing production `SECRET_KEY`; configure `.env` with `DEBUG=False`,
-   the actual hostname in `ALLOWED_HOSTS`, and its HTTPS origin in
-   `CSRF_TRUSTED_ORIGINS`. See `.env.example`.
-6. Run:
-
-   ```bash
-   python manage.py check
-   python manage.py migrate --noinput
-   python manage.py collectstatic --noinput
-   ```
-
-7. In the PythonAnywhere Web tab, confirm the WSGI file imports `core.settings`,
-   the correct checkout is on `sys.path`, and the selected virtualenv matches Python.
-   Map `/static/` to `<project>/staticfiles/` and `/media/` to `<project>/media/`.
-8. Reload the Web app. Verify login, students, attendance, certificates, logo,
-   and `/favicon.ico`. Check the error log before reopening writes.
-
-For rollback, stop writes, restore the saved code revision, production configuration,
-database, media, and matching dependencies, then collect static files and reload.
-Do not combine an old database with newer code without checking migration compatibility.
+The initial full replacement is already complete. Future releases use the code
+update procedure above and keep the production database and uploaded files.
+Do not extract an old deployment-data ZIP or restore Git's tracked database as
+part of a routine update. Do not create backup archives unless the user asks.
 
 References: https://docs.djangoproject.com/en/6.0/releases/6.0/
 and https://help.pythonanywhere.com/pages/PythonVersions/
