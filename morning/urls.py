@@ -5,6 +5,9 @@ from . import dashboard_views as management
 
 app_name = 'morning'
 urlpatterns = [
+    path('attendance/select/', views.hall_select, {'action': 'attendance'}, name='attendance_select'),
+    path('followup/select/', views.hall_select, {'action': 'followup'}, name='followup_select'),
+    path('evaluation/select/', views.hall_select, {'action': 'evaluation'}, name='evaluation_select'),
     path('certificates/manage/', include('morning.certificate_urls', namespace='certificates')),
     path('settings/', management.settings_home, name='settings'),
     path('settings/years/', management.years, name='years'),

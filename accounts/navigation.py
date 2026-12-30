@@ -125,7 +125,9 @@ def nav_context(request):
         groups = [('البرامج', items)]
         bottom = list(items[:4])
         mark_active(groups, bottom, request.path)
-        return {'NAV_GROUPS': groups, 'NAV_BOTTOM': bottom, 'NAV_ACTIVE_LABEL': 'المقرأة الصباحية', 'NAV_QUICK': []}
+        from morning.dashboard import quick_actions as morning_quick_actions
+        return {'NAV_GROUPS': groups, 'NAV_BOTTOM': bottom, 'NAV_ACTIVE_LABEL': 'المقرأة الصباحية',
+                'NAV_QUICK': morning_quick_actions(user)}
     try:
         groups, bottom = build_menu(user)
         from accounts.models import SiteSettings

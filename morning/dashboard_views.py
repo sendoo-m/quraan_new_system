@@ -70,6 +70,24 @@ class AcademicFilter(StyledForm):
     stage = forms.ModelChoiceField(label='المرحلة', required=False, queryset=EducationStage.objects.all())
 
 
+class StudentFilter(AcademicFilter):
+    status = forms.ChoiceField(label='الحالة', required=False, choices=[('', 'كل الحالات')] + Student.STATUS_CHOICES)
+    current_program = forms.ChoiceField(label='البرنامج الحالي', required=False,
+        choices=[('', 'كل البرامج'), ('morning', 'الصباحية'), ('summer', 'الصيفية')])
+    hall = forms.ModelChoiceField(label='القاعة', required=False, queryset=Hall.all_objects.none())
+    task = forms.ChoiceField(label='مهام اليوم', required=False, choices=[('', 'كل الطلاب'),
+        ('not_evaluated', 'لم يقيموا اليوم'), ('attendance_pending', 'لم يسجل حضورهم اليوم')])
+
+    def __init__(self, *args, user, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['hall'].queryset = own_halls(user)
+
+
+class HallFilter(AcademicFilter):
+    active = forms.ChoiceField(label='الحالة', required=False,
+        choices=[('', 'كل القاعات'), ('1', 'نشطة'), ('0', 'غير نشطة')])
+
+
 @director
 def settings_home(request):
     program = Program.objects.get(pk='morning')
@@ -196,7 +214,7 @@ def curriculum_edit(request, pk=None):
 @staff
 def halls(request):
     qs = own_halls(request.user).select_related('teacher', 'morning_profile__grade__stage', 'morning_profile__academic_year')
-    form = AcademicFilter(request.GET)
+    form = HallFilter(request.GET)
     if form.is_valid():
         data = form.cleaned_data
         if data['academic_year']:
@@ -205,6 +223,8 @@ def halls(request):
             qs = qs.filter(morning_profile__grade__stage=data['stage'])
         if data['q']:
             qs = qs.filter(Q(name__icontains=data['q']) | Q(teacher__first_name__icontains=data['q']))
+        if data['active']:
+            qs = qs.filter(is_active=data['active'] == '1')
     else:
         qs = qs.none()
     qs = qs.annotate(occupied=Count('students', filter=Q(students__program_id='morning', students__status='active')))
@@ -260,7 +280,7 @@ def profile_queryset(user):
 
 @staff
 def students(request):
-    form = AcademicFilter(request.GET)
+    form = StudentFilter(request.GET, user=request.user)
     qs = profile_queryset(request.user)
     if form.is_valid():
         data = form.cleaned_data
@@ -269,10 +289,21 @@ def students(request):
         if data['stage']:
             qs = qs.filter(grade__stage=data['stage'])
         if data['q']:
-            qs = qs.filter(Q(student__first_name__icontains=data['q']) | Q(student__last_name__icontains=data['q']) | Q(student__parent__phone__icontains=data['q']))
+            from .dashboard import search_students
+            qs = qs.filter(student__in=search_students(Student.all_objects.all(), data['q']).values('pk'))
+        if data['status']:
+            qs = qs.filter(student__status=data['status'])
+        if data['current_program']:
+            qs = qs.filter(student__program_id=data['current_program'])
+        if data['hall']:
+            qs = qs.filter(student__hall=data['hall'])
+        if data['task']:
+            from .dashboard import task_students
+            qs = qs.filter(student__in=task_students(request.user, data['task']).values('pk'))
     else:
         qs = qs.none()
-    return render(request, 'morning/students.html', {'profiles': paginate(request, qs.order_by('student__first_name', 'pk')), 'filter_form': form})
+    return render(request, 'morning/students.html', {'profiles': paginate(request, qs.order_by('student__first_name', 'pk')),
+        'filter_form': form, 'evaluation_button_label': 'تقييم اليوم'})
 
 
 @staff

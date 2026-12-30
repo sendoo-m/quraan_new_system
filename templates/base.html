@@ -26,7 +26,7 @@
                     <div class="page-subtitle d-none d-md-block text-truncate">{{ SITE_NAME|default:"مقرأة تحفيظ القرآن الكريم" }}</div>
                 </div>
 
-                {% if not user.is_parent %}
+                {% if not user.is_parent or request.program_code == 'morning' %}
                 <div class="qsearch" id="qsearch">
                     <i class="bi bi-search"></i>
                     <input type="search" id="qsInput" placeholder="ابحث عن طالب بالاسم أو الهاتف…" autocomplete="off" aria-label="بحث سريع">
@@ -98,7 +98,7 @@
   /* البحث السريع عن طالب */
   const box=document.getElementById('qsearch'), inp=document.getElementById('qsInput'), out=document.getElementById('qsResults');
   if(!inp) return;
-  const url="{% if user.is_authenticated and not user.is_parent %}{% if request.program_code == 'morning' %}{% url 'morning:quick_search' %}{% else %}{% url 'students:quick_search' %}{% endif %}{% endif %}";
+  const url="{% if user.is_authenticated %}{% if not user.is_parent or request.program_code == 'morning' %}{% if request.program_code == 'morning' %}{% url 'morning:quick_search' %}{% else %}{% url 'students:quick_search' %}{% endif %}{% endif %}{% endif %}";
   let t=null, hl=-1, items=[];
   const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   function render(list,q){

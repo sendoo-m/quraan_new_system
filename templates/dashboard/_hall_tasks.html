@@ -21,14 +21,14 @@
 
             <div class="d-flex flex-column gap-2">
             {% if mode != 'teacher' %}
-                <a class="task-btn {% if r.att_complete %}done{% elif r.has_session and r.students %}todo{% endif %}" href="{% url 'attendance:take' h.pk %}">
+                <a class="task-btn {% if r.att_complete %}done{% elif r.has_session and r.students %}todo{% endif %}" href="{% if r.attendance_url %}{{ r.attendance_url }}{% else %}{% url 'attendance:take' h.pk %}{% endif %}">
                     <span class="ic"><i class="bi {% if r.att_complete %}bi-check2-circle{% else %}bi-check2-square{% endif %}"></i></span>
                     <span>تسجيل الحضور
                         <small>{% if r.att_complete %}تم · حاضر {{ r.present }} من {{ r.students }}{% elif r.att_done %}سُجّل {{ r.att_done }} من {{ r.students }} — أكمل{% elif not r.students %}لا يوجد طلاب{% else %}لم يُسجَّل بعد{% endif %}</small>
                     </span>
                     <i class="bi bi-chevron-left go"></i>
                 </a>
-                <a class="task-btn {% if r.followup_done %}done{% elif r.has_session %}todo{% endif %}" href="{% url 'evaluations:add_followup' %}?hall={{ h.pk }}">
+                <a class="task-btn {% if r.followup_done %}done{% elif r.has_session %}todo{% endif %}" href="{% if r.followup_url %}{{ r.followup_url }}{% else %}{% url 'evaluations:add_followup' %}?hall={{ h.pk }}{% endif %}">
                     <span class="ic"><i class="bi {% if r.followup_done %}bi-journal-check{% else %}bi-journal-plus{% endif %}"></i></span>
                     <span>متابعة اليوم (الواجب والحفظ)
                         <small>{% if r.followup_done %}تمت الإضافة — اضغط للتعديل{% else %}لم تُضف بعد{% endif %}</small>
@@ -37,7 +37,7 @@
                 </a>
             {% endif %}
             {% if mode != 'supervisor' %}
-                <a class="task-btn {% if r.students and r.eval_done >= r.students %}done{% elif r.has_session and r.students %}todo{% endif %}" href="{% url 'evaluations:evaluate_hall' h.pk %}">
+                <a class="task-btn {% if r.students and r.eval_done >= r.students %}done{% elif r.has_session and r.students %}todo{% endif %}" href="{% if r.evaluation_url %}{{ r.evaluation_url }}{% else %}{% url 'evaluations:evaluate_hall' h.pk %}{% endif %}">
                     <span class="ic"><i class="bi bi-star-half"></i></span>
                     <span>تقييم الطلاب
                         <small>{% if r.eval_done %}قُيِّم {{ r.eval_done }} من {{ r.students }}{% else %}لم يُقيَّم أحد اليوم{% endif %}</small>
@@ -50,7 +50,7 @@
             <div class="d-flex align-items-center gap-2 mt-auto pt-1">
                 <div class="progress-thin flex-grow-1" title="الامتلاء"><span style="width:{{ r.fill }}%"></span></div>
                 <small class="text-muted">{{ r.students }}/{{ h.max_students }}</small>
-                <a href="{% url 'halls:detail' h.pk %}" class="btn btn-sm btn-light border" title="تفاصيل القاعة"><i class="bi bi-three-dots"></i></a>
+                <a href="{% if r.detail_url %}{{ r.detail_url }}{% else %}{% url 'halls:detail' h.pk %}{% endif %}" class="btn btn-sm btn-light border" title="تفاصيل القاعة"><i class="bi bi-three-dots"></i></a>
             </div>
         </div>
     </div>

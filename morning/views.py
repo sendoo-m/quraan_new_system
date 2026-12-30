@@ -67,10 +67,32 @@ def portal(request):
         with program_scope('summer'):
             sync_children(user)
     children = Student.all_objects.all() if user.is_general_manager else Student.all_objects.filter(parent=user)
+    from .dashboard import quick_actions, search_students
+    from accounts.today import greeting
+    summary = {'total': children.count(), 'morning': children.filter(program_id='morning').count(),
+        'summer': children.filter(program_id='summer').count(), 'pending': children.filter(status='pending').count()}
+    query = request.GET.get('q', '').strip()[:100]
+    selected_program = request.GET.get('program', '')
+    selected_status = request.GET.get('status', '')
+    if query:
+        children = search_students(children, query)
+    if selected_program in ('summer', 'morning'):
+        children = children.filter(program_id=selected_program)
+    if selected_status in dict(Student.STATUS_CHOICES):
+        children = children.filter(status=selected_status)
     children = children.select_related('program', 'hall', 'morning_profile__grade__stage').prefetch_related(
         Prefetch('program_enrollments', queryset=ProgramEnrollment.objects.select_related('program', 'academic_year'))).order_by('program_id', 'first_name', 'pk')
+    page = paginate(request, children)
+    attendance = {(row.student_id, row.program_id): row for row in StudentAttendance.all_objects.filter(
+        student_id__in=[c.pk for c in page], date=timezone.localdate())}
+    for child in page:
+        child.today_attendance = attendance.get((child.pk, child.program_id))
+    greet, icon = greeting()
     return render(request, 'morning/portal.html', {
-        'children': paginate(request, children),
+        'children': page, 'summary': summary, 'q': query, 'selected_program': selected_program,
+        'selected_status': selected_status, 'statuses': Student.STATUS_CHOICES,
+        'today': timezone.localdate(), 'greet': greet, 'greet_icon': icon,
+        'shortcuts': quick_actions(user) if user.is_parent else [],
         'summer': SiteSettings.get_settings().summer_enabled,
         'morning': SiteSettings.get_settings().morning_enabled,
     })
@@ -80,11 +102,14 @@ def portal(request):
 def enroll_morning(request, pk=None):
     if not (request.user.is_parent or request.user.is_general_manager):
         raise PermissionDenied
-    # New children are registered under the signed-in parent's permanent identity.
-    if pk is None and not request.user.is_parent:
-        raise PermissionDenied('التسجيل الجديد من حساب ولي الأمر.')
+    # Keep one permanent child identity under the selected or signed-in parent.
     student = student_for(request, pk) if pk else None
     form = MorningJoinForm(request.POST or None, student=student)
+    if pk is None and request.user.is_general_manager:
+        from django import forms
+        form.fields['parent'] = forms.ModelChoiceField(label='ولي الأمر',
+            queryset=User.objects.filter(role='parent', is_active=True).order_by('first_name', 'pk'))
+        form.order_fields(['parent'] + [name for name in form.fields if name != 'parent'])
     if request.method == 'POST' and form.is_valid():
         data = form.cleaned_data
         try:
@@ -92,9 +117,10 @@ def enroll_morning(request, pk=None):
                 write_gate()
                 enabled('morning')
                 if student is None:
-                    if Student.all_objects.filter(parent=request.user, first_name=data['first_name'], last_name=data['last_name']).exists():
+                    parent = data['parent'] if request.user.is_general_manager else request.user
+                    if Student.all_objects.filter(parent=parent, first_name=data['first_name'], last_name=data['last_name']).exists():
                         raise ValidationError('الطالب مسجل بالفعل. اختره من قائمة أبنائك لاستكمال الالتحاق.')
-                    student = Student.all_objects.create(program_id='morning', parent=request.user, **{k: data[k] for k in
+                    student = Student.all_objects.create(program_id='morning', parent=parent, **{k: data[k] for k in
                         ('first_name', 'last_name', 'date_of_birth', 'gender', 'mobile', 'emergency_phone')})
                 enrollment = join_morning(request.user, student, data['grade'], data['track'])
                 student.mobile, student.emergency_phone = data['mobile'], data['emergency_phone']
@@ -137,19 +163,27 @@ def curriculum(request):
 
 @staff
 def dashboard(request):
-    halls = own_halls(request.user).select_related('teacher', 'morning_profile__grade', 'morning_profile__academic_year')
-    students = Student.all_objects.filter(program_id='morning')
-    if not request.user.is_general_manager:
-        students = students.filter(hall__in=halls)
-    return render(request, 'morning/dashboard.html', {
-        'halls': paginate(request, halls, key='halls_page'),
-        'students': paginate(request, students.select_related('hall', 'morning_profile__grade__stage').prefetch_related(
-            Prefetch('program_enrollments', queryset=ProgramEnrollment.objects.select_related('academic_year')))),
-        'total': students.count(), 'pending': students.filter(status='pending').count(),
-        'active': students.filter(status='active').count(),
-        'program': Program.objects.get(pk='morning'),
-        'teacher_attendance': MorningTeacherAttendance.objects.filter(teacher=request.user, date=timezone.localdate()).first(),
-    })
+    from .dashboard import dashboard_context
+    context = dashboard_context(request.user)
+    context['rows'] = paginate(request, context['rows'], key='halls_page')
+    return render(request, 'morning/dashboard.html', context)
+
+
+@staff
+def hall_select(request, action):
+    from .dashboard import dashboard_context
+    context = dashboard_context(request.user)
+    task = request.GET.get('task', '')
+    rows = context['rows']
+    if task == 'attendance_pending':
+        rows = [r for r in rows if r['has_session'] and r['students'] and not r['att_complete']]
+    elif task == 'followup_pending':
+        rows = [r for r in rows if r['has_session'] and r['students'] and not r['followup_done']]
+    if action not in ('attendance', 'followup', 'evaluation'):
+        raise Http404
+    context.update({'action': action, 'rows': paginate(request, rows),
+        'selection_title': {'attendance': 'حضور الطلاب', 'followup': 'المتابعة اليومية', 'evaluation': 'تقييم الطلاب'}[action]})
+    return render(request, 'morning/hall_select.html', context)
 
 
 @staff
@@ -391,19 +425,28 @@ def template_design(request, pk):
     return DesignerView.as_view()(request, pk=pk)
 
 
-@staff
+@login_required
 def quick_search(request):
     query = request.GET.get('q', '').strip()[:100]
-    qs = Student.all_objects.filter(program_id='morning')
-    if not request.user.is_general_manager:
+    if request.user.is_parent:
+        qs = Student.all_objects.filter(parent=request.user)
+    elif request.user.is_general_manager or request.user.is_teacher:
+        qs = Student.all_objects.filter(program_id='morning')
+    else:
+        raise PermissionDenied
+    if request.user.is_teacher:
         qs = qs.filter(hall__in=own_halls(request.user))
-    from django.urls import reverse
+    from .dashboard import search_students
     rows = []
     if len(query) >= 2:
-        for student in qs.filter(Q(first_name__icontains=query) | Q(last_name__icontains=query) | Q(parent__phone__icontains=query)).select_related('hall')[:10]:
-            enrollment = student.program_enrollments.filter(program_id='morning').first()
+        for student in search_students(qs, query).select_related('hall', 'morning_profile').prefetch_related('program_enrollments')[:10]:
+            url = reverse('morning:student_detail', args=[student.pk]) if hasattr(student, 'morning_profile') else reverse('morning:dashboard')
+            if request.user.is_parent:
+                enrollment = next((en for en in student.program_enrollments.all() if en.program_id == student.program_id), None)
+                url = reverse('morning:history', args=[enrollment.pk]) if enrollment else (
+                    reverse('dashboard:student_report', args=[student.pk]) if student.program_id == 'summer' else reverse('morning:portal'))
             rows.append({'name': student.get_full_name(), 'g': student.gender, 'hall': student.hall.name if student.hall else '',
-                         'url': reverse('morning:history', args=[enrollment.pk]) if enrollment else reverse('morning:dashboard')})
+                         'url': url})
     return JsonResponse({'results': rows})
 
 
