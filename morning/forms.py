@@ -27,13 +27,13 @@ class StyledForm(forms.Form):
 class MorningJoinForm(StyledForm):
     first_name = forms.CharField(label='الاسم الأول', max_length=50)
     last_name = forms.CharField(label='باقي الاسم', max_length=50)
-    date_of_birth = forms.DateField(label='تاريخ الميلاد', widget=forms.DateInput(attrs={'type': 'date'}))
+    date_of_birth = forms.DateField(label='تاريخ الميلاد', widget=forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'))
     gender = forms.ChoiceField(label='النوع', choices=Student.GENDER_CHOICES)
     mobile = forms.CharField(label='الموبايل', max_length=20)
     emergency_phone = forms.CharField(label='رقم الطوارئ', max_length=20)
     stage = forms.ModelChoiceField(label='المرحلة', queryset=EducationStage.objects.all())
     grade = forms.ModelChoiceField(label='الصف', queryset=GradeLevel.objects.select_related('stage'))
-    track = forms.ChoiceField(label='المسار', choices=TRACKS)
+    track = forms.ChoiceField(label='المسار', choices=TRACKS, widget=forms.RadioSelect)
 
     def clean_mobile(self):
         from students.forms import _clean_optional_phone
@@ -46,6 +46,11 @@ class MorningJoinForm(StyledForm):
     def __init__(self, *args, student=None, **kwargs):
         self.student = student
         super().__init__(*args, **kwargs)
+        self.fields['track'].widget.attrs['class'] = 'form-check-input'
+        self.fields['first_name'].widget.attrs.update(autocomplete='given-name', placeholder='اسم الطالب')
+        self.fields['last_name'].widget.attrs.update(autocomplete='family-name', placeholder='الأب ثم الجد ثم العائلة')
+        for name in ('mobile', 'emergency_phone'):
+            self.fields[name].widget.attrs.update(type='tel', inputmode='tel', dir='ltr', autocomplete='tel')
         if student:
             for name in ('first_name', 'last_name', 'date_of_birth', 'gender', 'mobile', 'emergency_phone'):
                 self.fields[name].initial = getattr(student, name)

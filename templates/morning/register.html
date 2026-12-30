@@ -1,0 +1,56 @@
+{% extends 'morning/base.html' %}
+{% load static %}
+{% block title %}تسجيل الصباحية | {{ SITE_NAME }}{% endblock %}
+{% block page_title %}التسجيل في المقرأة الصباحية{% endblock %}
+{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/morning-registration.css' %}?v=1">{% endblock %}
+{% block morning_content %}
+<div class="page-card p-4 mb-4">
+  <span class="soft-badge sb-info mb-2"><i class="bi bi-sunrise"></i> المقرأة الصباحية</span>
+  <h2 class="fw-bold mb-2">{% if student %}استكمال التحاق {{ student.get_full_name }}{% else %}تسجيل طالب جديد{% endif %}</h2>
+  <p class="text-muted mb-0">أكمل بيانات الطالب، ثم اختر مرحلته وصفه واطلع على المنهج قبل تحديد المسار.</p>
+</div>
+{% if student %}<div class="alert alert-info rounded-4"><i class="bi bi-person-check ms-1"></i> نستخدم ملف الطالب الحالي. تبقى بياناته الأساسية وسجلات مشاركاته محفوظة.</div>{% else %}<div class="alert alert-info rounded-4">الطالب مسجل في الصيفية من قبل؟ <a class="fw-bold" href="{% url 'morning:portal' %}">اختر ملفه الحالي لاستكمال الالتحاق</a> دون إضافة طالب آخر.</div>{% endif %}
+<form method="post" class="row g-4" id="morningRegistration" data-curriculum-url="{% url 'morning:curriculum' %}">
+{% csrf_token %}
+<div class="col-lg-8">
+  {% if form.non_field_errors %}<div class="alert alert-danger rounded-4" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+  <section class="page-card p-4 mb-4" aria-labelledby="studentHeading">
+    <h3 class="section-title" id="studentHeading"><span class="morning-reg-step">1</span> بيانات الطالب</h3>
+    <div class="row g-3">
+      <div class="col-md-6">{% include 'morning/_field.html' with field=form.first_name %}</div>
+      <div class="col-md-6">{% include 'morning/_field.html' with field=form.last_name %}<div class="form-text">اكتب بقية الاسم دون تكرار الاسم الأول.</div></div>
+      <div class="col-md-6"><label class="form-label fw-semibold" {% if form.gender.field.disabled %}for="{{ form.gender.id_for_label }}"{% endif %}>النوع</label>{% if form.gender.field.disabled %}{{ form.gender }}{{ form.gender.errors }}{% else %}{% include 'students/_gender_pick.html' with field=form.gender %}{% endif %}</div>
+      <div class="col-md-6">{% include 'morning/_field.html' with field=form.date_of_birth %}</div>
+    </div>
+  </section>
+  <section class="page-card p-4 mb-4" aria-labelledby="contactHeading">
+    <h3 class="section-title" id="contactHeading"><span class="morning-reg-step">2</span> التواصل والطوارئ</h3>
+    <div class="row g-3"><div class="col-md-6">{% include 'morning/_field.html' with field=form.mobile %}<div class="form-text">رقم للتواصل بشأن الطالب.</div></div><div class="col-md-6">{% include 'morning/_field.html' with field=form.emergency_phone %}<div class="form-text">رقم إضافي للرجوع إليه عند الحاجة.</div></div></div>
+  </section>
+  <section class="page-card p-4 mb-4" aria-labelledby="studyHeading">
+    <h3 class="section-title" id="studyHeading"><span class="morning-reg-step">3</span> المرحلة والصف والمنهج</h3>
+    <div class="row g-3"><div class="col-md-6">{% include 'morning/_field.html' with field=form.stage %}</div><div class="col-md-6">{% include 'morning/_field.html' with field=form.grade %}</div></div>
+    <div class="morning-curriculum mt-4" role="status" aria-live="polite"><h4 class="h6 fw-bold"><i class="bi bi-book ms-1"></i> المنهج المقرر{% if academic_year %} <span class="text-muted fw-normal">· {{ academic_year }} · الفصل {{ academic_year.semester }}</span>{% endif %}</h4><p class="mb-0" id="curriculumPreview">{% if selected_curriculum %}{% for surah in selected_curriculum.surahs.all %}{{ surah.name_arabic }}{% if not forloop.last %}، {% endif %}{% empty %}لم تحدد سور المنهج بعد.{% endfor %}{% elif not academic_year %}لم يحدد العام الدراسي الحالي بعد. يرجى مراجعة الإدارة.{% else %}اختر الصف لعرض المنهج المقرر.{% endif %}</p></div>
+  </section>
+  <section class="page-card p-4 mb-4" aria-labelledby="trackHeading">
+    <h3 class="section-title" id="trackHeading"><span class="morning-reg-step">4</span> اختيار المسار</h3>
+    <p class="text-muted small">التسكين وفق الصف والنوع والمسار وسعة القاعة المتاحة.</p>
+    <div class="morning-track-grid" role="radiogroup" aria-labelledby="trackHeading">{% for option in form.track %}<label class="morning-track-card">{{ option.tag }}<span><strong>{{ option.choice_label }}</strong><small>{% if option.data.value == 'curriculum' %}دراسة المنهج المقرر للصف الدراسي.{% else %}الالتحاق بمسار مستوى الحفظ الأعلى.{% endif %}</small></span></label>{% endfor %}</div>
+    {% if form.track.errors %}<div class="text-danger small mt-2">{{ form.track.errors }}</div>{% endif %}
+    {% if form.track.field.disabled %}<div class="form-text mt-3">المسار والصف معتمدان في ملف الطالب. تغيير المسار من صلاحيات المدير.</div>{% endif %}
+  </section>
+</div>
+<aside class="col-lg-4">
+  <div class="page-card p-4 morning-form-actions">
+    <h3 class="section-title"><i class="bi bi-person-heart ms-1"></i> ولي الأمر</h3>
+    {% if form.parent %}{% include 'morning/_field.html' with field=form.parent %}{% elif user.is_parent %}<div class="alert alert-info rounded-4"><strong class="d-block">{{ user.get_full_name|default:user.username }}</strong><span class="small">يرتبط الطالب بحسابك الحالي تلقائياً.</span></div>{% else %}<p>{{ student.parent.get_full_name }}</p>{% endif %}
+    <hr><h3 class="h6 fw-bold mb-3">ملخص التسجيل</h3>
+    <dl class="morning-registration-summary"><dt>الطالب</dt><dd id="registrationName">{% if student %}{{ student.get_full_name }}{% else %}—{% endif %}</dd><dt>المرحلة</dt><dd id="registrationStage">—</dd><dt>الصف</dt><dd id="registrationGrade">—</dd><dt>المسار</dt><dd id="registrationTrack">—</dd><dt>الدوام</dt><dd>{{ registration_program.starts_at|time:'H:i' }} — {{ registration_program.ends_at|time:'H:i' }}</dd></dl>
+    <p class="small text-muted">عند توافر قاعة مطابقة يتم التسكين تلقائياً، وإلا يبقى الطالب بانتظار التسكين.</p>
+    <div class="d-grid gap-2"><button type="submit" class="btn btn-primary"><i class="bi bi-check-circle ms-1"></i> {% if student %}تأكيد الالتحاق بالصباحية{% else %}حفظ الطالب والتسكين{% endif %}</button><a class="btn btn-outline-secondary" href="{% url 'morning:portal' %}">رجوع إلى الملفات</a></div>
+  </div>
+</aside>
+</form>
+{{ grade_stages|json_script:'morningGradeStages' }}
+<script src="{% static 'js/morning-registration.js' %}?v=1" defer></script>
+{% endblock %}

@@ -1,0 +1,13 @@
+/* Registration uses the same cards, controls and colors as the summer form. */
+.morning-reg-step { display:inline-grid; place-items:center; width:30px; height:30px; margin-inline-end:.5rem; border-radius:50%; background:var(--q-primary-50,#ecfdf8); color:var(--q-primary,#0f766e); font-size:.9rem; flex-shrink:0; }
+.morning-curriculum { padding:1.15rem; border:1px solid #b9dfd7; border-radius:14px; background:#f0fdfa; color:#115e59; line-height:1.9; }
+.morning-track-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem; }
+.morning-track-card { display:flex; align-items:flex-start; gap:.7rem; padding:1rem; border:2px solid var(--line,#e3e9e7); border-radius:14px; cursor:pointer; }
+.morning-track-card input { margin-top:.25rem; flex-shrink:0; }
+.morning-track-card:has(input:checked) { background:#ecfdf8; border-color:#0f766e; }
+.morning-track-card:has(input:focus-visible) { outline:3px solid #99f6e4; outline-offset:2px; }
+.morning-track-card small { display:block; color:#64748b; margin-top:.35rem; line-height:1.7; }
+.morning-registration-summary { display:grid; grid-template-columns:auto minmax(0,1fr); gap:.65rem 1rem; font-size:.9rem; }
+.morning-registration-summary dt { color:#64748b; font-weight:500; }
+.morning-registration-summary dd { margin:0; font-weight:700; overflow-wrap:anywhere; }
+@media(max-width:575px) { .morning-track-grid { grid-template-columns:1fr; } }

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  {% include 'partials/auth_head.html' %}
+  {% include 'partials/favicon.html' %}
+  <title>تسجيل المقرأة الصباحية | {{ SITE_NAME }}</title>
+  <style>
+    .reg-hero{color:#fff;padding:28px 0 96px}.reg-hero h1{font-size:1.9rem;font-weight:800;margin:0}.reg-hero p{color:rgba(255,255,255,.8);margin:.5rem 0 0}
+    .reg-container{max-width:860px;margin:auto;padding:0 18px}.reg-wrap{max-width:860px;margin:-68px auto 36px;padding:0 18px;position:relative}
+    .reg-card{background:var(--q-surface);border-radius:26px;box-shadow:var(--q-shadow);overflow:hidden}.reg-login{color:#f0cf62;font-weight:700;text-decoration:none;white-space:nowrap}
+    .reg-steps{display:flex;gap:1rem;list-style:none;margin:0;padding:22px 28px;background:#fcfdfd;border-bottom:1px solid var(--q-border)}.reg-steps li{flex:1;display:flex;align-items:center;gap:.65rem;color:var(--q-muted);font-weight:700}.reg-steps span{width:36px;height:36px;border:2px solid var(--q-border);border-radius:50%;display:grid;place-items:center;flex:none}.reg-steps .active{color:var(--q-primary)}.reg-steps .active span{background:var(--q-primary);color:#fff;border-color:var(--q-primary)}
+    .reg-panel{padding:28px 30px}.reg-heading{display:flex;align-items:center;gap:14px;margin-bottom:24px}.reg-heading .ic{display:grid;place-items:center;width:48px;height:48px;border-radius:14px;background:var(--q-primary-50);color:var(--q-primary);font-size:1.3rem}.reg-heading h2{font-size:1.2rem;font-weight:800;margin:0}.reg-heading p{color:var(--q-muted);margin:.25rem 0 0;font-size:.9rem}
+    .reg-actions{padding:20px 30px;border-top:1px solid var(--q-border);background:#fcfdfd}.reg-footer{text-align:center;color:var(--q-muted);font-size:.85rem;padding:0 18px 28px}.reg-footer a{color:var(--q-primary);font-weight:700;text-decoration:none}
+    @media(max-width:575px){.reg-hero h1{font-size:1.45rem}.reg-panel{padding:24px 18px}.reg-steps{padding:18px;font-size:.85rem;gap:.5rem}.reg-actions{padding:18px}}
+  </style>
+</head>
+<body>
+{% url 'morning:join' as morning_join_url %}
+<header class="reg-hero q-pattern"><div class="reg-container">
+  <div class="d-flex align-items-center gap-3 mb-4"><div class="q-brand-mark">{% if SITE_LOGO %}<img src="{{ SITE_LOGO.url }}" alt="{{ SITE_NAME }}">{% else %}<i class="fa-solid fa-book-quran"></i>{% endif %}</div><div class="flex-grow-1"><strong class="d-block">{{ SITE_NAME }}</strong><small class="text-white-50">المقرأة الصباحية</small></div><a class="reg-login" href="{% url 'accounts:login' %}?next={{ morning_join_url|urlencode }}"><i class="fa-solid fa-right-to-bracket ms-1"></i> لدي حساب</a></div>
+  <h1>سجّل ابنك في المقرأة الصباحية</h1><p>ابدأ بحساب ولي الأمر، ثم أكمل بيانات الطالب واختر الصف والمسار المناسب.</p>
+</div></header>
+<main class="reg-wrap"><div class="reg-card">
+  <ol class="reg-steps" aria-label="مراحل التسجيل"><li class="active" aria-current="step"><span>1</span> حساب ولي الأمر</li><li><span>2</span> بيانات الطالب والالتحاق</li></ol>
+  <form method="post" id="morningParentAccount">
+    {% csrf_token %}
+    <div class="reg-panel">
+      <div class="reg-heading"><span class="ic"><i class="fa-solid fa-user-shield"></i></span><div><h2>بيانات ولي الأمر</h2><p>حساب واحد لمتابعة جميع أبنائك في الصباحية والصيفية.</p></div></div>
+      <div class="q-alert q-alert-info"><i class="fa-solid fa-circle-info mt-1"></i><div>لديك حساب بالصيفية؟ <a class="fw-bold" href="{% url 'accounts:login' %}?next={{ morning_join_url|urlencode }}">سجّل الدخول بحسابك الحالي</a> وأضف التحاق ابنك بالصباحية من ملفه.</div></div>
+      {% if form.non_field_errors %}<div class="q-alert q-alert-error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+      <div class="row g-3">
+        <div class="col-12"><label class="q-label" for="{{ form.full_name.id_for_label }}">{{ form.full_name.label }} <span class="req">*</span></label>{{ form.full_name }}<div class="q-error">{{ form.full_name.errors }}</div></div>
+        <div class="col-sm-6"><label class="q-label" for="{{ form.phone.id_for_label }}">{{ form.phone.label }} <span class="req">*</span></label>{{ form.phone }}<div class="q-hint">للتواصل وتسجيل الدخول إلى حسابك.</div><div class="q-error">{{ form.phone.errors }}</div></div>
+        <div class="col-sm-6"><label class="q-label" for="{{ form.username.id_for_label }}">{{ form.username.label }} <span class="req">*</span></label>{{ form.username }}<div class="q-error">{{ form.username.errors }}</div></div>
+        <div class="col-sm-6"><label class="q-label" for="{{ form.password.id_for_label }}">{{ form.password.label }} <span class="req">*</span></label><div class="q-input-wrap">{{ form.password }}<button class="q-toggle-pass" type="button" data-password="{{ form.password.id_for_label }}" aria-label="إظهار كلمة المرور" aria-pressed="false"><i class="fa-regular fa-eye"></i></button></div><div class="q-hint">استخدم كلمة مرور قوية تختلف عن اسمك ورقم هاتفك.</div><div class="q-error">{{ form.password.errors }}</div></div>
+        <div class="col-sm-6"><label class="q-label" for="{{ form.password_confirm.id_for_label }}">{{ form.password_confirm.label }} <span class="req">*</span></label><div class="q-input-wrap">{{ form.password_confirm }}<button class="q-toggle-pass" type="button" data-password="{{ form.password_confirm.id_for_label }}" aria-label="إظهار تأكيد كلمة المرور" aria-pressed="false"><i class="fa-regular fa-eye"></i></button></div><div class="q-error">{{ form.password_confirm.errors }}</div></div>
+      </div>
+    </div>
+    <div class="reg-actions"><button class="btn btn-q w-100" type="submit">إنشاء الحساب واستكمال بيانات الطالب <i class="fa-solid fa-arrow-left me-2"></i></button></div>
+  </form>
+</div></main>
+<footer class="reg-footer">{% if SITE_PHONE %}للاستفسار: <a href="tel:{{ SITE_PHONE }}" dir="ltr">{{ SITE_PHONE }}</a> · {% endif %}© {{ SITE_NAME }}</footer>
+<script>
+document.querySelectorAll('[data-password]').forEach(button => button.addEventListener('click', () => {
+  const input = document.getElementById(button.dataset.password), show = input.type === 'password';
+  input.type = show ? 'text' : 'password';
+  button.setAttribute('aria-pressed', String(show));
+  button.querySelector('i').className = show ? 'fa-regular fa-eye-slash' : 'fa-regular fa-eye';
+}));
+</script>
+</body>
+</html>

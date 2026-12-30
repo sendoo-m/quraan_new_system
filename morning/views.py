@@ -104,7 +104,7 @@ def enroll_morning(request, pk=None):
         raise PermissionDenied
     # Keep one permanent child identity under the selected or signed-in parent.
     student = student_for(request, pk) if pk else None
-    form = MorningJoinForm(request.POST or None, student=student)
+    form = MorningJoinForm(request.POST if request.method == 'POST' else None, student=student)
     if pk is None and request.user.is_general_manager:
         from django import forms
         form.fields['parent'] = forms.ModelChoiceField(label='ولي الأمر',
@@ -129,7 +129,14 @@ def enroll_morning(request, pk=None):
             return redirect('morning:portal')
         except (ValidationError, IntegrityError) as error:
             form.add_error(None, error if isinstance(error, ValidationError) else 'تعذر التسجيل؛ تحقق من عدم وجود الطالب مسبقاً.')
-    return show_form(request, form, 'الالتحاق بالمقرأة الصباحية', curriculum_lookup=True)
+    year = AcademicYear.objects.filter(is_current=True).first()
+    grade_value = form['grade'].value()
+    selected_curriculum = MorningCurriculum.objects.filter(grade_id=grade_value, academic_year=year,
+        semester=year.semester).prefetch_related('surahs').first() if year and str(grade_value).isdigit() else None
+    return show_form(request, form, 'الالتحاق بالمقرأة الصباحية', template_name='morning/register.html',
+        student=student, academic_year=year, registration_program=Program.objects.get(pk='morning'),
+        selected_curriculum=selected_curriculum,
+        grade_stages={str(pk): str(stage) for pk, stage in GradeLevel.objects.values_list('pk', 'stage_id')})
 
 
 @login_required
@@ -406,7 +413,7 @@ def parent_account(request):
     settings = SiteSettings.get_settings()
     if not settings.morning_enabled or not settings.allow_registration:
         return render(request, 'students/registration_closed.html')
-    form = ParentRegisterForm(request.POST or None)
+    form = ParentRegisterForm(request.POST if request.method == 'POST' else None)
     if request.method == 'POST' and form.is_valid():
         parent = form.save(commit=False)
         parent.role = User.ROLE_PARENT
@@ -414,7 +421,7 @@ def parent_account(request):
         parent.save()
         login(request, parent, backend='accounts.backends.UsernameOrPhoneBackend')
         return redirect('morning:join')
-    return show_form(request, form, 'إنشاء حساب ولي أمر للصباحية — إن كان لديك حساب فسجل الدخول إليه')
+    return show_form(request, form, 'إنشاء حساب ولي أمر للصباحية', template_name='morning/parent_account.html')
 
 
 @staff
