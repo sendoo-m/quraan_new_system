@@ -1,0 +1,45 @@
+{% extends 'morning/base.html' %}
+{% block title %}{{ action }} قاعة | {{ SITE_NAME }}{% endblock %}
+{% block page_title %}{{ action }} قاعة صباحية{% endblock %}
+{% block morning_content %}
+<div class="page-card p-4 mb-4">
+    <h2 class="fw-bold mb-2">{{ action }} قاعة صباحية</h2>
+    <p class="text-muted mb-0">أدخل بيانات القاعة، والمعلم المسؤول، والمجموعة الدراسية والطاقة الاستيعابية.</p>
+</div>
+<form method="post" class="row g-4">
+    {% csrf_token %}
+    <div class="col-lg-8">
+        <div class="page-card p-4 mb-4">
+            <div class="section-title">البيانات الأساسية</div>
+            {% if form.non_field_errors %}<div class="alert alert-danger rounded-4">{{ form.non_field_errors }}</div>{% endif %}
+            <div class="row g-3">
+                <div class="col-md-6">{% include 'morning/_field.html' with field=form.name %}</div>
+                <div class="col-md-6">{% include 'morning/_field.html' with field=form.location %}</div>
+                <div class="col-md-6">{% include 'morning/_field.html' with field=form.max_students %}</div>
+                <div class="col-md-6">{% include 'morning/_field.html' with field=form.academic_year %}</div>
+            </div>
+        </div>
+        <div class="page-card p-4 mb-4">
+            <div class="section-title">الطاقم المسؤول</div>
+            <div class="row g-3"><div class="col-md-12">{% include 'morning/_field.html' with field=form.teacher %}</div></div>
+        </div>
+        <div class="page-card p-4">
+            <div class="section-title">المجموعة الدراسية والحالة</div>
+            <div class="row g-3">
+                <div class="col-md-6">{% include 'morning/_field.html' with field=form.stage %}</div>
+                <div class="col-md-6">{% include 'morning/_field.html' with field=form.grade %}</div>
+                <div class="col-md-6">{% include 'morning/_field.html' with field=form.gender %}</div>
+                <div class="col-md-6">{% include 'morning/_field.html' with field=form.track %}</div>
+                <div class="col-12">{% include 'morning/_field.html' with field=form.is_active %}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="page-card p-4 morning-form-actions">
+            <div class="section-title">الإجراءات</div>
+            <div class="d-grid gap-2"><button type="submit" class="btn btn-primary"><i class="bi bi-check-circle ms-2"></i>حفظ القاعة</button><a href="{{ back_url }}" class="btn btn-outline-secondary">رجوع</a></div>
+        </div>
+    </div>
+</form>
+{% include 'morning/_form_scripts.html' %}
+{% endblock %}

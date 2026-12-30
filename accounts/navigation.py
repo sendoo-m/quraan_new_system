@@ -107,14 +107,17 @@ def nav_context(request):
     if not user or not user.is_authenticated:
         return {}
     if getattr(request, 'program_code', 'summer') == 'morning' and (user.is_general_manager or user.is_teacher or user.is_parent):
-        items = [_i('أبنائي والبرامج', 'bi-people', 'morning:portal')] if user.is_parent else [
+        items = [_i('أبنائي والبرامج', 'bi-people', 'morning:portal'),
+                 _i('شهادات الصباحية', 'bi-award', 'morning:certificates:mine'),
+                 _i('شهادات الصيفية', 'bi-award', 'certificates:mine'),
+                 _i('بياناتي', 'bi-person-gear', 'dashboard:parent_profile')] if user.is_parent else [
             _i('المقرأة الصباحية', 'bi-sunrise', 'morning:dashboard'),
             _i('طلاب الصباحية', 'bi-mortarboard', 'morning:students'),
             _i('القاعات', 'bi-building', 'morning:halls'),
             _i('حضور المعلمين', 'bi-person-check', 'morning:teacher_attendance'),
             _i('التقارير', 'bi-bar-chart', 'morning:reports')]
         if user.is_general_manager:
-            items += [_i('الشهادات الشهرية', 'bi-award', 'morning:monthly'),
+            items += [_i('الشهادات', 'bi-award', 'morning:certificates:home'),
                       _i('استثناءات الشهادات', 'bi-person-dash', 'morning:exclusions'),
                       _i('إعدادات الصباحية', 'bi-gear', 'morning:settings'),
                       _i('الترقية السنوية', 'bi-arrow-up-square', 'morning:promotions'),

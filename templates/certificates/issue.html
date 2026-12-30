@@ -15,6 +15,7 @@
 </style>
 {% endblock %}
 {% block content %}
+{% block issue_content %}
 <div class="is-head mb-3">
   <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
     <a href="{% url 'certificates:home' %}" class="btn btn-sm btn-light"><i class="bi bi-arrow-right"></i></a>
@@ -116,4 +117,5 @@
     i.closest('tr').querySelector('.pick').checked = true; upd(); }); });
 })();
 </script>
+{% endblock %}
 {% endblock %}

@@ -1,0 +1,7 @@
+{% if field %}
+{% if field.field.widget.input_type == 'checkbox' and not field.field.widget.allow_multiple_selected %}
+<div class="form-check form-switch mt-2">{{ field }}<label class="form-check-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label></div>
+{% else %}<label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% endif %}
+{% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+{% if field.errors %}<div class="text-danger small mt-1">{{ field.errors }}</div>{% endif %}
+{% endif %}

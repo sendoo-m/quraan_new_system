@@ -57,7 +57,7 @@
 <input type="hidden" name="then" id="f-then" value="">
 
 <div class="dz-top d-flex flex-wrap align-items-center gap-2 mb-3">
-  <a href="{% if t.program_id == 'morning' %}{% url 'morning:monthly' %}{% else %}{% url 'certificates:home' %}{% endif %}" class="btn btn-sm btn-light" title="رجوع"><i class="bi bi-arrow-right"></i></a>
+  <a href="{% if t.program_id == 'morning' %}{% url 'morning:certificates:home' %}{% else %}{% url 'certificates:home' %}{% endif %}" class="btn btn-sm btn-light" title="رجوع"><i class="bi bi-arrow-right"></i></a>
   <i class="bi bi-pencil text-muted"></i>
   <input class="dz-name flex-grow-1" name="name" value="{{ t.name }}" maxlength="120">
   <div class="seg">
@@ -74,6 +74,7 @@
  <div class="accordion" id="acc">
 
   {# ═══ لمن الشهادة ═══ #}
+  {% if t.program_id != 'morning' %}
   <div class="accordion-item"><h2 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#a0"><i class="bi bi-people"></i>لمن هذا النموذج؟ <span class="badge bg-light text-secondary border ms-auto me-2 fw-normal" id="rule-badge">{{ t.rules_text }}</span></button></h2>
   <div id="a0" class="accordion-collapse collapse"><div class="accordion-body">
     <div class="small text-muted mb-2">لو عملت أكثر من نموذج (مثلاً: للبنات، للأولاد، للصغار، للكبار) فالتوزيع التلقائي يعطي كل طالب النموذج المناسب له.</div>
@@ -92,6 +93,7 @@
   </div></div></div>
 
   {# ═══ الألوان ═══ #}
+  {% endif %}
   <div class="accordion-item"><h2 class="accordion-header"><button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#a1"><i class="bi bi-palette2"></i>الثيم والألوان والإطار</button></h2>
   <div id="a1" class="accordion-collapse collapse show"><div class="accordion-body">
     <label class="small d-block">ثيمات جاهزة <span class="text-muted fw-normal">(نقطة بداية، ثم عدّل ما تريد)</span></label>
@@ -472,7 +474,7 @@
     var fd = new FormData(); fd.append('title', $('#wd-title').value);
     fd.append('before', form.elements['before_name'].value); fd.append('after', form.elements['after_name'].value);
     fd.append('csrfmiddlewaretoken', form.elements['csrfmiddlewaretoken'].value);
-    fetch('{% url "certificates:wording_add" %}', { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+    fetch('{% if t.program_id == "morning" %}{% url "morning:certificates:wording_add" %}{% else %}{% url "certificates:wording_add" %}{% endif %}', { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } })
       .then(function (r) { return r.json(); }).then(function (j) {
         if (!j.ok) { $('#wd-err').textContent = j.error; return; }
         WORDINGS[j.id] = { title: j.title, before: j.before, after: j.after };

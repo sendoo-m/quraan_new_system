@@ -1,24 +1,22 @@
 {% extends 'morning/base.html' %}
+{% block title %}{{ title }} | {{ SITE_NAME }}{% endblock %}
 {% block page_title %}{{ title }}{% endblock %}
 {% block morning_content %}
-{% if monthly_management %}<div class="d-flex gap-2 flex-wrap mb-3"><a class="btn btn-outline-primary" href="{% url 'morning:template_create' %}">إعداد قالب شهادة شهرية</a><a class="btn btn-outline-secondary" href="{% url 'morning:exclusions' %}">استثناءات الشهادات</a></div>{% endif %}
-<div class="card p-4 mx-auto" style="max-width:900px"><h2 class="h4 mb-4">{{ title }}</h2>
-{% if back_url %}<a class="small d-inline-block mb-3" href="{{ back_url }}"><i class="bi bi-arrow-right"></i> رجوع للقائمة</a>{% endif %}
-{% if notice %}<p class="text-muted">{{ notice }}</p>{% endif %}
-{% if student %}<p>{{ student.get_full_name }} · {{ student.date_of_birth }} · {{ student.get_gender_display }}. سيتم الاحتفاظ بالهوية والسجلات السابقة وتطبيق شروط السن والحفظ للصيفية.</p>{% endif %}
-<form method="post" enctype="multipart/form-data">{% csrf_token %}{{ form.non_field_errors }}
-{% for field in form %}<div class="mb-3">{{ field.label_tag }}{% if field.name == 'surahs' and surah_picker %}<input type="search" id="surahFilter" class="form-control mb-2" placeholder="ابحث عن سورة" aria-label="بحث السور"><div class="morning-surahs" id="surahChoices">{{ field }}</div>{% else %}{{ field }}{% endif %}{{ field.errors }}{% if field.help_text %}<small class="text-muted">{{ field.help_text }}</small>{% endif %}</div>
-{% if field.name == 'grade' and curriculum_lookup %}<div class="alert alert-info" id="curriculumPreview" role="status">اختر الصف لعرض المنهج المقرر.</div>{% endif %}{% endfor %}
-{% if media_editor %}{% include 'evaluations/_media_editor.html' %}{% endif %}
-<div class="d-flex gap-2"><button class="btn btn-primary" type="submit">حفظ واستكمال</button>{% if back_url %}<a class="btn btn-outline-secondary" href="{{ back_url }}">إلغاء</a>{% endif %}</div></form></div>
-{% if surah_picker %}<script>document.getElementById('surahFilter').addEventListener('input',function(){const q=this.value.trim();document.querySelectorAll('#surahChoices label').forEach(label=>{label.parentElement.hidden=!label.textContent.includes(q);});});</script>{% endif %}
-{% if grade_stage_filter %}<script>(function(){const stage=document.getElementById('id_stage'),grade=document.getElementById('id_grade');if(!stage||!grade||grade.disabled)return;function filter(){const label=stage.value?stage.selectedOptions[0].text:'';Array.from(grade.options).forEach(o=>o.hidden=!!o.value&&o.text.split(' — ')[0]!==label);if(grade.selectedOptions[0]?.hidden)grade.value='';}stage.addEventListener('change',filter);filter();})();</script>{% endif %}
-{% if certificate_templates %}<div class="card p-4 mt-3"><h3 class="h5">تصميم القوالب الأساسية</h3>{% for t in certificate_templates %}<a class="d-block py-2" href="{% url 'morning:template_design' t.pk %}">{{ t.name }}</a>{% endfor %}</div>{% endif %}
-{% if batches %}<div class="card p-4 mt-3"><h3 class="h5">دفعات الشهادات المنشورة</h3>{% for batch in batches %}<a class="d-block py-2" href="{% url 'morning:batch_print' batch.pk %}">عرض وطباعة شهادات {{ batch.month|date:'Y-m' }}</a>{% endfor %}</div>{% endif %}
-{% if curriculum_lookup %}<script>
-(function(){const grade=document.getElementById('id_grade'), stage=document.getElementById('id_stage'), box=document.getElementById('curriculumPreview');
-const options=Array.from(grade.options).map(o=>({value:o.value,text:o.text,stage:o.text.split(' — ')[0]}));
-function filter(){if(grade.disabled)return; const selected=stage.selectedOptions[0]?.text; Array.from(grade.options).forEach(o=>{o.hidden=!!o.value&&o.text.split(' — ')[0]!==selected;}); if(grade.selectedOptions[0]?.hidden)grade.value=''; load();}
-async function load(){if(!grade.value){box.textContent='اختر الصف لعرض المنهج.';return;}try{const r=await fetch('{% url "morning:curriculum" %}?grade='+encodeURIComponent(grade.value));const d=await r.json();box.textContent=d.text;}catch(e){box.textContent='تعذر تحميل المنهج. أعد المحاولة.';}}
-grade.addEventListener('change',load);stage.addEventListener('change',filter);filter();})();</script>{% endif %}
+<div class="page-card p-4 mb-4"><div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3"><div><h2 class="fw-bold mb-2">{{ title }}</h2>{% if notice %}<p class="text-muted mb-0">{{ notice }}</p>{% endif %}{% if student %}<p class="text-muted mb-0">{{ student.get_full_name }} · {{ student.date_of_birth }} · {{ student.get_gender_display }}. يستكمل الطالب بيانات الصيفية بنفس ملفه الحالي.</p>{% endif %}</div>{% if monthly_management %}<div class="d-flex flex-wrap gap-2"><a class="btn btn-outline-primary" href="{% url 'morning:template_create' %}">إعداد قالب شهادة</a><a class="btn btn-outline-secondary" href="{% url 'morning:exclusions' %}">استثناءات الشهادات</a></div>{% endif %}</div></div>
+<form method="post" enctype="multipart/form-data" class="row g-4">
+{% csrf_token %}
+<div class="col-lg-8"><div class="page-card p-4 mb-4"><div class="section-title">البيانات الأساسية</div>
+{% if form.non_field_errors %}<div class="alert alert-danger rounded-4">{{ form.non_field_errors }}</div>{% endif %}
+<div class="row g-3">{% for field in form %}
+<div class="{% if field.field.widget.input_type == 'select' and field.field.widget.allow_multiple_selected or field.field.widget.input_type == 'checkbox' and field.field.widget.allow_multiple_selected or field.name == 'notes' or field.name == 'reason' or field.name == 'homework' or field.name == 'memorization_task' or field.name == 'extra_notes' or field.name == 'general_notes' or field.name == 'memorization_notes' or field.name == 'behavior_notes' %}col-12{% else %}col-md-6{% endif %}">
+{% if field.name == 'surahs' and surah_picker %}<label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label><input type="search" id="surahFilter" class="form-control mb-2" placeholder="ابحث عن سورة" aria-label="بحث السور"><div class="morning-surahs" id="surahChoices">{{ field }}</div>{{ field.errors }}{% else %}{% include 'morning/_field.html' %}{% endif %}
+</div>{% if field.name == 'grade' and curriculum_lookup %}<div class="col-12"><div class="alert alert-info mb-0" id="curriculumPreview" role="status">اختر الصف لعرض المنهج المقرر.</div></div>{% endif %}
+{% endfor %}</div></div>
+{% if media_editor %}<div class="page-card p-4 mb-4"><div class="section-title">الوسائط والتسجيلات</div>{% include 'evaluations/_media_editor.html' %}</div>{% endif %}
+</div>
+<div class="col-lg-4"><div class="page-card p-4 morning-form-actions"><div class="section-title">الإجراءات</div><div class="d-grid gap-2"><button class="btn btn-primary" type="submit"><i class="bi bi-check-circle ms-2"></i>حفظ واستكمال</button><a class="btn btn-outline-secondary" href="{% if back_url %}{{ back_url }}{% elif user.is_parent %}{% url 'morning:portal' %}{% else %}{% url 'morning:dashboard' %}{% endif %}">رجوع</a></div></div></div>
+</form>
+{% if certificate_templates %}<div class="page-card p-4 mt-4"><div class="section-title">تصميم القوالب الأساسية</div>{% for t in certificate_templates %}<a class="d-block py-2" href="{% url 'morning:template_design' t.pk %}">{{ t.name }}</a>{% endfor %}</div>{% endif %}
+{% if batches %}<div class="page-card p-4 mt-4"><div class="section-title">دفعات الشهادات المنشورة</div>{% for batch in batches %}<a class="d-block py-2" href="{% url 'morning:batch_print' batch.pk %}">عرض وطباعة شهادات {{ batch.month|date:'Y-m' }}</a>{% endfor %}</div>{% endif %}
+{% include 'morning/_form_scripts.html' %}
 {% endblock %}

@@ -1,10 +1,11 @@
-from django.urls import path
+from django.urls import include, path
 from evaluations.audio import upload_audio
 from . import views
 from . import dashboard_views as management
 
 app_name = 'morning'
 urlpatterns = [
+    path('certificates/manage/', include('morning.certificate_urls', namespace='certificates')),
     path('settings/', management.settings_home, name='settings'),
     path('settings/years/', management.years, name='years'),
     path('settings/years/add/', management.year_edit, name='year_create'),
@@ -20,6 +21,7 @@ urlpatterns = [
     path('settings/curricula/add/', management.curriculum_edit, name='curriculum_create'),
     path('settings/curricula/<int:pk>/edit/', management.curriculum_edit, name='curriculum_edit'),
     path('halls/', management.halls, name='halls'),
+    path('halls/<int:pk>/details/', management.hall_detail, name='hall_detail'),
     path('halls/<int:pk>/edit/', management.hall_edit, name='hall_edit'),
     path('students/', management.students, name='students'),
     path('students/actions/', management.student_bulk, name='student_bulk'),

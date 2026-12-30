@@ -5,7 +5,7 @@
 <div class="row g-3">
   {% for c in certs %}
   <div class="col-md-6 col-xl-4">
-    <a href="{% url 'certificates:view' c.pk %}" class="card border-0 shadow-sm rounded-4 text-decoration-none h-100" style="overflow:hidden">
+    <a href="{% url cert_view_name|default:'certificates:view' c.pk %}" class="card border-0 shadow-sm rounded-4 text-decoration-none h-100" style="overflow:hidden">
       <div style="background:{{ c.template.bg_color }};height:110px;display:grid;place-items:center;position:relative">
         <div style="position:absolute;inset:8px;border:2px solid {{ c.template.accent_color }};border-radius:8px"></div>
         <i class="bi bi-award-fill" style="font-size:2.6rem;color:{{ c.template.accent_color }}"></i>

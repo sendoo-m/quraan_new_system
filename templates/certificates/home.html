@@ -24,22 +24,26 @@
 <link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&family=Amiri&display=swap" rel="stylesheet">
 {% endblock %}
 {% block content %}
+{% firstof cert_namespace 'certificates' as cert_namespace %}
 <div class="ch-hero mb-4">
   <h1><i class="bi bi-award-fill ms-2"></i>شهادات الطلاب</h1>
+{% if morning_mode %}{% include 'certificates/_morning_intro.html' %}{% else %}
   <p class="mb-3 opacity-75">صمّم الشهادة بنفسك ← اختر الصيغة ← أصدرها لكل الطلاب بضغطة ← تظهر لولي الأمر في حسابه وفي صفحة البحث العامة.</p>
+{% endif %}
   <div class="d-flex flex-wrap gap-2">
     <span class="ch-stat"><i class="bi bi-palette ms-1"></i>{{ templates|length|ar_count:'تصميم,تصميمان,تصاميم' }}</span>
     <span class="ch-stat"><i class="bi bi-patch-check ms-1"></i>{{ issued_total|ar_count:'شهادة صادرة,شهادتان صادرتان,شهادات صادرة' }}</span>
     <span class="ch-stat"><i class="bi bi-people ms-1"></i>{{ students_total|ar_count:'طالب,طالبان,طلاب' }}</span>
-    {% if templates|length > 1 %}<a class="ch-stat text-dark text-decoration-none" style="background:#f0cf62" href="{% url 'certificates:distribute' %}"><i class="bi bi-shuffle ms-1"></i>توزيع تلقائي حسب السن والنوع</a>{% endif %}
-    <a class="ch-stat text-white text-decoration-none" href="{% url 'certificates:find' %}" target="_blank"><i class="bi bi-box-arrow-up-left ms-1"></i>صفحة أولياء الأمور العامة</a>
+{% if morning_mode %}{% include 'certificates/_morning_actions.html' %}{% endif %}
+    {% if templates|length > 1 and not morning_mode %}<a class="ch-stat text-dark text-decoration-none" style="background:#f0cf62" href="{% url cert_namespace|add:':distribute' %}"><i class="bi bi-shuffle ms-1"></i>توزيع تلقائي حسب السن والنوع</a>{% endif %}
+    <a class="ch-stat text-white text-decoration-none" href="{% url cert_namespace|add:':find' %}" target="_blank"><i class="bi bi-box-arrow-up-left ms-1"></i>صفحة أولياء الأمور العامة</a>
   </div>
 </div>
 
 <div class="card border-0 shadow-sm rounded-4 mb-4">
   <div class="card-body p-4">
     <h5 class="fw-bold mb-3"><i class="bi bi-magic ms-2 text-success"></i>تصميم جديد — اختر نقطة البداية</h5>
-    <form method="post" action="{% url 'certificates:create' %}">
+    <form method="post" action="{% url cert_namespace|add:':create' %}">
       {% csrf_token %}
       <div class="row g-3 mb-3">
         {% for key, th in themes.items %}
@@ -56,7 +60,7 @@
       </div>
       <div class="row g-2 align-items-end">
         <div class="col-md-5"><label class="form-label small fw-bold">اسم التصميم</label>
-          <input name="name" class="form-control" placeholder="مثال: شهادة الصيف {% now 'Y' %}"></div>
+          <input name="name" class="form-control" placeholder="{% if morning_mode %}{{ certificate_name_hint }}{% else %}مثال: شهادة الصيف {% now 'Y' %}{% endif %}"></div>
         <div class="col-md-4"><label class="form-label small fw-bold">الاتجاه</label>
           <select name="orientation" class="form-select"><option value="landscape">أفقي (عرضي)</option><option value="portrait">عمودي (طولي)</option></select></div>
         <div class="col-md-3"><button class="btn btn-success w-100 fw-bold"><i class="bi bi-brush ms-1"></i>ابدأ التصميم</button></div>
@@ -77,20 +81,26 @@
       </div>
       <div class="card-body">
         <div class="fw-bold">{{ t.name }}</div>
+{% if morning_mode %}{% include 'certificates/_morning_rules.html' %}{% else %}
         <div class="mb-1">{% if t.has_rules %}<span class="badge bg-success-subtle text-success-emphasis border border-success-subtle fw-normal" title="يُوزَّع تلقائيًا على هذه الفئة"><i class="bi bi-magic ms-1"></i>تلقائي · {{ t.rules_text }}</span>{% else %}<span class="badge bg-light text-dark border fw-normal" title="حدّد السن من «تصميم ← لمن هذا النموذج؟» ليُوزَّع تلقائيًا"><i class="bi bi-people ms-1"></i>للجميع · إصدار يدوي</span>{% endif %}</div>
+{% endif %}
         <div class="small text-muted mb-3">{{ t.get_orientation_display }} · {{ t.n|ar_count:'شهادة صادرة,شهادتان صادرتان,شهادات صادرة' }} · آخر تعديل {{ t.updated_at|date:"d/m/Y" }}</div>
         <div class="d-flex flex-wrap gap-2">
-          <a href="{% url 'certificates:design' t.pk %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-brush"></i> تصميم</a>
-          <a href="{% url 'certificates:issue' t.pk %}" class="btn btn-sm btn-success"><i class="bi bi-send-check"></i> إصدار</a>
-          {% if t.n %}<a href="{% url 'certificates:print_all' t.pk %}" class="btn btn-sm btn-outline-dark"><i class="bi bi-printer"></i> طباعة الكل</a>{% endif %}
-          <form method="post" action="{% url 'certificates:publish' t.pk %}" class="d-inline">{% csrf_token %}
+{% if not morning_mode or not t.monthlycertificatebatch %}
+          <a href="{% url cert_namespace|add:':design' t.pk %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-brush"></i> تصميم</a>
+          <a href="{% url cert_namespace|add:':issue' t.pk %}" class="btn btn-sm btn-success"><i class="bi bi-send-check"></i> إصدار</a>
+{% endif %}
+          {% if t.n %}<a href="{% url cert_namespace|add:':print_all' t.pk %}" class="btn btn-sm btn-outline-dark"><i class="bi bi-printer"></i> طباعة الكل</a>{% endif %}
+          <form method="post" action="{% url cert_namespace|add:':publish' t.pk %}" class="d-inline">{% csrf_token %}
             <input type="hidden" name="publish" value="{% if t.is_published %}0{% else %}1{% endif %}">
             <button class="btn btn-sm {% if t.is_published %}btn-outline-secondary{% else %}btn-outline-success{% endif %}">
               <i class="bi {% if t.is_published %}bi-eye-slash{% else %}bi-eye{% endif %}"></i> {% if t.is_published %}إخفاء{% else %}نشر{% endif %}</button></form>
-          <form method="post" action="{% url 'certificates:duplicate' t.pk %}" class="d-inline">{% csrf_token %}
+          <form method="post" action="{% url cert_namespace|add:':duplicate' t.pk %}" class="d-inline">{% csrf_token %}
             <button class="btn btn-sm btn-outline-secondary" title="نسخ"><i class="bi bi-copy"></i></button></form>
-          <form method="post" action="{% url 'certificates:delete' t.pk %}" class="d-inline" onsubmit="return confirm('حذف التصميم وكل الشهادات الصادرة منه؟')">{% csrf_token %}
+{% if not morning_mode or not t.monthlycertificatebatch and not t.n %}
+          <form method="post" action="{% url cert_namespace|add:':delete' t.pk %}" class="d-inline" onsubmit="return confirm('حذف التصميم وكل الشهادات الصادرة منه؟')">{% csrf_token %}
             <button class="btn btn-sm btn-outline-danger" title="حذف"><i class="bi bi-trash"></i></button></form>
+{% endif %}
         </div>
       </div>
     </div>
@@ -109,8 +119,8 @@
         <div class="wd-item h-100">
           <div class="d-flex justify-content-between align-items-start mb-1">
             <span class="fw-bold">{{ w.title }} {% if w.is_builtin %}<span class="badge bg-light text-secondary border">جاهزة</span>{% endif %}</span>
-            {% if not w.is_builtin %}
-            <form method="post" action="{% url 'certificates:wording_delete' w.pk %}" onsubmit="return confirm('حذف الصيغة؟')">{% csrf_token %}
+            {% if not w.is_builtin and not morning_mode or not w.is_builtin and w.can_delete_morning %}
+            <form method="post" action="{% url cert_namespace|add:':wording_delete' w.pk %}" onsubmit="return confirm('حذف الصيغة؟')">{% csrf_token %}
               <button class="btn btn-sm btn-link text-danger p-0"><i class="bi bi-trash"></i></button></form>
             {% endif %}
           </div>

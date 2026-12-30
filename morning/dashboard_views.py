@@ -27,6 +27,7 @@ from .models import (AcademicYear, EducationStage, GradeLevel, MonthlyAward, Mon
 from .services import (_assign_morning, change_track, manager_only, promote, promotion_plan,
                        sync_enrollment, write_gate)
 from .views import own_halls, show_form, staff
+from .forms import StyledForm, style_form
 
 
 def director(fn):
@@ -63,7 +64,7 @@ def list_page(request, title, headers, rows, add_name=None, **context):
         'rows': paginate(request, rows), 'add_url': reverse(add_name) if add_name else '', **context})
 
 
-class AcademicFilter(forms.Form):
+class AcademicFilter(StyledForm):
     q = forms.CharField(label='بحث', required=False, widget=forms.TextInput(attrs={'placeholder': 'الاسم أو رقم الهاتف'}))
     academic_year = forms.ModelChoiceField(label='العام الدراسي', required=False, queryset=AcademicYear.objects.all())
     stage = forms.ModelChoiceField(label='المرحلة', required=False, queryset=EducationStage.objects.all())
@@ -75,6 +76,7 @@ def settings_home(request):
     settings = SiteSettings.get_settings()
     form = MorningSettingsForm(bound_data(request), instance=program,
         initial={'morning_enabled': settings.morning_enabled})
+    style_form(form)
     if request.method == 'POST':
         with transaction.atomic():
             write_gate()
@@ -206,7 +208,25 @@ def halls(request):
     else:
         qs = qs.none()
     qs = qs.annotate(occupied=Count('students', filter=Q(students__program_id='morning', students__status='active')))
-    return render(request, 'morning/halls.html', {'halls': paginate(request, qs.order_by('name', 'pk')), 'filter_form': form})
+    total = qs.count()
+    active = qs.filter(is_active=True).count()
+    return render(request, 'morning/halls.html', {'halls': paginate(request, qs.order_by('name', 'pk')),
+        'filter_form': form, 'total': total, 'active': active})
+
+
+@staff
+def hall_detail(request, pk):
+    from .models import WEEKDAYS
+    hall = get_object_or_404(own_halls(request.user).select_related('teacher',
+        'morning_profile__grade__stage', 'morning_profile__academic_year'), pk=pk)
+    program = Program.objects.get(pk='morning')
+    profile = hall.morning_profile
+    curriculum = MorningCurriculum.objects.filter(grade=profile.grade, academic_year=profile.academic_year,
+        semester=profile.academic_year.semester).prefetch_related('surahs').first()
+    students = Student.all_objects.filter(program_id='morning', hall=hall, status='active').select_related('parent')
+    return render(request, 'morning/hall_detail.html', {'hall': hall, 'profile': profile, 'program': program,
+        'study_days': [label for code, label in WEEKDAYS if code in program.study_days], 'curriculum': curriculum,
+        'students': paginate(request, students.order_by('first_name', 'pk'))})
 
 
 @director
@@ -227,6 +247,7 @@ def hall_edit(request, pk=None):
         except (ValidationError, IntegrityError) as error:
             form.add_error(None, error if isinstance(error, ValidationError) else 'تعذر الحفظ. راجع بيانات القاعة.')
     return show_form(request, form, 'تعديل القاعة — ' + hall.name if hall else 'إضافة قاعة صباحية',
+        template_name='morning/hall_form.html', action='تعديل' if hall else 'إضافة',
         back_url=reverse('morning:halls'), grade_stage_filter=True)
 
 

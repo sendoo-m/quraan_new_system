@@ -8,6 +8,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Count, Prefetch, Q
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -20,7 +21,7 @@ from evaluations.models import DailyFollowUp, StudentEvaluation
 from evaluations.media import editor_context, parse_media, save_media
 from halls.models import Hall
 from students.models import Student
-from .forms import MorningHallForm, MorningJoinForm, SummerJoinForm
+from .forms import MorningHallForm, MorningJoinForm, SummerJoinForm, style_form
 from .models import (AcademicYear, GradeLevel, MonthlyAward, MonthlyExclusion,
     MonthlyCertificateBatch, MorningCurriculum, MorningTeacherAttendance, PlacementLog, Program, ProgramEnrollment)
 from .services import (active_year, enabled, issue_monthly, join_morning, join_summer,
@@ -50,13 +51,9 @@ def student_for(request, pk):
     raise PermissionDenied
 
 
-def show_form(request, form, title, **context):
-    from django import forms
-    for field in form.fields.values():
-        if not isinstance(field.widget, forms.CheckboxSelectMultiple):
-            field.widget.attrs.setdefault('class', 'form-select' if isinstance(field.widget, forms.Select)
-                else 'form-check-input' if isinstance(field.widget, forms.CheckboxInput) else 'form-control')
-    return render(request, 'morning/form.html', {'form': form, 'title': title, **context})
+def show_form(request, form, title, template_name='morning/form.html', **context):
+    style_form(form)
+    return render(request, template_name, {'form': form, 'title': title, **context})
 
 
 @login_required
@@ -306,7 +303,7 @@ def history(request, pk):
 
 
 @staff
-def monthly(request):
+def monthly(request, template_pk=None):
     manager_only(request.user)
     from django import forms
     class MonthlyForm(forms.Form):
@@ -320,7 +317,12 @@ def monthly(request):
             if data.get('excluded') and not data.get('reason', '').strip():
                 self.add_error('reason', 'سبب الاستثناء مطلوب.')
             return data
-    form = MonthlyForm(request.POST or None)
+    selected_template = get_object_or_404(CertificateTemplate.all_objects,
+        pk=template_pk, program_id='morning', monthlycertificatebatch__isnull=True) if template_pk else None
+    form = MonthlyForm(request.POST or None, initial={'template': selected_template})
+    if selected_template:
+        form.fields['template'].disabled = True
+    form.fields['excluded'].widget = forms.CheckboxSelectMultiple()
     if request.method == 'POST' and form.is_valid():
         data = form.cleaned_data
         try:
@@ -337,6 +339,7 @@ def monthly(request):
         except ValidationError as error:
             form.add_error(None, error)
     return show_form(request, form, 'الشهادات الشهرية — إدارة المدير العام',
+        template_name='morning/monthly_issue.html', t=selected_template,
         monthly_management=True,
         batches=MonthlyCertificateBatch.objects.select_related('template').order_by('-month'),
         certificate_templates=CertificateTemplate.all_objects.filter(program_id='morning', monthlycertificatebatch__isnull=True))
@@ -349,7 +352,8 @@ def certificate(request, pk):
     student_for(request, cert.student_id)
     if not request.user.is_general_manager and not (request.user.is_parent and cert.template.is_published):
         raise PermissionDenied
-    return _render_certs(request, [cert], cert.template.name)
+    return _render_certs(request, [cert], cert.template.name,
+        back=reverse('morning:certificates:home') if request.user.is_general_manager else reverse('morning:certificates:mine'))
 
 
 def parent_account(request):
@@ -373,20 +377,8 @@ def parent_account(request):
 
 @staff
 def template_create(request):
-    manager_only(request.user)
-    from django import forms
-    class TemplateForm(forms.ModelForm):
-        class Meta:
-            model = CertificateTemplate
-            fields = ['name', 'orientation', 'title_text', 'before_name', 'after_name', 'bg_color', 'accent_color', 'logo1', 'background_image', 'use_background', 'signatures']
-    form = TemplateForm(request.POST or None, request.FILES or None)
-    if request.method == 'POST' and form.is_valid():
-        template = form.save(commit=False)
-        template.program_id, template.created_by = 'morning', request.user
-        template.save()
-        messages.success(request, f'تم حفظ القالب رقم {template.pk}. يمكن استخدامه للشهادات الشهرية.')
-        return redirect('morning:template_design', pk=template.pk)
-    return show_form(request, form, 'إعداد قالب شهادة شهرية')
+    from .certificate_views import create
+    return create(request)
 
 
 @staff
@@ -428,7 +420,7 @@ def reports(request):
             if data.get('start') and data.get('end') and data['end'] < data['start']:
                 self.add_error('end', 'النهاية يجب ألا تسبق البداية.')
             return data
-    form = FilterForm(request.GET)
+    form = style_form(FilterForm(request.GET))
     attendances = StudentAttendance.all_objects.none()
     teachers = MorningTeacherAttendance.objects.none()
     evaluations = StudentEvaluation.all_objects.none()
@@ -482,4 +474,4 @@ def batch_print(request, pk):
     from certificates.views import _render_certs
     batch = get_object_or_404(MonthlyCertificateBatch.objects.select_related('template'), pk=pk)
     certs = IssuedCertificate.all_objects.filter(monthlyaward__batch=batch, program_id='morning').select_related('template', 'student').order_by('hall_name', 'student_name')
-    return _render_certs(request, certs, f'شهادات الصباحية {batch.month:%Y-%m}')
+    return _render_certs(request, certs, f'شهادات الصباحية {batch.month:%Y-%m}', back=reverse('morning:certificates:home'))

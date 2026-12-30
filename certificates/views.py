@@ -292,6 +292,8 @@ class DesignerView(GeneralSupervisorRequiredMixin, View):
         t.save()
         if t.program_id == 'morning':
             messages.success(request, 'تم حفظ التصميم الصباحي.')
+            if P.get('then') == 'issue':
+                return redirect('morning:certificates:issue', template_pk=t.pk)
             return redirect('morning:template_design', pk=t.pk)
         done = stats_text(sync_all(by=request.user)) if t.has_rules() or had_rules else ''
         messages.success(request, 'تم حفظ التصميم ✅' + (' — ' + done if done else ''))

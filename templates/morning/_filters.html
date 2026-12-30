@@ -1,4 +1,4 @@
-{% if filter_form %}<form method="get" class="card p-3 mb-3"><div class="morning-filter">
+{% if filter_form %}<form method="get" class="page-card p-3 mb-3"><div class="morning-filter">
 {% for field in filter_form %}<div>{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}
 <div class="d-flex gap-2"><button class="btn btn-primary" type="submit"><i class="bi bi-search"></i> بحث</button><a class="btn btn-outline-secondary" href="{{ request.path }}">مسح</a></div>
 </div></form>{% endif %}

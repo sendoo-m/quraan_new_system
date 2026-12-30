@@ -20,14 +20,14 @@ class MorningDashboardTests(MorningData):
         for name, args in [('settings', []), ('years', []), ('year_create', []), ('year_edit', [self.year.pk]),
             ('stages', []), ('stage_create', []), ('stage_edit', [self.grade.stage_id]), ('grades', []),
             ('grade_create', []), ('grade_edit', [self.grade.pk]), ('curricula', []), ('curriculum_create', []),
-            ('halls', []), ('hall_create', []), ('hall_edit', [self.mhall.pk]), ('students', []),
+            ('halls', []), ('hall_create', []), ('hall_edit', [self.mhall.pk]), ('hall_detail', [self.mhall.pk]), ('students', []),
             ('student_detail', [child.pk]), ('student_edit', [child.pk]), ('student_track', [child.pk]),
             ('promotions', []), ('exclusions', []), ('exclusion_create', []), ('teacher_attendance', []),
             ('teacher_attendance_create', []), ('logs', []), ('monthly', [])]:
             with self.subTest(page=name):
                 response = self.client.get(reverse('morning:' + name, args=args))
                 self.assertEqual(response.status_code, 200)
-                self.assertTemplateUsed(response, 'morning/base.html')
+                self.assertTemplateUsed(response, 'base.html')
                 self.assertNotContains(response, 'href="/admin/morning/')
                 self.assertContains(response, reverse('morning:settings'))
         for kind in ('enrollments', 'placements', 'tracks'):
@@ -133,6 +133,18 @@ class MorningDashboardTests(MorningData):
         hall = Hall.all_objects.get(name='Added')
         self.assertEqual(hall.program_id, 'morning')
         self.assertEqual(hall.morning_profile.grade_id, self.grade.pk)
+
+    def test_hall_detail_uses_existing_hall_screen_and_keeps_teacher_scope(self):
+        child = self.child()
+        url = reverse('morning:hall_detail', args=[self.mhall.pk])
+        response = self.client.get(url)
+        self.assertTemplateUsed(response, 'halls/detail.html')
+        self.assertContains(response, child.get_full_name())
+        self.assertEqual(self.client.get(reverse('morning:hall_detail', args=[self.hall.pk])).status_code, 404)
+        self.client.force_login(self.other_teacher)
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.client.force_login(self.teacher)
+        self.assertEqual(self.client.get(url).status_code, 200)
 
     def test_director_track_changes_are_logged_from_dashboard(self):
         child = self.child()

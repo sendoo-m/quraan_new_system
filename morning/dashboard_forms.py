@@ -5,7 +5,7 @@ from django.db.models import Q
 
 from accounts.models import User
 from students.models import Student
-from .forms import MorningHallForm, ProgramForm
+from .forms import MorningHallForm, ProgramForm, StyledForm
 from .models import (AcademicYear, EducationStage, GradeLevel, MonthlyExclusion,
                      MorningCurriculum, MorningTeacherAttendance, TRACKS)
 
@@ -136,7 +136,7 @@ class TrackForm(forms.Form):
     reason = forms.CharField(label='سبب النقل', widget=forms.Textarea(attrs={'rows': 3}), max_length=2000)
 
 
-class PromotionForm(forms.Form):
+class PromotionForm(StyledForm):
     from_year = forms.ModelChoiceField(label='العام المنتهي', queryset=AcademicYear.objects.all())
     to_year = forms.ModelChoiceField(label='العام التالي', queryset=AcademicYear.objects.all())
 

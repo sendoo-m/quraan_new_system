@@ -1,20 +1,9 @@
-.morning-area { font-family: Tajawal, sans-serif; }
-.morning-area .card { border-radius: 16px; border: 1px solid #e3e9e7; }
-.morning-area label { font-weight: 700; }
-.morning-area .errorlist { color: #b42318; list-style: none; padding: 0; margin: .35rem 0; }
-.morning-area .table td { vertical-align: middle; max-width: 420px; overflow-wrap: anywhere; }
-.morning-area .table th { white-space: nowrap; background: #f8faf9; font-size: .9rem; }
+/* Layout helpers only. Colors, fonts, cards, tables and controls use app.css. */
+.morning-area .errorlist { color: var(--bad); list-style: none; padding: 0; margin: .35rem 0; }
 .morning-filter { display: grid; grid-template-columns: repeat(auto-fit,minmax(170px,1fr)); gap: 1rem; align-items: end; }
-.morning-filter input, .morning-filter select, .morning-area .settings-form input:not([type=checkbox]), .morning-area .settings-form select {
-    display: block; width: 100%; padding: .5rem .75rem; border: 1px solid #d6dfda; border-radius: .5rem; background: white;
-}
 .morning-choice-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(170px,1fr)); gap: .5rem; }
-.morning-choice-grid label { display: flex; gap: .55rem; align-items: center; padding: .65rem; border: 1px solid #e3e9e7; border-radius: 10px; font-weight: 500; }
-.morning-setting-link { display: flex; gap: 1rem; align-items: center; height: 100%; padding: 1.4rem; border-radius: 16px; border: 1px solid #e3e9e7; background: white; color: inherit; text-decoration: none; }
-.morning-setting-link:hover { border-color: #0f766e; background: #f0fdfa; color: #0f766e; }
-.morning-setting-link i { font-size: 1.6rem; color: #0f766e; }
-.morning-setting-link small { display: block; color: #64748b; margin-top: .3rem; }
+.morning-choice-grid label { display: flex; gap: .55rem; align-items: center; padding: .65rem; border: 1px solid var(--line); border-radius: var(--r-sm); }
 .morning-surahs { max-height: 340px; overflow: auto; padding: .5rem; }
-.morning-surahs label { font-weight: 500; display: flex; gap: .5rem; align-items: center; }
-.morning-surahs > div { padding: .45rem; border-bottom: 1px solid #f1f5f3; }
-.morning-area .badge { font-weight: 500; }
+.morning-surahs label { display: flex; gap: .5rem; align-items: center; }
+.morning-surahs > div { padding: .45rem; }
+@media (min-width:992px) { .morning-form-actions { position: sticky; top: 92px; } }

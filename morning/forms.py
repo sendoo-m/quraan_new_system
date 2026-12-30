@@ -9,14 +9,19 @@ from .models import (AcademicYear, EducationStage, GradeLevel, MorningHallProfil
                      Program, TRACKS, WEEKDAYS)
 
 
+def style_form(form):
+    for field in form.fields.values():
+        if isinstance(field.widget, forms.CheckboxSelectMultiple):
+            continue
+        field.widget.attrs.setdefault('class', 'form-check-input' if isinstance(field.widget, forms.CheckboxInput)
+                                      else 'form-select' if isinstance(field.widget, forms.Select) else 'form-control')
+    return form
+
+
 class StyledForm(forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        for field in self.fields.values():
-            if isinstance(field.widget, forms.CheckboxSelectMultiple):
-                continue
-            field.widget.attrs.setdefault('class', 'form-check-input' if isinstance(field.widget, forms.CheckboxInput)
-                                          else 'form-select' if isinstance(field.widget, forms.Select) else 'form-control')
+        style_form(self)
 
 
 class MorningJoinForm(StyledForm):
