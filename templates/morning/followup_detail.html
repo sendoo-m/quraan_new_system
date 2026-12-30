@@ -1,0 +1,7 @@
+{% extends 'morning/base.html' %}
+{% block page_title %}تفاصيل متابعة الصباحية{% endblock %}
+{% block morning_content %}
+<div class="page-card p-4 mb-4 d-flex justify-content-between align-items-center flex-wrap gap-3"><div><h2 class="h4 mb-2">متابعة {{ item.hall.name }}</h2><p class="text-muted mb-0">{{ item.date|date:'Y-m-d' }} · {{ item.created_by.get_full_name }}</p></div><div class="d-flex gap-2">{% if item.date == today %}<a class="btn btn-primary" href="{% url 'morning:followup' item.hall_id %}">تعديل متابعة اليوم</a>{% endif %}<a class="btn btn-outline-secondary" href="{% url 'morning:followups' %}">سجل المتابعات</a></div></div>
+<div class="page-card p-4 mb-4"><h3 class="h5">الواجب المطلوب</h3><p>{{ item.homework|linebreaksbr }}</p><h3 class="h5">الحفظ المطلوب</h3><p>{{ item.memorization_task|default:'لم يحدد.'|linebreaksbr }}</p><h3 class="h5">ملاحظات إضافية</h3><p>{{ item.extra_notes|default:'لا توجد ملاحظات.'|linebreaksbr }}</p></div>
+<div class="page-card p-4"><h3 class="h5 mb-3">الوسائط والتسجيلات</h3>{% if item.media.all %}{% include 'evaluations/_media_view.html' with media=item.media.all %}{% else %}<p class="text-muted mb-0">لا توجد وسائط مرفقة.</p>{% endif %}</div>
+{% endblock %}

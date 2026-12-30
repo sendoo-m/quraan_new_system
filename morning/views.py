@@ -275,29 +275,37 @@ def followup(request, pk):
                 item.save()
                 save_media(item, items)
             messages.success(request, 'تم حفظ المتابعة.')
-            return redirect('morning:hall_day', pk=pk)
+            return redirect('morning:followup_detail', pk=item.pk)
         for error in errors:
             form.add_error(None, error)
     context = editor_context(existing)
     context['morning_audio_upload'] = True
-    return show_form(request, form, 'المتابعة اليومية — ' + hall.name, media_editor=True, **context)
+    return show_form(request, form, 'المتابعة اليومية — ' + hall.name, media_editor=True,
+        notice='إضافة أو تعديل واجب اليوم والحفظ المطلوب والوسائط للقاعة.',
+        back_url=reverse('morning:followups'), **context)
 
 
 @staff
 def evaluate(request, pk):
     student = student_for(request, pk)
-    if student.program_id != 'morning' or student.status != 'active':
+    if student.program_id != 'morning' or student.status != 'active' or not student.hall_id:
         raise Http404
     existing = StudentEvaluation.all_objects.filter(program_id='morning', student=student, date=timezone.localdate()).first()
+    if existing and not request.user.is_general_manager and not own_halls(request.user).filter(pk=existing.hall_snapshot_id).exists():
+        raise PermissionDenied('التقييم محفوظ لقاعة خارج صلاحياتك. راجع المدير.')
     form = StudentEvaluationForm(request.POST or None, instance=existing)
     if request.method == 'POST' and form.is_valid():
         enabled('morning')
         item = form.save(commit=False)
         item.program_id, item.student, item.date, item.teacher = 'morning', student, timezone.localdate(), request.user
-        item.hall_snapshot, item.academic_year = student.hall, student.morning_profile.academic_year
+        if existing is None:
+            item.hall_snapshot, item.academic_year = student.hall, student.morning_profile.academic_year
         item.save()
-        return redirect('morning:hall_day', pk=student.hall_id)
-    return show_form(request, form, 'تقييم — ' + student.get_full_name())
+        messages.success(request, 'تم حفظ تقييم الطالب.')
+        return redirect('morning:evaluate_hall', pk=student.hall_id)
+    return show_form(request, form, 'تقييم — ' + student.get_full_name(),
+        notice='تقييم اليوم للحفظ والسلوك والالتزام، مع الملاحظات والتميز والحاجة للمتابعة.',
+        back_url=reverse('morning:evaluate_hall', args=[student.hall_id]))
 
 
 @login_required

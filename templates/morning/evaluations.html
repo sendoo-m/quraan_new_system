@@ -1,0 +1,22 @@
+{% extends 'morning/base.html' %}
+{% block page_title %}تقييمات الصباحية{% endblock %}
+{% block morning_content %}
+<div class="page-card p-4 mb-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
+  <div><h2 class="h4 mb-2"><i class="bi bi-star-half"></i> تقييمات الصباحية</h2><p class="text-muted mb-0">تقييم الحفظ والسلوك والالتزام، مع سجل التقييمات والملاحظات.</p></div>
+  <a class="btn btn-primary" href="{% url 'morning:evaluation_select' %}"><i class="bi bi-plus-circle"></i> تقييم طلاب قاعة</a>
+</div>
+<div class="row g-3 mb-4">
+  <div class="col-4"><a class="kpi" href="{% querystring page=None %}"><span class="ic ic-blue"><i class="bi bi-star"></i></span><div><div class="v">{{ counts.total }}</div><div class="l">تقييم مطابق للبحث</div></div></a></div>
+  <div class="col-4"><a class="kpi" href="{% querystring distinguished=True page=None %}"><span class="ic ic-gold"><i class="bi bi-award"></i></span><div><div class="v">{{ counts.distinguished }}</div><div class="l">تقييم متميز</div></div></a></div>
+  <div class="col-4"><a class="kpi" href="{% querystring needs_attention=True page=None %}"><span class="ic ic-rose"><i class="bi bi-exclamation-circle"></i></span><div><div class="v">{{ counts.needs_attention }}</div><div class="l">يحتاج متابعة</div></div></a></div>
+</div>
+{% include 'morning/_filters.html' %}
+<div class="page-card table-responsive"><table class="table table-modern align-middle mb-0">
+<thead><tr><th>التاريخ</th><th>الطالب والقاعة</th><th>الحفظ</th><th>السلوك</th><th>الالتزام</th><th>المعلم</th><th>الإجراءات</th></tr></thead>
+<tbody>{% for item in evaluations %}<tr>
+  <td>{{ item.date|date:'Y-m-d' }}</td><td class="fw-semibold">{{ item.student.get_full_name }}<small class="d-block text-muted">{{ item.hall_snapshot.name }}</small>{% if item.is_distinguished %}<span class="soft-badge sb-ok">متميز</span>{% endif %}{% if item.needs_attention %}<span class="soft-badge sb-warn">يحتاج متابعة</span>{% endif %}</td>
+  <td>{{ item.get_memorization_rating_display }}</td><td>{{ item.get_behavior_rating_display }}</td><td>{{ item.get_commitment_rating_display }}</td><td>{{ item.teacher.get_full_name|default:'—' }}</td>
+  <td><a class="btn btn-sm btn-outline-primary" href="{% url 'morning:evaluation_detail' item.pk %}">عرض التقييم</a></td>
+</tr>{% empty %}<tr><td colspan="7" class="p-5 text-center text-muted">لا توجد تقييمات مطابقة. ابدأ باختيار قاعة لتقييم طلابها.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

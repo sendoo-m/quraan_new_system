@@ -1,0 +1,21 @@
+{% extends 'morning/base.html' %}
+{% block page_title %}المتابعة اليومية للصباحية{% endblock %}
+{% block morning_content %}
+<div class="page-card p-4 mb-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
+  <div><h2 class="h4 mb-2"><i class="bi bi-journal-text"></i> المتابعة اليومية للصباحية</h2><p class="text-muted mb-0">واجبات القاعات، والحفظ المطلوب، والملاحظات والوسائط والتسجيلات.</p></div>
+  <a class="btn btn-primary" href="{% url 'morning:followup_select' %}"><i class="bi bi-journal-plus"></i> إضافة متابعة اليوم</a>
+</div>
+<div class="row g-3 mb-4">
+  <div class="col-4"><a class="kpi" href="{% querystring page=None %}"><span class="ic ic-teal"><i class="bi bi-journal-text"></i></span><div><div class="v">{{ counts.total }}</div><div class="l">متابعة مطابقة للبحث</div></div></a></div>
+  <div class="col-4"><a class="kpi" href="#followupRecords"><span class="ic ic-blue"><i class="bi bi-building"></i></span><div><div class="v">{{ counts.halls }}</div><div class="l">قاعة ضمن النتائج</div></div></a></div>
+  <div class="col-4"><a class="kpi" href="{% querystring start=today|date:'Y-m-d' end=today|date:'Y-m-d' page=None %}"><span class="ic ic-gold"><i class="bi bi-calendar-check"></i></span><div><div class="v">{{ counts.today }}</div><div class="l">متابعة اليوم</div></div></a></div>
+</div>
+{% include 'morning/_filters.html' %}
+<div class="page-card table-responsive" id="followupRecords"><table class="table table-modern align-middle mb-0">
+<thead><tr><th>التاريخ</th><th>القاعة</th><th>الواجب المطلوب</th><th>الحفظ المطلوب</th><th>أضافها</th><th>الإجراءات</th></tr></thead>
+<tbody>{% for item in followups %}<tr>
+  <td>{{ item.date|date:'Y-m-d' }}</td><td class="fw-semibold">{{ item.hall.name }}</td><td>{{ item.homework|truncatechars:100 }}</td><td>{{ item.memorization_task|default:'—'|truncatechars:100 }}</td><td>{{ item.created_by.get_full_name|default:'—' }}</td>
+  <td><div class="d-flex gap-2 flex-wrap"><a class="btn btn-sm btn-outline-primary" href="{% url 'morning:followup_detail' item.pk %}">عرض المتابعة</a>{% if item.date == today %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'morning:followup' item.hall_id %}">تعديل اليوم</a>{% endif %}</div></td>
+</tr>{% empty %}<tr><td colspan="6" class="p-5 text-center text-muted">لا توجد متابعات مطابقة. اختر قاعة لإضافة واجب اليوم.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

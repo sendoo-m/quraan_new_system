@@ -114,6 +114,8 @@ def nav_context(request):
             _i('المقرأة الصباحية', 'bi-sunrise', 'morning:dashboard'),
             _i('طلاب الصباحية', 'bi-mortarboard', 'morning:students'),
             _i('القاعات', 'bi-building', 'morning:halls'),
+            _i('التقييمات', 'bi-star-half', 'morning:evaluations'),
+            _i('المتابعة اليومية', 'bi-journal-text', 'morning:followups'),
             _i('حضور المعلمين', 'bi-person-check', 'morning:teacher_attendance'),
             _i('التقارير', 'bi-bar-chart', 'morning:reports')]
         if user.is_general_manager:
@@ -124,7 +126,13 @@ def nav_context(request):
                       _i('سجل العمليات', 'bi-clock-history', 'morning:logs')]
         groups = [('البرامج', items)]
         bottom = list(items[:4])
-        mark_active(groups, bottom, request.path)
+        active_path = request.path
+        route = getattr(getattr(request, 'resolver_match', None), 'url_name', '')
+        if route in ('evaluate', 'evaluate_hall', 'evaluation_select'):
+            active_path = reverse('morning:evaluations')
+        elif route in ('followup', 'followup_select'):
+            active_path = reverse('morning:followups')
+        mark_active(groups, bottom, active_path)
         from morning.dashboard import quick_actions as morning_quick_actions
         return {'NAV_GROUPS': groups, 'NAV_BOTTOM': bottom, 'NAV_ACTIVE_LABEL': 'المقرأة الصباحية',
                 'NAV_QUICK': morning_quick_actions(user)}

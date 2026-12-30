@@ -2,9 +2,15 @@ from django.urls import include, path
 from evaluations.audio import upload_audio
 from . import views
 from . import dashboard_views as management
+from . import evaluation_views as reviews
 
 app_name = 'morning'
 urlpatterns = [
+    path('evaluations/', reviews.evaluations, name='evaluations'),
+    path('evaluations/<int:pk>/', reviews.evaluation_detail, name='evaluation_detail'),
+    path('evaluations/hall/<int:pk>/', reviews.evaluate_hall, name='evaluate_hall'),
+    path('followups/', reviews.followups, name='followups'),
+    path('followups/<int:pk>/', reviews.followup_detail, name='followup_detail'),
     path('attendance/select/', views.hall_select, {'action': 'attendance'}, name='attendance_select'),
     path('followup/select/', views.hall_select, {'action': 'followup'}, name='followup_select'),
     path('evaluation/select/', views.hall_select, {'action': 'evaluation'}, name='evaluation_select'),

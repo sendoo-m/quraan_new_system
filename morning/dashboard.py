@@ -84,6 +84,7 @@ def quick_actions(user):
         return [action('تسجيل طالب بالصباحية', 'bi-person-plus', 'morning:join'),
                 action('حضور الطلاب', 'bi-check2-square', 'morning:attendance_select'),
                 action('المتابعة اليومية', 'bi-journal-plus', 'morning:followup_select'),
+                action('تقييم الطلاب', 'bi-star-half', 'morning:evaluation_select'),
                 action('إضافة قاعة', 'bi-building-add', 'morning:hall_create'),
                 action('حضور المعلمين', 'bi-person-check', 'morning:teacher_attendance'),
                 action('إصدار الشهادات', 'bi-award', 'morning:monthly')]
@@ -123,7 +124,7 @@ def dashboard_context(user):
             'fill': min(100, round(n * 100 / hall.max_students)) if hall.max_students else 0,
             'attendance_url': reverse('morning:hall_day', args=[hall.pk]),
             'followup_url': reverse('morning:followup', args=[hall.pk]),
-            'evaluation_url': link('morning:students', hall=hall.pk, task='not_evaluated', status='active'),
+            'evaluation_url': reverse('morning:evaluate_hall', args=[hall.pk]),
             'detail_url': reverse('morning:hall_detail', args=[hall.pk])})
     rows.sort(key=lambda r: (not r['has_session'], r['att_complete'] and r['followup_done'], r['hall'].name))
     present = attendance.filter(status__in=['present', 'late']).count()
