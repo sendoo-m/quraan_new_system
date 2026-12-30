@@ -157,14 +157,8 @@ def dashboard(request):
 
 @staff
 def hall_create(request):
-    manager_only(request.user)
-    form = MorningHallForm(request.POST or None)
-    if request.method == 'POST' and form.is_valid():
-        with transaction.atomic():
-            form.save()
-        messages.success(request, 'تم إنشاء القاعة الصباحية.')
-        return redirect('morning:dashboard')
-    return show_form(request, form, 'إضافة قاعة صباحية')
+    from .dashboard_views import hall_edit
+    return hall_edit(request)
 
 
 @staff
@@ -343,6 +337,7 @@ def monthly(request):
         except ValidationError as error:
             form.add_error(None, error)
     return show_form(request, form, 'الشهادات الشهرية — إدارة المدير العام',
+        monthly_management=True,
         batches=MonthlyCertificateBatch.objects.select_related('template').order_by('-month'),
         certificate_templates=CertificateTemplate.all_objects.filter(program_id='morning', monthlycertificatebatch__isnull=True))
 

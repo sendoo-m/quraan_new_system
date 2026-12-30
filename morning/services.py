@@ -262,7 +262,8 @@ def promotion_plan(from_year, to_year):
         raise ValidationError('لا تنفذ الترقية قبل انتهاء العام الدراسي.')
     if to_year.starts_on <= from_year.ends_on:
         raise ValidationError('العام الجديد يجب أن يبدأ بعد نهاية العام السابق.')
-    profiles = MorningStudentProfile.objects.filter(academic_year=from_year, graduated_at__isnull=True).select_related('student', 'grade__next_grade')
+    profiles = MorningStudentProfile.objects.filter(academic_year=from_year, graduated_at__isnull=True).select_related(
+        'student__program', 'grade__stage', 'grade__next_grade__stage').order_by('student_id')
     rows = []
     for profile in profiles:
         if PromotionLog.objects.filter(student=profile.student, from_year=from_year).exists():

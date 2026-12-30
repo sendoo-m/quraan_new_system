@@ -19,7 +19,7 @@ from .scope import program_scope
 from .services import change_track, issue_monthly, join_morning, join_summer, promote
 
 
-class MorningTests(BaseData):
+class MorningData(BaseData):
     def setUp(self):
         super().setUp()
         settings = SiteSettings.get_settings()
@@ -49,6 +49,8 @@ class MorningTests(BaseData):
         self.year.ends_on = self.today - timedelta(days=1)
         self.year.save()
 
+
+class MorningTests(MorningData):
     def test_summer_default_manager_and_rules_unchanged(self):
         child = self.child(age=3)
         self.assertEqual(Student.objects.count(), 1)

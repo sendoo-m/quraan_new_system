@@ -1,9 +1,40 @@
 from django.urls import path
 from evaluations.audio import upload_audio
 from . import views
+from . import dashboard_views as management
 
 app_name = 'morning'
 urlpatterns = [
+    path('settings/', management.settings_home, name='settings'),
+    path('settings/years/', management.years, name='years'),
+    path('settings/years/add/', management.year_edit, name='year_create'),
+    path('settings/years/<int:pk>/edit/', management.year_edit, name='year_edit'),
+    path('settings/years/<int:pk>/activate/', management.year_activate, name='year_activate'),
+    path('settings/stages/', management.stages, name='stages'),
+    path('settings/stages/add/', management.stage_edit, name='stage_create'),
+    path('settings/stages/<int:pk>/edit/', management.stage_edit, name='stage_edit'),
+    path('settings/grades/', management.grades, name='grades'),
+    path('settings/grades/add/', management.grade_edit, name='grade_create'),
+    path('settings/grades/<int:pk>/edit/', management.grade_edit, name='grade_edit'),
+    path('settings/curricula/', management.curricula, name='curricula'),
+    path('settings/curricula/add/', management.curriculum_edit, name='curriculum_create'),
+    path('settings/curricula/<int:pk>/edit/', management.curriculum_edit, name='curriculum_edit'),
+    path('halls/', management.halls, name='halls'),
+    path('halls/<int:pk>/edit/', management.hall_edit, name='hall_edit'),
+    path('students/', management.students, name='students'),
+    path('students/actions/', management.student_bulk, name='student_bulk'),
+    path('students/<int:pk>/', management.student_detail, name='student_detail'),
+    path('students/<int:pk>/edit/', management.student_edit, name='student_edit'),
+    path('students/<int:pk>/track/', management.student_track, name='student_track'),
+    path('promotions/', management.promotions, name='promotions'),
+    path('exclusions/', management.exclusions, name='exclusions'),
+    path('exclusions/add/', management.exclusion_edit, name='exclusion_create'),
+    path('exclusions/<int:pk>/edit/', management.exclusion_edit, name='exclusion_edit'),
+    path('exclusions/<int:pk>/remove/', management.exclusion_remove, name='exclusion_remove'),
+    path('teachers/attendance/', management.teacher_attendance, name='teacher_attendance'),
+    path('teachers/attendance/add/', management.teacher_attendance_edit, name='teacher_attendance_create'),
+    path('teachers/attendance/<int:pk>/edit/', management.teacher_attendance_edit, name='teacher_attendance_edit'),
+    path('logs/', management.logs, name='logs'),
     path('reports/', views.reports, name='reports'),
     path('search/', views.quick_search, name='quick_search'),
     path('assign-pending/', views.assign_pending, name='assign_pending'),

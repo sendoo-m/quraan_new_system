@@ -109,11 +109,16 @@ def nav_context(request):
     if getattr(request, 'program_code', 'summer') == 'morning' and (user.is_general_manager or user.is_teacher or user.is_parent):
         items = [_i('أبنائي والبرامج', 'bi-people', 'morning:portal')] if user.is_parent else [
             _i('المقرأة الصباحية', 'bi-sunrise', 'morning:dashboard'),
+            _i('طلاب الصباحية', 'bi-mortarboard', 'morning:students'),
+            _i('القاعات', 'bi-building', 'morning:halls'),
+            _i('حضور المعلمين', 'bi-person-check', 'morning:teacher_attendance'),
             _i('التقارير', 'bi-bar-chart', 'morning:reports')]
         if user.is_general_manager:
-            items += [_i('ملفات الطلاب', 'bi-people', 'morning:portal'),
-                      _i('الشهادات الشهرية', 'bi-award', 'morning:monthly'),
-                      _i('إعدادات الصباحية', 'bi-gear', 'admin:morning_program_changelist')]
+            items += [_i('الشهادات الشهرية', 'bi-award', 'morning:monthly'),
+                      _i('استثناءات الشهادات', 'bi-person-dash', 'morning:exclusions'),
+                      _i('إعدادات الصباحية', 'bi-gear', 'morning:settings'),
+                      _i('الترقية السنوية', 'bi-arrow-up-square', 'morning:promotions'),
+                      _i('سجل العمليات', 'bi-clock-history', 'morning:logs')]
         groups = [('البرامج', items)]
         bottom = list(items[:4])
         mark_active(groups, bottom, request.path)

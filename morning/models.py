@@ -82,7 +82,7 @@ class AcademicYear(models.Model):
         constraints = [models.UniqueConstraint(fields=['is_current'], condition=models.Q(is_current=True), name='one_current_morning_year')]
 
     def clean(self):
-        if self.ends_on < self.starts_on:
+        if self.ends_on and self.starts_on and self.ends_on < self.starts_on:
             raise ValidationError('نهاية العام يجب ألا تسبق بدايته.')
 
     def __str__(self):
