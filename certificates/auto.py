@@ -17,7 +17,7 @@ EXCLUDED = [Student.STATUS_WITHDRAWN, Student.STATUS_REJECTED]
 
 
 def rule_templates():
-    return [t for t in CertificateTemplate.objects.order_by('-updated_at') if t.has_rules()]
+    return [t for t in CertificateTemplate.objects.filter(program_id='summer').order_by('-updated_at') if t.has_rules()]
 
 
 def pick_template(templates, student, today=None):
@@ -34,6 +34,8 @@ def pick_template(templates, student, today=None):
 
 def sync_student(s, templates=None, by=None, today=None):
     """يرجع: 'new' | 'moved' | 'removed' | None"""
+    if s.program_id != 'summer':
+        return None
     templates = rule_templates() if templates is None else templates
     if not templates:
         return None

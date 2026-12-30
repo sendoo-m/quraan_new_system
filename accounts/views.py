@@ -75,6 +75,9 @@ class DashboardView(View):
         elif user.is_hall_supervisor:
             return redirect('dashboard:hall_supervisor')
         elif user.is_teacher:
+            from halls.models import Hall
+            if SiteSettings.get_settings().morning_enabled and Hall.all_objects.filter(teacher=user, program_id='morning', is_active=True).exists() and not Hall.all_objects.filter(teacher=user, program_id='summer', is_active=True).exists():
+                return redirect('morning:dashboard')
             return redirect('dashboard:teacher')
         elif user.is_parent:
             return redirect('dashboard:parent')

@@ -97,6 +97,8 @@ class User(AbstractUser):
         verbose_name_plural = _('المستخدمون')
 
 class SiteSettings(models.Model):
+    summer_enabled = models.BooleanField(default=True, verbose_name=_('تشغيل المقرأة الصيفية'))
+    morning_enabled = models.BooleanField(default=False, verbose_name=_('تشغيل المقرأة الصباحية'))
     page_size = models.PositiveSmallIntegerField(default=20, validators=[MinValueValidator(1), MaxValueValidator(200)], verbose_name=_('عدد الصفوف في الصفحة'))
     name = models.CharField(max_length=200, default='مقرأة القرآن الكريم', verbose_name=_('اسم المقرأة'))
     logo = models.ImageField(upload_to='settings/', blank=True, null=True, verbose_name=_('الشعار'))

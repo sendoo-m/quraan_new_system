@@ -103,6 +103,8 @@ def _is_general_supervisor_for_hall(user, hall):
 def user_can_access_hall(user, hall, resource='halls'):
     if not user.is_authenticated:
         return False
+    if hall.program_id == 'morning':
+        return user.is_general_manager or (user.is_teacher and hall.teacher_id == user.pk)
     from .role_permissions import has_extra_permission
     if has_extra_permission(user, resource):
         return True
@@ -120,6 +122,9 @@ def user_can_access_hall(user, hall, resource='halls'):
 def user_can_access_student(user, student, resource='students'):
     if not user.is_authenticated:
         return False
+    if student.program_id == 'morning':
+        return (user.is_general_manager or (user.is_parent and student.parent_id == user.pk)
+                or (user.is_teacher and student.hall_id and student.hall.teacher_id == user.pk))
     from .role_permissions import has_extra_permission
     if has_extra_permission(user, resource):
         return True

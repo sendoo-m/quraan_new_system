@@ -106,8 +106,24 @@ def nav_context(request):
     user = getattr(request, 'user', None)
     if not user or not user.is_authenticated:
         return {}
+    if getattr(request, 'program_code', 'summer') == 'morning' and (user.is_general_manager or user.is_teacher or user.is_parent):
+        items = [_i('أبنائي والبرامج', 'bi-people', 'morning:portal')] if user.is_parent else [
+            _i('المقرأة الصباحية', 'bi-sunrise', 'morning:dashboard'),
+            _i('التقارير', 'bi-bar-chart', 'morning:reports')]
+        if user.is_general_manager:
+            items += [_i('ملفات الطلاب', 'bi-people', 'morning:portal'),
+                      _i('الشهادات الشهرية', 'bi-award', 'morning:monthly'),
+                      _i('إعدادات الصباحية', 'bi-gear', 'admin:morning_program_changelist')]
+        groups = [('البرامج', items)]
+        bottom = list(items[:4])
+        mark_active(groups, bottom, request.path)
+        return {'NAV_GROUPS': groups, 'NAV_BOTTOM': bottom, 'NAV_ACTIVE_LABEL': 'المقرأة الصباحية', 'NAV_QUICK': []}
     try:
         groups, bottom = build_menu(user)
+        from accounts.models import SiteSettings
+        if SiteSettings.get_settings().morning_enabled and (user.is_general_manager or user.is_teacher or user.is_parent):
+            groups.insert(0, ('البرامج', [_i('أبنائي والبرامج' if user.is_parent else 'المقرأة الصباحية', 'bi-sunrise',
+                'morning:portal' if user.is_parent else 'morning:dashboard')]))
         from .role_permissions import has_extra_permission
         existing = {item['url'] for _, items in groups for item in items}
         additions = []

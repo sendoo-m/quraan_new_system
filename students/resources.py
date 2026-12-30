@@ -85,6 +85,10 @@ class StudentResource(resources.ModelResource):
     def get_instance(self, instance_loader, row):
         student_id = clean_cell(row.get('id'))
         if student_id:
+            from morning.scope import current_program
+            from django.core.exceptions import ValidationError
+            if self._meta.model.all_objects.filter(pk=student_id).exclude(program_id=current_program()).exists():
+                raise ValidationError('لا يمكن استيراد تحديث لملف طالب تابع لبرنامج آخر. استخدم خدمة الالتحاق.')
             return self._meta.model.objects.filter(id=student_id).first()
 
         parent_username = clean_cell(row.get('ولي الأمر'))

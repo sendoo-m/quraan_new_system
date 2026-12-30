@@ -1,9 +1,10 @@
 from django.db import models
 from accounts.models import User
 from django.utils.translation import gettext_lazy as _
+from morning.scope import ProgramRecord
 
 
-class Hall(models.Model):
+class Hall(ProgramRecord):
     name = models.CharField(max_length=100, verbose_name=_('اسم القاعة'))
     location = models.CharField(max_length=200, verbose_name=_('موقع القاعة'))
     age_group = models.ForeignKey(
@@ -81,7 +82,8 @@ class Hall(models.Model):
         return sort_sessions(self.schedules.select_related('subject'))
 
     def get_current_students_count(self):
-        return self.students.filter(status='active').count()
+        from students.models import Student
+        return Student.all_objects.filter(hall=self, program_id=self.program_id, status='active').count()
 
     def has_available_seats(self):
         return self.get_current_students_count() < self.max_students
@@ -97,6 +99,11 @@ class Hall(models.Model):
         3. عمر الطالب ضمن نطاق الفئة العمرية للقاعة
         4. عدد الأجزاء المحفوظة يساوي أو يزيد على الحد المطلوب
         """
+        if self.program_id != student.program_id:
+            return False, 'الطالب والقاعة في برنامجين مختلفين'
+        if self.program_id == 'morning':
+            from morning.services import morning_hall_accepts
+            return morning_hall_accepts(self, student)
         if not self.is_active:
             return False, 'القاعة غير نشطة'
 
@@ -128,6 +135,8 @@ class Hall(models.Model):
         return f"{self.name} — {ag}"
 
     class Meta:
+        base_manager_name = 'all_objects'
+        default_manager_name = 'objects'
         verbose_name = _('قاعة')
         verbose_name_plural = _('القاعات')
         ordering = ['name']

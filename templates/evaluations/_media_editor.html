@@ -206,7 +206,7 @@
     }
     imgFiles.value = '';
   };
-  window.initAudioRecorder(root, add, '{% url "evaluations:audio_upload" %}');
+  window.initAudioRecorder(root, add, '{% if morning_audio_upload %}{% url "morning:audio_upload" %}{% else %}{% url "evaluations:audio_upload" %}{% endif %}');
 
   render();
 })();

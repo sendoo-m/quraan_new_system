@@ -293,6 +293,9 @@ class BulkStudentActionView(GeneralSupervisorRequiredMixin, View):
                 if student.status != Student.STATUS_WITHDRAWN:
                     skipped += 1
                     continue
+                if student.program_enrollments.filter(program_id='morning').exists():
+                    skipped += 1
+                    continue
                 student.delete()
                 changed += 1
                 continue
@@ -439,6 +442,8 @@ class PublicRegisterView(View):
             return redirect('dashboard')
 
         settings = SiteSettings.get_settings()
+        if not settings.summer_enabled:
+            return redirect('morning:parent_account') if settings.morning_enabled else render(request, 'students/registration_closed.html')
         if not settings.allow_registration:
             return render(request, 'students/registration_closed.html')
 
@@ -451,6 +456,8 @@ class PublicRegisterView(View):
             return redirect('dashboard')
 
         settings = SiteSettings.get_settings()
+        if not settings.summer_enabled:
+            return redirect('morning:parent_account') if settings.morning_enabled else render(request, 'students/registration_closed.html')
         if not settings.allow_registration:
             messages.error(request, '❌ التسجيل مغلق حالياً')
             return redirect('home')

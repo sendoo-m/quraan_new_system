@@ -29,6 +29,7 @@ from accounts.views import DashboardView
 from core.views import favicon
 
 urlpatterns = [
+    path('morning/', include('morning.urls', namespace='morning')),
     path('favicon.ico', favicon, name='favicon'),
     path('',           PublicRegisterView.as_view(), name='home'),
     path('admin/',     admin.site.urls),

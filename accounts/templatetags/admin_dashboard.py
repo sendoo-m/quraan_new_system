@@ -22,7 +22,13 @@ def admin_dashboard_stats():
         rejected=Count('id', filter=Q(status='rejected')), removed=Count('id', filter=Q(status='withdrawn')),
         boys=Count('id', filter=Q(status='active', gender='m')), girls=Count('id', filter=Q(status='active', gender='f')),
         new_week=Count('id', filter=Q(registration_date__gte=today - timedelta(days=7))))
-    roles = dict(User.objects.values_list('role').annotate(c=Count('id')))
+    from morning.scope import current_program
+    program = current_program()
+    accounts = User.objects.filter(
+        ~Q(role__in=['teacher', 'parent']) |
+        Q(role='teacher', teaching_halls__program_id=program) | Q(role='teacher', teaching_halls__isnull=True) |
+        Q(role='parent', children__program_id=program) | Q(role='parent', children__isnull=True))
+    roles = dict(accounts.values_list('role').annotate(c=Count('id', distinct=True)))
     att = StudentAttendance.objects.filter(date=today).aggregate(
         total=Count('id'), present=Count('id', filter=Q(status__in=['present', 'late'])))
     halls = list(Hall.objects.filter(is_active=True)

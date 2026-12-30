@@ -9,6 +9,7 @@ class SiteSettingsForm(forms.ModelForm):
         fields = [
             'name', 'logo', 'address', 'phone', 'email', 'description', 'page_size',
             'allow_registration', 'auto_assign_halls',
+            'summer_enabled', 'morning_enabled',
             'min_age_months', 'age_reference_date', 'max_age_limit', 'classification_last_juz',
             'attendance_start_time', 'late_threshold_minutes',
             'facebook', 'whatsapp',

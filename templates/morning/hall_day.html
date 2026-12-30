@@ -1,0 +1,10 @@
+{% extends 'morning/base.html' %}
+{% block page_title %}{{ hall.name }} — حضور الطلاب{% endblock %}
+{% block morning_content %}
+<div class="d-flex justify-content-between gap-2 mb-3"><h2 class="h4">{{ hall.name }} · {{ today }}</h2><a class="btn btn-outline-primary" href="{% url 'morning:followup' hall.pk %}">المتابعة اليومية والصوتيات</a></div>
+{% if not study_day %}<div class="alert alert-warning">اليوم خارج أيام الدراسة المحددة. تسجيل استثناء متاح للمدير.</div>{% endif %}
+<form method="post" class="card p-3">{% csrf_token %}<div class="d-flex gap-2 flex-wrap mb-3"><button class="btn btn-success" name="action" value="present">حضور المحددين الآن</button><button class="btn btn-outline-secondary" name="action" value="depart">انصراف المحددين الآن</button><button class="btn btn-outline-danger" name="action" value="absent">غياب</button><button class="btn btn-outline-warning" name="action" value="excused">غياب بعذر</button></div>
+<label class="mb-2"><input type="checkbox" name="all_hall" value="1"> تطبيق على جميع طلاب القاعة عبر كل الصفحات</label>
+<div class="table-responsive"><table class="table"><thead><tr><th><input type="checkbox" aria-label="تحديد الكل في الصفحة" id="selectAll"></th><th>الطالب</th><th>الحالة</th><th>حضور</th><th>انصراف</th><th>تقييم</th></tr></thead><tbody>{% for student, attendance in rows %}<tr><td><input type="checkbox" name="students" value="{{ student.pk }}" aria-label="تحديد {{ student.get_full_name }}"></td><td>{{ student.get_full_name }}</td><td>{{ attendance.get_status_display|default:'لم يسجل' }}</td><td>{{ attendance.arrival_time|time:'H:i:s' }}</td><td>{{ attendance.departure_time|time:'H:i:s' }}</td><td><a href="{% url 'morning:evaluate' student.pk %}">تقييم اليوم</a></td></tr>{% empty %}<tr><td colspan="6">لا يوجد طلاب نشطون في القاعة.</td></tr>{% endfor %}</tbody></table></div></form>
+<script>document.getElementById('selectAll').addEventListener('change',function(){document.querySelectorAll('input[name="students"]').forEach(c=>c.checked=this.checked);});</script>
+{% endblock %}

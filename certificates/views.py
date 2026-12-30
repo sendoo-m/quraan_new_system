@@ -76,6 +76,8 @@ def page_context(request, t, cert, design=False):
 
 
 def _can_see(user, cert):
+    if cert.program_id == 'morning' and user.is_authenticated:
+        return user.is_general_manager or (user.is_parent and cert.student.parent_id == user.pk and cert.template.is_published)
     if not user.is_authenticated:
         return cert.template.is_published
     if has_extra_permission(user, 'certificates', 'view'):
@@ -288,6 +290,9 @@ class DesignerView(GeneralSupervisorRequiredMixin, View):
             elif request.FILES.get(f):
                 setattr(t, f, request.FILES[f])
         t.save()
+        if t.program_id == 'morning':
+            messages.success(request, 'تم حفظ التصميم الصباحي.')
+            return redirect('morning:template_design', pk=t.pk)
         done = stats_text(sync_all(by=request.user)) if t.has_rules() or had_rules else ''
         messages.success(request, 'تم حفظ التصميم ✅' + (' — ' + done if done else ''))
         if P.get('then') == 'issue':
@@ -494,8 +499,10 @@ class PublicCertificateView(View):
     """عرض الشهادة برمزها — هو نفسه رابط التحقق في رمز QR"""
 
     def get(self, request, code):
-        c = get_object_or_404(IssuedCertificate.objects.select_related('template', 'student'), code=code)
+        c = get_object_or_404(IssuedCertificate.all_objects.select_related('template', 'student'), code=code)
         staff = request.user.is_authenticated and request.user.is_staff_member
+        if c.program_id == 'morning':
+            staff = request.user.is_authenticated and request.user.is_general_manager
         if not c.template.is_published and not staff:
             raise Http404
         return _render_certs(request, [c], c.student_name, back=reverse('certificates:find'), public=True, verified=True)

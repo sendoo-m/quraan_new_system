@@ -3,6 +3,7 @@ from django.core.exceptions import ValidationError
 from accounts.models import User
 from quran.models import Surah
 from django.utils.translation import gettext_lazy as _
+from morning.scope import ProgramRecord, switching_program
 
 
 class AgeGroup(models.Model):
@@ -25,12 +26,14 @@ class AgeGroup(models.Model):
         ordering            = ['order', 'min_age']
 
 
-class Student(models.Model):
+class Student(ProgramRecord):
     STATUS_PENDING  = 'pending'
     STATUS_ACTIVE   = 'active'
     STATUS_INACTIVE = 'inactive'
     STATUS_REJECTED = 'rejected'
     STATUS_WITHDRAWN = 'withdrawn'
+    STATUS_ARCHIVED = 'archived'
+    archived_at = models.DateTimeField(null=True, blank=True)
 
     STATUS_CHOICES = [
         (STATUS_PENDING,  _('في انتظار التسكين')),
@@ -38,6 +41,7 @@ class Student(models.Model):
         (STATUS_INACTIVE, _('غير نشط')),
         (STATUS_REJECTED, _('مرفوض لعدم وجود قاعة مناسبة')),
         (STATUS_WITHDRAWN, _('محذوف من الكشوف')),
+        (STATUS_ARCHIVED, _('مؤرشف — أتم الدراسة')),
     ]
 
     REMOVAL_REASONS = [
@@ -53,6 +57,7 @@ class Student(models.Model):
     GENDER_CHOICES  = [('m', _('ولد')), ('f', _('بنت'))]
     gender          = models.CharField(max_length=1, choices=GENDER_CHOICES, blank=True, verbose_name=_('النوع'))
     emergency_phone = models.CharField(max_length=20, blank=True, verbose_name=_('رقم موبايل الطوارئ'))
+    mobile = models.CharField(max_length=20, blank=True, verbose_name=_('الموبايل'))
 
     age_group = models.ForeignKey(
         'students.AgeGroup',
@@ -169,10 +174,16 @@ class Student(models.Model):
         return max(target, 1)  # الحد الأدنى 1 للحافظ الكامل
 
     def save(self, *args, **kwargs):
+        if self.pk and not switching_program():
+            previous = type(self).all_objects.filter(pk=self.pk).values_list('program_id', flat=True).first()
+            if previous and previous != self.program_id:
+                raise ValidationError('تغيير البرنامج يتم من خدمة الالتحاق مع حفظ السجل السابق.')
+        if self.hall_id and self.hall.program_id != self.program_id:
+            raise ValidationError('برنامج الطالب لا يطابق برنامج القاعة.')
         if not self.gender:  # تخمين من الاسم إن لم يُحدَّد — يمكن تعديله لاحقاً
             from certificates.text import guess_gender
             self.gender = guess_gender(self.first_name)
-        matched = self.get_matching_age_group()
+        matched = self.get_matching_age_group() if self.program_id == 'summer' else None
         if matched:
             self.age_group = matched
         super().save(*args, **kwargs)
@@ -181,6 +192,8 @@ class Student(models.Model):
         return f"{self.get_full_name()} ({self.calculate_age()} سنة)"
 
     class Meta:
+        base_manager_name = 'all_objects'
+        default_manager_name = 'objects'
         verbose_name        = _('طالب')
         verbose_name_plural = _('الطلاب')
         ordering            = ['first_name', 'last_name']

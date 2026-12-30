@@ -1,0 +1,19 @@
+{% extends 'morning/base.html' %}
+{% block page_title %}{{ title }}{% endblock %}
+{% block morning_content %}
+<div class="card p-4 mx-auto" style="max-width:900px"><h2 class="h4 mb-4">{{ title }}</h2>
+{% if student %}<p>{{ student.get_full_name }} · {{ student.date_of_birth }} · {{ student.get_gender_display }}. سيتم الاحتفاظ بالهوية والسجلات السابقة وتطبيق شروط السن والحفظ للصيفية.</p>{% endif %}
+<form method="post" enctype="multipart/form-data">{% csrf_token %}{{ form.non_field_errors }}
+{% for field in form %}<div class="mb-3">{{ field.label_tag }}{{ field }}{{ field.errors }}{% if field.help_text %}<small class="text-muted">{{ field.help_text }}</small>{% endif %}</div>
+{% if field.name == 'grade' and curriculum_lookup %}<div class="alert alert-info" id="curriculumPreview" role="status">اختر الصف لعرض المنهج المقرر.</div>{% endif %}{% endfor %}
+{% if media_editor %}{% include 'evaluations/_media_editor.html' %}{% endif %}
+<button class="btn btn-primary" type="submit">حفظ واستكمال</button></form></div>
+{% if certificate_templates %}<div class="card p-4 mt-3"><h3 class="h5">تصميم القوالب الأساسية</h3>{% for t in certificate_templates %}<a class="d-block py-2" href="{% url 'morning:template_design' t.pk %}">{{ t.name }}</a>{% endfor %}</div>{% endif %}
+{% if batches %}<div class="card p-4 mt-3"><h3 class="h5">دفعات الشهادات المنشورة</h3>{% for batch in batches %}<a class="d-block py-2" href="{% url 'morning:batch_print' batch.pk %}">عرض وطباعة شهادات {{ batch.month|date:'Y-m' }}</a>{% endfor %}</div>{% endif %}
+{% if curriculum_lookup %}<script>
+(function(){const grade=document.getElementById('id_grade'), stage=document.getElementById('id_stage'), box=document.getElementById('curriculumPreview');
+const options=Array.from(grade.options).map(o=>({value:o.value,text:o.text,stage:o.text.split(' — ')[0]}));
+function filter(){if(grade.disabled)return; const selected=stage.selectedOptions[0]?.text; Array.from(grade.options).forEach(o=>{o.hidden=!!o.value&&o.text.split(' — ')[0]!==selected;}); if(grade.selectedOptions[0]?.hidden)grade.value=''; load();}
+async function load(){if(!grade.value){box.textContent='اختر الصف لعرض المنهج.';return;}try{const r=await fetch('{% url "morning:curriculum" %}?grade='+encodeURIComponent(grade.value));const d=await r.json();box.textContent=d.text;}catch(e){box.textContent='تعذر تحميل المنهج. أعد المحاولة.';}}
+grade.addEventListener('change',load);stage.addEventListener('change',filter);filter();})();</script>{% endif %}
+{% endblock %}

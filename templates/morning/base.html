@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block extra_css %}{{ block.super }}<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet"><style>.morning-area{font-family:Tajawal,sans-serif}.morning-area .card{border-radius:16px}.morning-area label{font-weight:700}.morning-area .errorlist{color:#b42318}.morning-area .table td{vertical-align:middle}</style>{% endblock %}
+{% block content %}<div class="morning-area">
+<nav class="d-flex flex-wrap gap-2 mb-4" aria-label="البرامج">
+{% if user.is_general_manager or user.is_teacher %}<a class="btn btn-outline-secondary" href="{% url 'morning:reports' %}">تقارير الصباحية</a>{% endif %}
+{% if user.is_parent %}<a class="btn btn-outline-secondary" href="{% url 'certificates:mine' %}">شهادات الصيفية</a>{% endif %}
+{% if user.is_parent %}<a class="btn btn-outline-primary" href="{% url 'morning:portal' %}">أبنائي والبرامج</a>{% else %}<a class="btn btn-outline-primary" href="{% url 'morning:dashboard' %}">المقرأة الصباحية</a><a class="btn btn-outline-secondary" href="{% url 'accounts:dashboard' %}">المقرأة الصيفية</a>{% endif %}
+{% if user.is_general_manager %}<a class="btn btn-outline-primary" href="{% url 'morning:portal' %}">ملفات الطلاب</a><a class="btn btn-outline-primary" href="{% url 'morning:hall_create' %}">إضافة قاعة</a><a class="btn btn-outline-primary" href="{% url 'morning:monthly' %}">الشهادات الشهرية</a><a class="btn btn-outline-secondary" href="{% url 'admin:morning_program_changelist' %}">الإعدادات الدراسية</a>{% endif %}
+</nav>
+{% if user.is_general_manager %}<a href="{% url 'morning:template_create' %}" class="d-inline-block mb-3">إعداد قالب شهادة شهرية</a>{% endif %}
+{% block morning_content %}{% endblock %}</div>{% endblock %}

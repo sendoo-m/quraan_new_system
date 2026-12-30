@@ -18,7 +18,7 @@ def find_duplicate_student(first_name, last_name, dob, exclude_pk=None):
     """طالب مسجل بنفس الاسم (بعد توحيد الكتابة) ونفس تاريخ الميلاد، غير محذوف من الكشوف"""
     from accounts.utils import normalize_ar_name
     key = normalize_ar_name(f'{first_name} {last_name}')
-    qs = Student.objects.filter(date_of_birth=dob).exclude(status=Student.STATUS_WITHDRAWN).select_related('parent')
+    qs = Student.all_objects.filter(date_of_birth=dob).exclude(status=Student.STATUS_WITHDRAWN).select_related('parent')
     if exclude_pk:
         qs = qs.exclude(pk=exclude_pk)
     for s in qs:
@@ -181,7 +181,7 @@ class StudentRegistrationForm(FullNameMixin, forms.ModelForm):
 
         # منع تكرار اسم الطالب لنفس ولي الأمر
         if self._parent and first_name and last_name:
-            exists = Student.objects.filter(
+            exists = Student.all_objects.filter(
                 parent=self._parent,
                 first_name__iexact=first_name,
                 last_name__iexact=last_name,

@@ -56,6 +56,10 @@ class FollowUpMediaAdmin(BaseAdmin):
     search_fields = ('title', 'url', 'followup__hall__name')
     list_select_related = ('followup', 'followup__hall')
 
+    def get_queryset(self, request):
+        from morning.scope import current_program
+        return super().get_queryset(request).filter(followup__program_id=current_program())
+
     @admin.display(description='Link')
     def open_link(self, obj):
         return format_html('<a href="{}" target="_blank" rel="noopener">Open ↗</a>', obj.url) if obj.url else '—'

@@ -1,3 +1,4 @@
+from morning.scope import ProgramRecord
 import secrets
 from io import BytesIO
 
@@ -48,7 +49,7 @@ class CertificateWording(models.Model):
         return self.title
 
 
-class CertificateTemplate(models.Model):
+class CertificateTemplate(ProgramRecord):
     ORIENTATIONS = [('portrait', _('عمودي (طولي)')), ('landscape', _('أفقي (عرضي)'))]
 
     name        = models.CharField(max_length=120, verbose_name=_('اسم التصميم'))
@@ -96,6 +97,8 @@ class CertificateTemplate(models.Model):
     updated_at   = models.DateTimeField(auto_now=True)
 
     class Meta:
+        base_manager_name = "all_objects"
+        default_manager_name = "objects"
         ordering = ['-updated_at']
         verbose_name = _('تصميم شهادة')
         verbose_name_plural = _('تصاميم الشهادات')
@@ -170,7 +173,7 @@ def _code():
     return ''.join(secrets.choice(_ALPHABET) for _ in range(8))
 
 
-class IssuedCertificate(models.Model):
+class IssuedCertificate(ProgramRecord):
     GENDERS = [('m', _('طالب')), ('f', _('طالبة'))]
 
     template = models.ForeignKey(CertificateTemplate, on_delete=models.CASCADE, related_name='issued')
@@ -185,6 +188,8 @@ class IssuedCertificate(models.Model):
     issued_by         = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
 
     class Meta:
+        base_manager_name = "all_objects"
+        default_manager_name = "objects"
         unique_together = [('template', 'student')]
         ordering = ['student_name']
         verbose_name = _('شهادة صادرة')
@@ -195,6 +200,6 @@ class IssuedCertificate(models.Model):
 
     def save(self, *args, **kwargs):
         if not self.serial:
-            last = IssuedCertificate.objects.aggregate(m=models.Max('serial'))['m'] or 0
+            last = IssuedCertificate.all_objects.aggregate(m=models.Max('serial'))['m'] or 0
             self.serial = last + 1
         super().save(*args, **kwargs)

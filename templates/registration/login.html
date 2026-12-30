@@ -48,6 +48,7 @@
     </style>
 </head>
 <body>
+{% if SITE_SETTINGS.morning_enabled %}<div class="text-center p-3"><a href="{% url 'morning:parent_account' %}">ولي أمر جديد؟ التسجيل في المقرأة الصباحية</a></div>{% endif %}
 <div class="login-shell">
     <!-- اللوحة التعريفية -->
     <aside class="login-side q-pattern">

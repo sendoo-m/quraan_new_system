@@ -1,0 +1,2 @@
+{% extends 'admin/base_site.html' %}
+{% block content %}<div dir="rtl"><h1>{{ title }}</h1><p>تغيير المسار ينفذ بقرار المدير ويعيد التسكين تلقائياً مع الاحتفاظ بسجل القاعة السابقة.</p><form method="post">{% csrf_token %}{{ form.as_p }}<input type="submit" value="تأكيد النقل وإعادة التسكين"></form></div>{% endblock %}

@@ -1,3 +1,4 @@
+from morning.scope import ProgramRecord
 from django.db import models
 from django.utils import timezone
 
@@ -7,7 +8,7 @@ from halls.models import Hall
 from django.utils.translation import gettext_lazy as _
 
 
-class StudentAttendance(models.Model):
+class StudentAttendance(ProgramRecord):
     STATUS_PRESENT = 'present'
     STATUS_ABSENT = 'absent'
     STATUS_LATE = 'late'
@@ -87,18 +88,20 @@ class StudentAttendance(models.Model):
         return f"{self.student.get_full_name()} | {self.date} | {self.get_status_display()}"
 
     class Meta:
+        base_manager_name = "all_objects"
+        default_manager_name = "objects"
         verbose_name = _('حضور طالب')
         verbose_name_plural = _('حضور الطلاب')
         ordering = ['-date', 'hall']
         constraints = [
             models.UniqueConstraint(
-                fields=['student', 'date'],
+                fields=['student', 'program', 'date'],
                 name='unique_student_attendance_per_day'
             )
         ]
 
 
-class StaffAttendance(models.Model):
+class StaffAttendance(ProgramRecord):
     STATUS_PRESENT = 'present'
     STATUS_ABSENT = 'absent'
     STATUS_LATE = 'late'
@@ -176,6 +179,8 @@ class StaffAttendance(models.Model):
         return f"{self.staff.get_full_name()} | {self.date} | {self.get_status_display()}"
 
     class Meta:
+        base_manager_name = "all_objects"
+        default_manager_name = "objects"
         verbose_name = _('حضور موظف')
         verbose_name_plural = _('حضور الموظفين')
         ordering = ['-date', 'staff']

@@ -1,6 +1,6 @@
 from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.utils.html import format_html
 
 from core.admin_ui import BaseAdmin, admin_link, badge, changelist_link, choice_badge
@@ -76,7 +76,8 @@ class CustomUserAdmin(BaseAdmin, UserAdmin):
     )
 
     def get_queryset(self, request):
-        return super().get_queryset(request).annotate(n_children=Count('children', distinct=True))
+        from morning.scope import current_program
+        return super().get_queryset(request).annotate(n_children=Count('children', filter=Q(children__program_id=current_program()), distinct=True))
 
     def get_inlines(self, request, obj):
         return [ChildrenInline] if obj and obj.role == User.ROLE_PARENT else []
@@ -124,6 +125,7 @@ class SiteSettingsAdmin(BaseAdmin):
     readonly_fields = ('updated_at', 'updated_by', 'logo_preview')
     fieldsets = (
         ('Academy', {'fields': ('name', 'logo', 'logo_preview', 'address', 'phone', 'email', 'description', 'page_size')}),
+        ('Programs', {'fields': ('summer_enabled', 'morning_enabled')}),
         ('Registration', {'fields': ('allow_registration', 'auto_assign_halls', 'min_age_months', 'age_reference_date',
                                      'min_age_limit', 'max_age_limit', 'classification_last_juz')}),
         ('Attendance', {'fields': ('attendance_start_time', 'late_threshold_minutes')}),

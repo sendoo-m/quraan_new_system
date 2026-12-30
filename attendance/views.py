@@ -12,6 +12,7 @@ from django.views import View
 from django.utils import timezone
 
 from accounts.models import User
+from accounts.scope import staff_for_program
 from accounts.permissions import HallSupervisorRequiredMixin, GeneralSupervisorRequiredMixin
 from halls.models import Hall
 from students.models import Student
@@ -389,7 +390,7 @@ class StaffAttendanceMarkView(GeneralSupervisorRequiredMixin, View):
         target_raw = request.GET.get('date', str(today))
         target_date = parse_date(target_raw, today)
 
-        staff = User.objects.filter(
+        staff = staff_for_program().filter(
             is_active=True,
             role__in=['teacher', 'hall_supervisor']
         ).order_by(
@@ -455,7 +456,7 @@ class StaffAttendanceMarkView(GeneralSupervisorRequiredMixin, View):
             staff_id__in=staff_ids, date=target_date)}
 
         allowed_staff_ids = set(
-            User.objects.filter(
+            staff_for_program().filter(
                 is_active=True,
                 role__in=['teacher', 'hall_supervisor'],
                 id__in=staff_ids
@@ -531,7 +532,7 @@ class StaffAttendanceReportView(GeneralSupervisorRequiredMixin, View):
         to_date = parse_date(request.GET.get('to'), today)
         role = request.GET.get('role', '')
 
-        staff = User.objects.filter(
+        staff = staff_for_program().filter(
             is_active=True,
             role__in=['teacher', 'hall_supervisor']
         ).order_by(

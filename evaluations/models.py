@@ -1,3 +1,4 @@
+from morning.scope import ProgramRecord
 from django.db import models
 from django.utils import timezone
 import uuid
@@ -11,7 +12,7 @@ from halls.models import Hall
 from django.utils.translation import gettext_lazy as _
 
 
-class DailyFollowUp(models.Model):
+class DailyFollowUp(ProgramRecord):
     """
     المتابعة اليومية — يكتبها مشرف القاعة
     تظهر لأولياء الأمور
@@ -43,6 +44,8 @@ class DailyFollowUp(models.Model):
         return f"متابعة {self.hall.name} | {self.date}"
 
     class Meta:
+        base_manager_name = "all_objects"
+        default_manager_name = "objects"
         verbose_name        = _('متابعة يومية')
         verbose_name_plural = _('المتابعات اليومية')
         ordering            = ['-date']
@@ -53,7 +56,7 @@ def audio_storage():
     return FileSystemStorage(location=settings.PRIVATE_MEDIA_ROOT)
 
 
-class AudioUpload(models.Model):
+class AudioUpload(ProgramRecord):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='audio_uploads')
     file = models.FileField(storage=audio_storage, upload_to='audio/%Y/%m/')
@@ -120,7 +123,9 @@ class FollowUpMedia(models.Model):
         return s.name_arabic if s else ''
 
 
-class StudentEvaluation(models.Model):
+class StudentEvaluation(ProgramRecord):
+    hall_snapshot = models.ForeignKey(Hall, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    academic_year = models.ForeignKey('morning.AcademicYear', on_delete=models.PROTECT, null=True, blank=True)
     """
     تقييم الطالب — يكتبه المعلم
     يظهر لولي الأمر
@@ -186,7 +191,9 @@ class StudentEvaluation(models.Model):
         return f"تقييم {self.student.get_full_name()} | {self.date}"
 
     class Meta:
+        base_manager_name = "all_objects"
+        default_manager_name = "objects"
         verbose_name        = _('تقييم طالب')
         verbose_name_plural = _('تقييمات الطلاب')
         ordering            = ['-date']
-        unique_together     = ['student', 'date']
+        unique_together     = ['student', 'program', 'date']

@@ -57,7 +57,7 @@
 <input type="hidden" name="then" id="f-then" value="">
 
 <div class="dz-top d-flex flex-wrap align-items-center gap-2 mb-3">
-  <a href="{% url 'certificates:home' %}" class="btn btn-sm btn-light" title="رجوع"><i class="bi bi-arrow-right"></i></a>
+  <a href="{% if t.program_id == 'morning' %}{% url 'morning:monthly' %}{% else %}{% url 'certificates:home' %}{% endif %}" class="btn btn-sm btn-light" title="رجوع"><i class="bi bi-arrow-right"></i></a>
   <i class="bi bi-pencil text-muted"></i>
   <input class="dz-name flex-grow-1" name="name" value="{{ t.name }}" maxlength="120">
   <div class="seg">

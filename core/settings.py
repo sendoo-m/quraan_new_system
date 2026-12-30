@@ -62,6 +62,7 @@ INSTALLED_APPS = [
     'evaluations',
     'quran',
     'certificates',
+    'morning',
 
 ]
 
@@ -72,6 +73,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'morning.middleware.ProgramMiddleware',
     'accounts.middleware.RolePermissionContextMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',

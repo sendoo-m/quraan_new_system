@@ -18,7 +18,7 @@ from accounts.forms_settings import ParentProfileForm
 from students.models import Student
 from students.forms import StudentUpdateForm
 from halls.models import Hall
-from accounts.models import User
+from accounts.models import User, SiteSettings
 from attendance.models import StudentAttendance, StaffAttendance
 from evaluations.models import DailyFollowUp, StudentEvaluation
 from accounts.today import hall_tasks, greeting
@@ -74,8 +74,8 @@ def overview_context(request, manager):
         'hero_stats': [(summary['students'], 'طالب نشط'), (summary['halls'], 'قاعة'), (f'{att_rate}%', 'حضور اليوم')],
         'total_students': Student.objects.filter(status='active').count(),
         'pending_count': pending.count(),
-        'total_teachers': User.objects.filter(role='teacher', is_active=True).count(),
-        'total_parents': User.objects.filter(role='parent').count(),
+        'total_teachers': User.objects.filter(role='teacher', is_active=True).filter(Q(teaching_halls__program_id=request.program_code) | Q(teaching_halls__isnull=True)).distinct().count(),
+        'total_parents': User.objects.filter(role='parent').filter(Q(children__program_id=request.program_code) | Q(children__isnull=True)).distinct().count(),
         'recent_students': Student.objects.exclude(status=Student.STATUS_WITHDRAWN)
                                    .select_related('hall').order_by('-registration_date', '-pk')[:6],
     }
@@ -133,6 +133,9 @@ class TeacherDashboard(TeacherRequiredMixin, View):
 # ============================================================
 class ParentDashboard(ParentRequiredMixin, View):
     def get(self, request):
+        from morning.models import ProgramEnrollment
+        if SiteSettings.get_settings().morning_enabled or ProgramEnrollment.objects.filter(student__parent=request.user, program_id='morning').exists():
+            return redirect('morning:portal')
         today = date.today()
         from certificates.auto import sync_children
         sync_children(request.user)   # شهادة كل ابن حسب سنه تظهر تلقائيًا

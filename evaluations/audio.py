@@ -25,6 +25,10 @@ def can_upload_audio(user):
 @login_required
 @require_POST
 def upload_audio(request):
+    if getattr(request, 'program_code', 'summer') == 'morning':
+        from morning.services import enabled, teacher_or_manager
+        teacher_or_manager(request.user)
+        enabled('morning')
     if not can_upload_audio(request.user):
         return JsonResponse({'error': 'ليس لديك صلاحية رفع الصوتيات'}, status=403)
     upload = request.FILES.get('file')
@@ -57,6 +61,26 @@ def upload_audio(request):
 
 
 def can_access_upload(user, record):
+    if not user or not user.is_authenticated:
+        return False
+    if record.program_id == 'morning':
+        if user.is_general_manager:
+            return True
+        if not (user.is_teacher or user.is_parent):
+            return False
+        if user.is_teacher and user.pk == record.owner_id:
+            return True
+        url = reverse('evaluations:audio', args=[record.pk])
+        from morning.models import PlacementLog
+        from django.db.models import Q
+        for media in FollowUpMedia.objects.filter(kind='audio', url=url, followup__program_id='morning').select_related('followup__hall'):
+            if user.is_teacher and media.followup.hall.teacher_id == user.pk:
+                return True
+            if user.is_parent and PlacementLog.objects.filter(enrollment__student__parent=user,
+                enrollment__program_id='morning', hall=media.followup.hall,
+                starts_on__lte=media.followup.date).filter(Q(ends_on__isnull=True) | Q(ends_on__gte=media.followup.date)).exists():
+                return True
+        return False
     if user.pk == record.owner_id or user.is_general_manager:
         return True
     url = reverse('evaluations:audio', args=[record.pk])
@@ -76,7 +100,7 @@ def can_access_upload(user, record):
 @login_required
 @require_safe
 def audio_file(request, pk):
-    record = get_object_or_404(AudioUpload, pk=pk)
+    record = get_object_or_404(AudioUpload.all_objects, pk=pk)
     if not can_access_upload(request.user, record):
         raise Http404
     try:

@@ -4,6 +4,7 @@
 {% block page_title %}تسجيل طالب{% endblock %}
 
 {% block content %}
+{% if SITE_SETTINGS.morning_enabled %}<div class="alert alert-info">إذا كان الطالب مسجلاً في الصباحية، <a href="{% url 'morning:portal' %}">اختره من ملف أبنائك واستكمل التحاق الصيفية</a> دون تسجيل جديد.</div>{% endif %}
 <style>
 :root{--q-primary:#0f766e;--q-primary-50:#ecfdf8;--q-gold-50:#fbf6e6;--q-border:#e3e9e7;--q-bg:#f5f7f6;--q-muted:#64748b;--q-danger:#dc2626}
 .q-input-wrap{position:relative}.q-input-wrap>.q-icon{position:absolute;inset-inline-start:14px;top:50%;transform:translateY(-50%);color:#94a3b8}
