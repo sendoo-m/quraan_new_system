@@ -28,11 +28,18 @@
         .divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--q-border)}
         .register-cta{
             display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:16px;
-            background:var(--q-gold-50);border:1px dashed rgba(201,162,39,.55);color:var(--q-text);
+            background:var(--q-gold-50);border:1px solid rgba(201,162,39,.3);color:var(--q-text);
             text-decoration:none;transition:transform .15s, box-shadow .15s;
         }
         .register-cta:hover{transform:translateY(-1px);box-shadow:0 10px 24px -14px rgba(201,162,39,.8);color:var(--q-text)}
         .register-cta .ic{width:44px;height:44px;border-radius:12px;background:var(--q-gold);color:var(--q-ink);display:grid;place-items:center;font-size:1.1rem;flex:none}
+        .registration-options{display:grid;gap:10px}
+        .register-cta .cta-copy{flex:1;min-width:0}
+        .register-cta small{display:block;margin-top:3px;line-height:1.6}
+        .register-cta.morning{background:var(--q-primary-50);border-color:rgba(15,118,110,.2)}
+        .register-cta.morning .ic{background:rgba(15,118,110,.12);color:var(--q-primary)}
+        .register-cta:focus-visible{outline:3px solid var(--q-primary);outline-offset:3px}
+        .registration-note{font-size:.82rem;line-height:1.7;color:var(--q-muted);text-align:center;margin:12px 0 0}
         .contact{font-size:.85rem;color:rgba(255,255,255,.65);margin-top:auto}
         .contact a{color:#f0cf62;text-decoration:none}
         @media (max-width:991.98px){
@@ -48,7 +55,6 @@
     </style>
 </head>
 <body>
-{% if SITE_SETTINGS.morning_enabled %}<div class="text-center p-3"><a href="{% url 'morning:parent_account' %}">ولي أمر جديد؟ التسجيل في المقرأة الصباحية</a></div>{% endif %}
 <div class="login-shell">
     <!-- اللوحة التعريفية -->
     <aside class="login-side q-pattern">
@@ -138,15 +144,32 @@
         </form>
 
         {% if allow_registration|default:ALLOW_REGISTRATION %}
+        {% if SITE_SETTINGS.summer_enabled or SITE_SETTINGS.morning_enabled %}
             <div class="divider">ولي أمر جديد؟</div>
+            <nav class="registration-options" aria-label="خيارات تسجيل الأبناء">
+            {% if SITE_SETTINGS.summer_enabled %}
             <a href="{% url 'home' %}" class="register-cta">
-                <span class="ic"><i class="fa-solid fa-user-plus"></i></span>
-                <span>
-                    <strong class="d-block">سجّل ابنك الآن</strong>
-                    <small class="text-muted">التسجيل مفتوح — يستغرق أقل من دقيقتين</small>
+                <span class="ic"><i class="fa-solid fa-user-plus" aria-hidden="true"></i></span>
+                <span class="cta-copy">
+                    <strong class="d-block">{% if SITE_SETTINGS.morning_enabled %}التسجيل في المقرأة الصيفية{% else %}سجّل ابنك الآن{% endif %}</strong>
+                    <small class="text-muted">إنشاء حساب ولي أمر وتسجيل الطالب</small>
                 </span>
-                <i class="fa-solid fa-chevron-left me-auto text-muted"></i>
+                <i class="fa-solid fa-chevron-left text-muted" aria-hidden="true"></i>
             </a>
+            {% endif %}
+            {% if SITE_SETTINGS.morning_enabled %}
+            <a href="{% url 'morning:parent_account' %}" class="register-cta morning">
+                <span class="ic"><i class="bi bi-sunrise" aria-hidden="true"></i></span>
+                <span class="cta-copy">
+                    <strong class="d-block">التسجيل في المقرأة الصباحية</strong>
+                    <small class="text-muted">الالتحاق حسب المرحلة والصف الدراسي</small>
+                </span>
+                <i class="fa-solid fa-chevron-left text-muted" aria-hidden="true"></i>
+            </a>
+            {% endif %}
+            </nav>
+            {% if SITE_SETTINGS.morning_enabled %}<p class="registration-note">لديك حساب بالفعل؟ سجّل الدخول بنفس الحساب لإلحاق أبنائك بالبرامج المتاحة.</p>{% endif %}
+        {% endif %}
         {% endif %}
     </main>
 </div>
