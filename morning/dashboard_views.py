@@ -439,6 +439,9 @@ def exclusions(request):
 
 @director
 def exclusion_edit(request, pk=None):
+    if pk is None and (request.method == 'GET' or request.POST.get('bulk') == '1'):
+        from .certificate_workflow import bulk_exclusions
+        return bulk_exclusions(request)
     instance = get_object_or_404(MonthlyExclusion, pk=pk) if pk else None
     form = ExclusionForm(bound_data(request), instance=instance)
     if request.method == 'POST':

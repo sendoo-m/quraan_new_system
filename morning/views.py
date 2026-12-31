@@ -353,45 +353,8 @@ def history(request, pk):
 
 @staff
 def monthly(request, template_pk=None):
-    manager_only(request.user)
-    from django import forms
-    class MonthlyForm(forms.Form):
-        month = forms.DateField(label='الشهر (اليوم الأول)', widget=forms.DateInput(attrs={'type': 'date'}))
-        template = forms.ModelChoiceField(label='قالب الشهادة', queryset=CertificateTemplate.all_objects.filter(program_id='morning', monthlycertificatebatch__isnull=True))
-        excluded = forms.ModelMultipleChoiceField(label='طلاب مستثنون بقرار المدير', required=False,
-            queryset=Student.all_objects.filter(program_enrollments__program_id='morning').distinct())
-        reason = forms.CharField(label='سبب الاستثناء', required=False, widget=forms.Textarea)
-        def clean(self):
-            data = super().clean()
-            if data.get('excluded') and not data.get('reason', '').strip():
-                self.add_error('reason', 'سبب الاستثناء مطلوب.')
-            return data
-    selected_template = get_object_or_404(CertificateTemplate.all_objects,
-        pk=template_pk, program_id='morning', monthlycertificatebatch__isnull=True) if template_pk else None
-    form = MonthlyForm(request.POST or None, initial={'template': selected_template})
-    if selected_template:
-        form.fields['template'].disabled = True
-    form.fields['excluded'].widget = forms.CheckboxSelectMultiple()
-    if request.method == 'POST' and form.is_valid():
-        data = form.cleaned_data
-        try:
-            with transaction.atomic():
-                write_gate()
-                if MonthlyAward.objects.filter(batch__month=data['month']).exists():
-                    raise ValidationError('صدرت شهادات هذا الشهر بالفعل. لا يمكن تعديل استثناءات دفعة منشورة.')
-                MonthlyExclusion.objects.filter(month=data['month']).delete()
-                for student in data['excluded']:
-                    MonthlyExclusion.objects.create(student=student, month=data['month'], reason=data['reason'], decided_by=request.user)
-                count = issue_monthly(request.user, data['month'], data['template'])
-            messages.success(request, f'تم إصدار ونشر {count} شهادة شهرية.')
-            return redirect('morning:dashboard')
-        except ValidationError as error:
-            form.add_error(None, error)
-    return show_form(request, form, 'الشهادات الشهرية — إدارة المدير العام',
-        template_name='morning/monthly_issue.html', t=selected_template,
-        monthly_management=True,
-        batches=MonthlyCertificateBatch.objects.select_related('template').order_by('-month'),
-        certificate_templates=CertificateTemplate.all_objects.filter(program_id='morning', monthlycertificatebatch__isnull=True))
+    from .certificate_workflow import monthly as issue_screen
+    return issue_screen(request, template_pk=template_pk)
 
 
 @login_required
@@ -435,8 +398,24 @@ def template_design(request, pk):
     manager_only(request.user)
     from certificates.views import DesignerView
     template = get_object_or_404(CertificateTemplate.all_objects, pk=pk, program_id='morning')
-    if hasattr(template, 'monthlycertificatebatch'):
+    if hasattr(template, 'monthlycertificatebatch') or hasattr(template, 'morning_monthly_design'):
         raise PermissionDenied('التصاميم الصادرة محفوظة تاريخياً. عدل القالب الأساسي فقط.')
+    from .certificate_forms import CertificateTargetForm
+    from .certificate_cohort import grade_map
+    from .models import MorningCertificateTarget
+    target = getattr(template, 'morning_target', None)
+    form = CertificateTargetForm(request.POST if request.method == 'POST' else None,
+        initial={'target_stage': target.stage_id if target else None, 'target_grade': target.grade_id if target else None})
+    request.morning_design_context = {'morning_target_form': form, 'morning_grade_stages': grade_map()}
+    if request.method == 'POST':
+        if not form.is_valid():
+            return DesignerView().get(request, pk=pk)
+        with transaction.atomic():
+            write_gate()
+            response = DesignerView.as_view()(request, pk=pk)
+            MorningCertificateTarget.objects.update_or_create(template=template,
+                defaults={'stage': form.cleaned_data['target_stage'], 'grade': form.cleaned_data['target_grade']})
+            return response
     return DesignerView.as_view()(request, pk=pk)
 
 

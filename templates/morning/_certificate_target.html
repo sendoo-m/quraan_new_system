@@ -1,0 +1,16 @@
+<div class="accordion-item"><h2 class="accordion-header"><button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#morningAudience"><i class="bi bi-mortarboard"></i> لمن هذه الشهادة؟</button></h2>
+<div id="morningAudience" class="accordion-collapse collapse show"><div class="accordion-body">
+<p class="small text-muted">اختر المرحلة والصف المستحقين لهذا التصميم. اختيار «جميع الصفوف» يشمل طلاب المرحلة كلها.</p>
+{% for field in morning_target_form %}<div class="mb-3">{{ field.label_tag }}{{ field }}<div class="text-danger small">{{ field.errors }}</div></div>{% endfor %}
+<label for="morningGender" class="form-label">النوع</label><select class="form-select" id="morningGender" name="target_gender"><option value="">الجميع</option><option value="m" {% if t.target_gender == 'm' %}selected{% endif %}>الأولاد</option><option value="f" {% if t.target_gender == 'f' %}selected{% endif %}>البنات</option></select>
+<div class="form-text mt-2">الشهادات لهذا الصف فقط، بعد نهاية الشهر ومع تطبيق استثناءات المدير.</div>
+</div></div></div>
+{{ morning_grade_stages|json_script:'certificateGradeStages' }}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const stage = document.getElementById('id_target_stage'), grade = document.getElementById('id_target_grade');
+  const map = JSON.parse(document.getElementById('certificateGradeStages').textContent);
+  const filter = () => { for (const option of grade.options) if (option.value) { option.hidden = !stage.value || map[option.value] !== stage.value; option.disabled = option.hidden; } if (grade.selectedOptions[0]?.hidden) grade.value = ''; };
+  stage.addEventListener('change', filter); filter();
+});
+</script>

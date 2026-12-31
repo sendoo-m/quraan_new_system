@@ -194,11 +194,36 @@ class MorningTeacherAttendance(models.Model):
         constraints = [models.UniqueConstraint(fields=['teacher', 'date'], name='unique_morning_teacher_day')]
 
 
+class MorningCertificateTarget(models.Model):
+    template = models.OneToOneField('certificates.CertificateTemplate', on_delete=models.CASCADE, related_name='morning_target')
+    stage = models.ForeignKey(EducationStage, on_delete=models.PROTECT, null=True, blank=True)
+    grade = models.ForeignKey(GradeLevel, on_delete=models.PROTECT, null=True, blank=True)
+
+    def clean(self):
+        if self.grade_id and (not self.stage_id or self.grade.stage_id != self.stage_id):
+            raise ValidationError({'grade': 'اختر صفاً من المرحلة المحددة.'})
+        if self.template_id and self.template.program_id != 'morning':
+            raise ValidationError('هذا التحديد لقوالب الصباحية فقط.')
+
+    def __str__(self):
+        return str(self.grade or self.stage or 'جميع المراحل والصفوف')
+
+
 class MonthlyCertificateBatch(models.Model):
     month = models.DateField(unique=True)
     template = models.OneToOneField('certificates.CertificateTemplate', on_delete=models.PROTECT)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class MonthlyCertificateDesign(models.Model):
+    """Additional immutable designs inside the existing single monthly batch."""
+    batch = models.ForeignKey(MonthlyCertificateBatch, on_delete=models.PROTECT, related_name='designs')
+    source = models.ForeignKey('certificates.CertificateTemplate', on_delete=models.PROTECT, related_name='morning_runs')
+    snapshot = models.OneToOneField('certificates.CertificateTemplate', on_delete=models.PROTECT, related_name='morning_monthly_design')
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['batch', 'source'], name='unique_morning_month_design')]
 
 
 class MonthlyExclusion(models.Model):

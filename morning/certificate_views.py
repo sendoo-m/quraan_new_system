@@ -5,7 +5,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
@@ -16,7 +16,7 @@ from certificates.views import _render_certs, _wording_previews, WordingSaveView
 from core.pagination import paginate
 from students.models import Student
 from .dashboard_views import director
-from .models import MonthlyCertificateBatch
+from .models import MonthlyCertificateBatch, MorningCertificateTarget
 from .services import write_gate
 
 
@@ -27,7 +27,11 @@ def get_template(pk):
 @director
 def home(request):
     templates = CertificateTemplate.all_objects.filter(program_id='morning').select_related(
-        'monthlycertificatebatch').annotate(n=Count('issued')).order_by('-updated_at', '-pk')
+        'monthlycertificatebatch', 'morning_monthly_design', 'morning_target__stage', 'morning_target__grade').annotate(n=Count('issued')).order_by('-updated_at', '-pk')
+    for template in templates:
+        template.morning_is_snapshot = hasattr(template, 'monthlycertificatebatch') or hasattr(template, 'morning_monthly_design')
+        template.n = IssuedCertificate.all_objects.filter(program_id='morning').filter(
+            Q(template=template) | Q(template__morning_monthly_design__source=template)).count()
     wordings = _wording_previews()
     summer_wordings = set(CertificateTemplate.all_objects.filter(program_id='summer', wording__isnull=False).values_list('wording_id', flat=True))
     for wording in wordings:
@@ -69,12 +73,15 @@ def duplicate(request, pk):
     with transaction.atomic():
         write_gate()
         template = get_template(pk)
+        target = getattr(template, 'morning_target', None)
         template.pk = None
         template.name = f'{template.name} (نسخة)'[:120]
         template.is_published = False
         template.created_by = request.user
-        template.target_gender, template.min_age, template.max_age = '', None, None
+        template.min_age, template.max_age = None, None
         template.save()
+        if target:
+            MorningCertificateTarget.objects.create(template=template, stage=target.stage, grade=target.grade)
     messages.success(request, 'تم نسخ التصميم إلى مسودة جديدة؛ الشهادات السابقة لم تتغير.')
     return redirect('morning:template_design', pk=template.pk)
 
@@ -85,7 +92,9 @@ def delete(request, pk):
     with transaction.atomic():
         write_gate()
         template = get_template(pk)
-        if MonthlyCertificateBatch.objects.filter(template=template).exists() or IssuedCertificate.all_objects.filter(template=template).exists():
+        if (MonthlyCertificateBatch.objects.filter(template=template).exists()
+            or hasattr(template, 'morning_monthly_design') or template.morning_runs.exists()
+            or IssuedCertificate.all_objects.filter(template=template).exists()):
             raise PermissionDenied('التصميم مرتبط بشهادات صادرة؛ يحتفظ النظام به لحماية السجلات.')
         template.delete()
     messages.success(request, 'تم حذف مسودة التصميم غير المستخدمة.')
@@ -100,14 +109,20 @@ def publish(request, pk):
         template = get_template(pk)
         template.is_published = request.POST.get('publish') == '1'
         template.save(update_fields=['is_published', 'updated_at'])
+        CertificateTemplate.all_objects.filter(program_id='morning',
+            morning_monthly_design__source=template).update(is_published=template.is_published)
     messages.success(request, 'تم تحديث ظهور الشهادات لأولياء الأمور.')
+    if template.is_published and not IssuedCertificate.all_objects.filter(program_id='morning').filter(
+            Q(template=template) | Q(template__morning_monthly_design__source=template)).exists():
+        messages.warning(request, 'هذا تصميم فقط ولم تصدر منه شهادات بعد. افتح «إصدار» وحدد الشهر ثم أصدر شهادات الطلاب.')
     return redirect('morning:certificates:home')
 
 
 @director
 def print_all(request, pk):
     template = get_template(pk)
-    certs = IssuedCertificate.all_objects.filter(program_id='morning', template=template).select_related('template', 'student').order_by('hall_name', 'student_name')
+    certs = IssuedCertificate.all_objects.filter(program_id='morning').filter(
+        Q(template=template) | Q(template__morning_monthly_design__source=template)).select_related('template', 'student').order_by('hall_name', 'student_name')
     return _render_certs(request, certs, template.name, back=reverse('morning:certificates:home'))
 
 

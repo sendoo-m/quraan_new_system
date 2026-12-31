@@ -17,5 +17,5 @@ urlpatterns = [
     path('wordings/<int:pk>/delete/', v.wording_delete, name='wording_delete'),
     path('mine/', v.mine, name='mine'),
     path('view/<int:pk>/', views.certificate, name='view'),
-    path('find/', PublicFindView.as_view(), name='find'),
+    path('find/', PublicFindView.as_view(program_code='morning'), name='find'),
 ]

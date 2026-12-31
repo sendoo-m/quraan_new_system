@@ -86,7 +86,7 @@
 {% endif %}
         <div class="small text-muted mb-3">{{ t.get_orientation_display }} · {{ t.n|ar_count:'شهادة صادرة,شهادتان صادرتان,شهادات صادرة' }} · آخر تعديل {{ t.updated_at|date:"d/m/Y" }}</div>
         <div class="d-flex flex-wrap gap-2">
-{% if not morning_mode or not t.monthlycertificatebatch %}
+{% if not morning_mode or not t.morning_is_snapshot %}
           <a href="{% url cert_namespace|add:':design' t.pk %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-brush"></i> تصميم</a>
           <a href="{% url cert_namespace|add:':issue' t.pk %}" class="btn btn-sm btn-success"><i class="bi bi-send-check"></i> إصدار</a>
 {% endif %}
@@ -97,7 +97,7 @@
               <i class="bi {% if t.is_published %}bi-eye-slash{% else %}bi-eye{% endif %}"></i> {% if t.is_published %}إخفاء{% else %}نشر{% endif %}</button></form>
           <form method="post" action="{% url cert_namespace|add:':duplicate' t.pk %}" class="d-inline">{% csrf_token %}
             <button class="btn btn-sm btn-outline-secondary" title="نسخ"><i class="bi bi-copy"></i></button></form>
-{% if not morning_mode or not t.monthlycertificatebatch and not t.n %}
+{% if not morning_mode or not t.morning_is_snapshot and not t.n and not t.morning_runs.exists %}
           <form method="post" action="{% url cert_namespace|add:':delete' t.pk %}" class="d-inline" onsubmit="return confirm('حذف التصميم وكل الشهادات الصادرة منه؟')">{% csrf_token %}
             <button class="btn btn-sm btn-outline-danger" title="حذف"><i class="bi bi-trash"></i></button></form>
 {% endif %}

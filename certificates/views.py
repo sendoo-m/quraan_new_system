@@ -219,6 +219,7 @@ class DesignerView(GeneralSupervisorRequiredMixin, View):
                          for i in range(1, 5)],
             'design': True,
         })
+        ctx.update(getattr(request, 'morning_design_context', {}))
         return render(request, 'certificates/designer.html', ctx)
 
     def post(self, request, pk):
@@ -476,21 +477,30 @@ class MyCertificatesView(LoginRequiredMixin, View):
 class PublicFindView(View):
     """بحث ولي الأمر عن شهادة ابنه برقم الهاتف أو الاسم الكامل للطالب"""
 
+    program_code = None
+
     def get(self, request):
-        q = (request.GET.get('q') or '').strip()
+        q = (request.GET.get('q') or '').strip()[:100]
         results, searched, error = [], bool(q), ''
         if q:
-            published = IssuedCertificate.objects.filter(template__is_published=True).select_related('template', 'student__parent')
+            published = IssuedCertificate.all_objects.filter(template__is_published=True).select_related('template', 'student__parent')
+            if self.program_code:
+                published = published.filter(program_id=self.program_code)
             phone = normalize_phone(q)
-            if phone and len(phone) >= 8 and phone.lstrip('+').isdigit():
-                results = list(published.filter(Q(student__parent__phone=phone) | Q(student__parent__username=phone)
-                                                 | Q(student__emergency_phone=phone)))
+            numeric_query = all(c.isdigit() or c in '+ -().٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹' for c in q)
+            if numeric_query and phone and len(phone) >= 8 and phone.lstrip('+').isdigit():
+                results = [c for c in published if any(normalize_phone(p or '') == phone for p in (
+                    c.student.parent.phone, c.student.parent.username, c.student.mobile, c.student.emergency_phone))]
             elif len(q.split()) < 2:
                 error = 'اكتب اسم الطالب ثلاثياً كما سُجّل (كلمتان على الأقل)، أو رقم هاتف ولي الأمر.'
             else:
-                key = normalize_ar_name(q)
-                results = [c for c in published if normalize_ar_name(c.student_name) == key
-                           or normalize_ar_name(c.student.get_full_name()) == key]
+                words = [normalize_ar_name(word) for word in q.split() if any(c.isalpha() for c in word)]
+                words = [word for word in words if word]
+                if len(words) < 2:
+                    error = 'اكتب كلمتين على الأقل من اسم الطالب، أو رقم الهاتف المسجل.'
+                else:
+                    results = [c for c in published if all(w in normalize_ar_name(c.student_name) for w in words)
+                               or all(w in normalize_ar_name(c.student.get_full_name()) for w in words)]
         return render(request, 'certificates/find.html', {
             'q': q, 'results': results, 'searched': searched, 'error': error,
             'site': SiteSettings.get_settings(),

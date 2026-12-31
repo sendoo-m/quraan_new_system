@@ -39,7 +39,7 @@ body{font-family:Tajawal,sans-serif;min-height:100vh;background:#0b2a2b;
     <a class="res" href="{% url 'certificates:public_view' c.code %}">
       <div class="ic" style="background:{{ c.template.bg_color }};color:{{ c.template.accent_color }};border:2px solid {{ c.template.accent_color }}"><i class="bi bi-award-fill"></i></div>
       <div class="flex-grow-1"><div class="fw-bold">{{ c.student_name }}</div>
-        <div class="small text-muted">{{ c.template.title_text }} · {{ c.memorization_text }}</div></div>
+        <div class="small text-muted">{{ c.template.name }} · {{ c.memorization_text }}</div></div>
       <i class="bi bi-chevron-left text-muted"></i>
     </a>
     {% empty %}

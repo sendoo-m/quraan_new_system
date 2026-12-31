@@ -1,5 +1,31 @@
 # Updating the existing PythonAnywhere site
 
+## Morning certificate audiences release
+
+This release requires `morning.0006`: two additional tables for stage/grade
+audiences and immutable designs within the existing monthly batch. It does not
+replace the live database or alter existing certificate records. Unlike routine
+template-only updates, take the required database backup before this migration:
+
+```bash
+cd /home/drmgamal/quraan_new_system
+git pull --ff-only origin main
+python manage.py backup_database
+python manage.py migrate --plan
+python manage.py migrate --noinput
+python manage.py check
+```
+
+Stop if any command fails, then Reload from the Web tab after success. In the
+morning certificate designer choose the education stage and grade. Prepare all
+monthly exceptions first, then issue each grade's design. Publishing a template
+alone does not create student certificates. The issue screen supports name and
+phone search; the public search shows only published certificates.
+
+The existing monthly command still accepts `--template ID`. For automatic issuing
+across all base morning designs, use `--all-templates --actor MANAGER_USERNAME`;
+grade-specific designs take priority, and reruns do not duplicate student awards.
+
 ## Later code updates: keep the live database
 
 After the full migration is complete, routine updates should retain the current

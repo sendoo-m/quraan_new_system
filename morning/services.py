@@ -336,26 +336,50 @@ def issue_monthly(actor, month, template):
         raise ValidationError('إصدار الشهادات الشهرية بعد انتهاء الشهر.')
     if template.program_id != 'morning':
         raise ValidationError('اختر قالباً خاصاً بالصباحية.')
+    from .models import MonthlyCertificateDesign, MorningCertificateTarget
+    from .certificate_cohort import month_enrollments, target_enrollments
+    if hasattr(template, 'monthlycertificatebatch') or hasattr(template, 'morning_monthly_design'):
+        raise ValidationError('اختر القالب الأساسي، وليس نسخة شهرية صادرة.')
     batch = MonthlyCertificateBatch.objects.filter(month=month).first()
-    if batch is None:
+    design = MonthlyCertificateDesign.objects.filter(batch=batch, source=template).select_related('snapshot').first() if batch else None
+    audience = design.snapshot if design else template
+    if batch and not batch.designs.exists():
+        audience = batch.template
+    excluded = set(MonthlyExclusion.objects.filter(month=month).values_list('student_id', flat=True))
+    candidates = target_enrollments(month_enrollments(month), audience).exclude(student_id__in=excluded)
+    candidates = candidates.exclude(student_id__in=MonthlyAward.objects.filter(batch__month=month).values('student_id'))
+    if not candidates.exists():
+        return 0
+    # Legacy batches have no source mapping. Keep their snapshot and certificates intact.
+    if batch and not batch.designs.exists():
+        snapshot = batch.template
+    elif design:
+        snapshot = design.snapshot
+    else:
         clone = CertificateTemplate.all_objects.get(pk=template.pk)
         clone.pk = None
         clone.name = f'{template.name} — {month:%Y-%m}'[:120]
-        clone.target_gender, clone.min_age, clone.max_age = '', None, None
+        clone.min_age, clone.max_age = None, None
         clone.is_published = True
         clone.save()
-        batch = MonthlyCertificateBatch.objects.create(month=month, template=clone, created_by=actor)
+        target = getattr(template, 'morning_target', None)
+        if target:
+            MorningCertificateTarget.objects.create(template=clone, stage=target.stage, grade=target.grade)
+        if batch is None:
+            batch = MonthlyCertificateBatch.objects.create(month=month, template=clone, created_by=actor)
+        MonthlyCertificateDesign.objects.create(batch=batch, source=template, snapshot=clone)
+        snapshot = clone
+    CertificateTemplate.all_objects.filter(pk=template.pk).update(is_published=True)
+    if not snapshot.is_published:
+        CertificateTemplate.all_objects.filter(pk=snapshot.pk).update(is_published=True)
     # Historical enrollment, not Student.program, determines this month's cohort.
-    candidates = ProgramEnrollment.objects.filter(program_id='morning', started_at__date__lte=end,
-        academic_year__starts_on__lte=end, academic_year__ends_on__gte=start,
-        status__in=['active', 'archived']).filter(Q(ended_at__isnull=True) | Q(ended_at__date__gte=start)).select_related('student', 'hall')
-    excluded = set(MonthlyExclusion.objects.filter(month=month).values_list('student_id', flat=True))
+    candidates = candidates.select_related('student', 'hall')
     count = 0
     for enrollment in candidates:
         student = enrollment.student
         if student.pk in excluded or MonthlyAward.objects.filter(batch=batch, student=student).exists():
             continue
-        cert = IssuedCertificate.all_objects.create(program_id='morning', template=batch.template, student=student,
+        cert = IssuedCertificate.all_objects.create(program_id='morning', template=snapshot, student=student,
             student_name=student.get_full_name(), gender=student.gender,
             memorization_text=memorization_text(student), hall_name=enrollment.hall.name if enrollment.hall else '', issued_by=actor)
         MonthlyAward.objects.create(batch=batch, student=student, certificate=cert)
