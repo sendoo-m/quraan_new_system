@@ -21,19 +21,22 @@
 </style>
 {% endblock %}
 {% block content %}
+{% firstof cert_namespace 'certificates' as cert_namespace %}
+{% if morning_mode %}{{ filter_form.non_field_errors }}<div class="alert alert-info small">التوزيع الشهري للصباحية يعطي الأولوية للصف ثم المرحلة ثم التصميم العام، ويطبق استثناءات المدير. اختيار النماذج والفلاتر لا يغير الشهادات الصادرة سابقاً.</div>{% endif %}
 <form method="get" id="pickf">
 <input type="hidden" name="chosen" value="1">
 <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-  <a href="{% url 'certificates:home' %}" class="btn btn-sm btn-light"><i class="bi bi-arrow-right"></i></a>
+  <a href="{% url cert_namespace|add:':home' %}" class="btn btn-sm btn-light"><i class="bi bi-arrow-right"></i></a>
   <div class="flex-grow-1">
     <div class="fw-bold fs-5"><i class="bi bi-shuffle text-success ms-1"></i>كل طالب يأخذ النموذج المناسب له تلقائياً</div>
-    <div class="small text-muted">اختر النماذج المشاركة ← راجع المعاينة ← اضغط «توزيع». القاعدة: النموذج الأدق يفوز (نموذج «البنات 5-8 سنوات» يسبق نموذج «الجميع»).</div>
+    <div class="small text-muted">اختر النماذج المشاركة ← راجع المعاينة ← اضغط «توزيع». {% if morning_mode %}قالب الصف يسبق المرحلة والتصميم العام.{% else %}القاعدة: النموذج الأدق يفوز (نموذج «البنات 5-8 سنوات» يسبق نموذج «الجميع»).{% endif %}</div>
   </div>
   <select name="hall" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
     <option value="">كل القاعات</option>
     {% for h in halls %}<option value="{{ h.pk }}" {% if hall == h.pk|stringformat:"s" %}selected{% endif %}>{{ h.name }}</option>{% endfor %}
   </select>
 </div>
+{% if morning_mode %}<div class="row g-2 mb-3">{% for field in filter_form %}{% if field.name != 'hall' %}<div class="col-md-3">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endif %}{% endfor %}<div class="col-md-3 align-self-end"><button class="btn btn-primary">عرض المعاينة</button></div></div>{% endif %}
 
 <div class="row g-3 mb-3">
   {% for t in all_templates %}
@@ -45,38 +48,38 @@
         <div class="p-2">
           <div class="fw-bold small text-truncate">{{ t.name }}</div>
           <div class="d-flex justify-content-between align-items-center mt-1">
-            <span class="rule">{{ t.rules_text }}</span>
+            <span class="rule">{% if morning_mode %}{{ t.morning_target|default:'جميع المراحل' }}{% else %}{{ t.rules_text }}{% endif %}</span>
             {% for ct, n in chosen %}{% if ct.pk == t.pk %}<span class="cnt">{{ n }}</span>{% endif %}{% endfor %}
           </div>
-          <a href="{% url 'certificates:design' t.pk %}" class="small text-decoration-none" onclick="event.stopPropagation()"><i class="bi bi-sliders"></i> تعديل لمن هذا النموذج</a>
+          <a href="{% url cert_namespace|add:':design' t.pk %}" class="small text-decoration-none" onclick="event.stopPropagation()"><i class="bi bi-sliders"></i> تعديل لمن هذا النموذج</a>
         </div>
       </div>
     </label>
   </div>
   {% empty %}
-  <div class="col-12"><div class="alert alert-info rounded-4">لا توجد نماذج بعد — <a href="{% url 'certificates:home' %}">أنشئ نموذجاً</a>.</div></div>
+  <div class="col-12"><div class="alert alert-info rounded-4">لا توجد نماذج بعد — <a href="{% url cert_namespace|add:':home' %}">أنشئ نموذجاً</a>.</div></div>
   {% endfor %}
 </div>
 </form>
 
 {% if missing %}
 <div class="alert alert-warning rounded-4 small"><i class="bi bi-exclamation-triangle ms-1"></i>
-  {{ missing|ar_count:'طالب,طالبان,طلاب' }} بدون نموذج مناسب (مظللون بالأحمر) — أضف نموذجاً لفئتهم أو وسّع سن نموذج موجود.</div>
+  {{ missing|ar_count:'طالب,طالبان,طلاب' }} بدون نموذج مناسب (مظللون بالأحمر) — أضف نموذجاً لفئتهم {% if morning_mode %}أو راجع المرحلة والصف.{% else %}أو وسّع سن نموذج موجود.{% endif %}</div>
 {% endif %}
 
 <div class="card border-0 shadow-sm rounded-4 mb-3">
 <div class="table-responsive">
 <table class="table align-middle mb-0">
-  <thead class="table-light"><tr><th>الطالب</th><th>النوع</th><th>السن</th><th>القاعة</th><th>النموذج المناسب</th></tr></thead>
+  <thead class="table-light"><tr><th>الطالب</th><th>النوع</th><th>{% if morning_mode %}المرحلة والصف{% else %}السن{% endif %}</th><th>القاعة</th><th>النموذج المناسب</th></tr></thead>
   <tbody>
   {% for r in rows %}
   <tr class="{% if not r.t %}st-miss{% endif %}">
     <td class="fw-bold">{{ r.s.get_full_name }}</td>
     <td>{% if r.s.gender == 'f' %}<span class="text-danger"><i class="bi bi-gender-female"></i> بنت</span>{% else %}<span class="text-primary"><i class="bi bi-gender-male"></i> ولد</span>{% endif %}</td>
-    <td>{{ r.age }} سنة</td>
+    <td>{% if morning_mode %}{{ r.grade }}{% else %}{{ r.age }} سنة{% endif %}</td>
     <td class="small">{{ r.s.hall.name|default:"—" }}</td>
     <td>{% if r.t %}<span class="dot" style="--a:{{ r.t.accent_color }};--b:{{ r.t.bg_color }}"></span> {{ r.t.name }}
-        {% if r.done %}<span class="badge bg-success-subtle text-success ms-1"><i class="bi bi-check2"></i> صادرة</span>{% endif %}
+        {% if r.done %}<span class="badge bg-success-subtle text-success ms-1"><i class="bi bi-check2"></i> صادرة</span>{% endif %}{% if morning_mode and r.excluded %}<span class="badge bg-danger">مستثنى من شهادة الشهر</span>{% endif %}
         {% else %}<span class="text-danger small">لا يوجد نموذج مناسب</span>{% endif %}</td>
   </tr>
   {% empty %}
@@ -92,6 +95,7 @@
   {% csrf_token %}
   {% for t, n in chosen %}<input type="hidden" name="use" value="{{ t.pk }}">{% endfor %}
   <input type="hidden" name="hall" value="{{ hall }}">
+  {% if morning_mode %}{% for name, value in filter_values.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}{% endif %}
   <div class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" name="publish" value="1" id="pub" checked><label class="form-check-label small" for="pub">إظهارها لأولياء الأمور</label></div>
   <button class="btn btn-warning fw-bold ms-auto"><i class="bi bi-stars"></i> توزيع الشهادات على {{ rows|length|ar_count:'طالب,طالبين,طلاب' }}</button>
 </form>

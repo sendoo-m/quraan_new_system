@@ -326,7 +326,7 @@ def month_bounds(month):
 
 @retry_busy
 @transaction.atomic
-def issue_monthly(actor, month, template):
+def issue_monthly(actor, month, template, *, student_ids=None, overrides=None, publish=True):
     from certificates.models import CertificateTemplate, IssuedCertificate
     from certificates.text import memorization_text
     manager_only(actor)
@@ -347,6 +347,8 @@ def issue_monthly(actor, month, template):
         audience = batch.template
     excluded = set(MonthlyExclusion.objects.filter(month=month).values_list('student_id', flat=True))
     candidates = target_enrollments(month_enrollments(month), audience).exclude(student_id__in=excluded)
+    if student_ids is not None:
+        candidates = candidates.filter(student_id__in=student_ids)
     candidates = candidates.exclude(student_id__in=MonthlyAward.objects.filter(batch__month=month).values('student_id'))
     if not candidates.exists():
         return 0
@@ -360,7 +362,7 @@ def issue_monthly(actor, month, template):
         clone.pk = None
         clone.name = f'{template.name} — {month:%Y-%m}'[:120]
         clone.min_age, clone.max_age = None, None
-        clone.is_published = True
+        clone.is_published = publish
         clone.save()
         target = getattr(template, 'morning_target', None)
         if target:
@@ -369,8 +371,9 @@ def issue_monthly(actor, month, template):
             batch = MonthlyCertificateBatch.objects.create(month=month, template=clone, created_by=actor)
         MonthlyCertificateDesign.objects.create(batch=batch, source=template, snapshot=clone)
         snapshot = clone
-    CertificateTemplate.all_objects.filter(pk=template.pk).update(is_published=True)
-    if not snapshot.is_published:
+    if publish:
+        CertificateTemplate.all_objects.filter(pk=template.pk).update(is_published=True)
+    if publish and not snapshot.is_published:
         CertificateTemplate.all_objects.filter(pk=snapshot.pk).update(is_published=True)
     # Historical enrollment, not Student.program, determines this month's cohort.
     candidates = candidates.select_related('student', 'hall')
@@ -379,9 +382,12 @@ def issue_monthly(actor, month, template):
         student = enrollment.student
         if student.pk in excluded or MonthlyAward.objects.filter(batch=batch, student=student).exists():
             continue
+        values = (overrides or {}).get(student.pk, {})
+        gender = values.get('gender') if values.get('gender') in ('m', 'f') else student.gender
+        mem = str(values.get('mem') or '').strip()[:300] or memorization_text(student)
         cert = IssuedCertificate.all_objects.create(program_id='morning', template=snapshot, student=student,
-            student_name=student.get_full_name(), gender=student.gender,
-            memorization_text=memorization_text(student), hall_name=enrollment.hall.name if enrollment.hall else '', issued_by=actor)
+            student_name=student.get_full_name(), gender=gender,
+            memorization_text=mem, hall_name=enrollment.hall.name if enrollment.hall else '', issued_by=actor)
         MonthlyAward.objects.create(batch=batch, student=student, certificate=cert)
         count += 1
     return count

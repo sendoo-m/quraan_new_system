@@ -482,28 +482,31 @@ class PublicFindView(View):
     def get(self, request):
         q = (request.GET.get('q') or '').strip()[:100]
         results, searched, error = [], bool(q), ''
+        from .search import matches_name, matches_phone, name_words
+        selected_program = request.GET.get('program', self.program_code or 'all')
+        if selected_program not in ('all', 'morning', 'summer'):
+            selected_program = self.program_code or 'all'
+        scope = IssuedCertificate.all_objects.select_related('template', 'student__parent')
+        if selected_program != 'all':
+            scope = scope.filter(program_id=selected_program)
         if q:
-            published = IssuedCertificate.all_objects.filter(template__is_published=True).select_related('template', 'student__parent')
-            if self.program_code:
-                published = published.filter(program_id=self.program_code)
+            published = scope.filter(template__is_published=True)
             phone = normalize_phone(q)
-            numeric_query = all(c.isdigit() or c in '+ -().٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹' for c in q)
+            numeric_query = not any(c.isalpha() for c in q)
             if numeric_query and phone and len(phone) >= 8 and phone.lstrip('+').isdigit():
-                results = [c for c in published if any(normalize_phone(p or '') == phone for p in (
-                    c.student.parent.phone, c.student.parent.username, c.student.mobile, c.student.emergency_phone))]
-            elif len(q.split()) < 2:
-                error = 'اكتب اسم الطالب ثلاثياً كما سُجّل (كلمتان على الأقل)، أو رقم هاتف ولي الأمر.'
+                results = [c for c in published if matches_phone(q, c.student)]
+            elif len(name_words(q)) < 2:
+                error = 'اكتب كلمتين على الأقل من اسم الطالب، أو رقم الهاتف المسجل.'
             else:
-                words = [normalize_ar_name(word) for word in q.split() if any(c.isalpha() for c in word)]
-                words = [word for word in words if word]
-                if len(words) < 2:
-                    error = 'اكتب كلمتين على الأقل من اسم الطالب، أو رقم الهاتف المسجل.'
-                else:
-                    results = [c for c in published if all(w in normalize_ar_name(c.student_name) for w in words)
-                               or all(w in normalize_ar_name(c.student.get_full_name()) for w in words)]
+                results = [c for c in published if matches_name(q, c.student_name, c.student.get_full_name())]
+        diagnostics = None
+        if request.user.is_authenticated and request.user.is_general_manager:
+            diagnostics = {'issued': scope.count(), 'published': scope.filter(template__is_published=True).count(),
+                'hidden': scope.filter(template__is_published=False).count()}
         return render(request, 'certificates/find.html', {
             'q': q, 'results': results, 'searched': searched, 'error': error,
-            'site': SiteSettings.get_settings(),
+            'site': SiteSettings.get_settings(), 'selected_program': selected_program,
+            'diagnostics': diagnostics,
         })
 
 

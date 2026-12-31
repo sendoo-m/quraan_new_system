@@ -16,27 +16,28 @@
 {% endblock %}
 {% block content %}
 {% block issue_content %}
+{% firstof cert_namespace 'certificates' as cert_namespace %}
 <div class="is-head mb-3">
   <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-    <a href="{% url 'certificates:home' %}" class="btn btn-sm btn-light"><i class="bi bi-arrow-right"></i></a>
-    <h5 class="fw-bold m-0 flex-grow-1"><i class="bi bi-award text-warning ms-1"></i>{{ t.name }}</h5>
-    <a href="{% url 'certificates:design' t.pk %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-brush"></i> تعديل التصميم</a>
-    {% if issued_count %}<a href="{% url 'certificates:print_all' t.pk %}{% if hall %}?hall={{ hall }}{% endif %}" class="btn btn-sm btn-dark" target="_blank"><i class="bi bi-printer"></i> طباعة {% if hall %}شهادات القاعة{% else %}الكل{% endif %}</a>{% endif %}
-    <form method="post" action="{% url 'certificates:publish' t.pk %}">{% csrf_token %}
+    <a href="{% url cert_namespace|add:':home' %}" class="btn btn-sm btn-light"><i class="bi bi-arrow-right"></i></a>
+    <h5 class="fw-bold m-0 flex-grow-1"><i class="bi bi-award text-warning ms-1"></i>{{ t.name|default:'إصدار الشهادات' }}</h5>
+    {% if t %}<a href="{% url cert_namespace|add:':design' t.pk %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-brush"></i> تعديل التصميم</a>
+    {% if issued_count %}<a href="{% url cert_namespace|add:':print_all' t.pk %}{% if morning_mode %}?month={{ month|date:'Y-m' }}{% elif hall %}?hall={{ hall }}{% endif %}" class="btn btn-sm btn-dark" target="_blank"><i class="bi bi-printer"></i> طباعة {% if morning_mode %}شهادات الشهر{% elif hall %}شهادات القاعة{% else %}الكل{% endif %}</a>{% endif %}
+    <form method="post" action="{% url cert_namespace|add:':publish' t.pk %}">{% csrf_token %}
       <input type="hidden" name="next" value="{{ request.get_full_path }}">
       <input type="hidden" name="publish" value="{% if t.is_published %}0{% else %}1{% endif %}">
       <button class="btn btn-sm {% if t.is_published %}btn-success{% else %}btn-outline-success{% endif %}">
         <i class="bi {% if t.is_published %}bi-eye{% else %}bi-eye-slash{% endif %}"></i>
         {% if t.is_published %}ظاهرة لأولياء الأمور — إخفاء{% else %}مخفية — انشرها لأولياء الأمور{% endif %}</button>
-    </form>
+    </form>{% endif %}
   </div>
-  {% if t.has_rules %}
+  {% if morning_mode %}{% include 'morning/_issue_rules.html' %}{% elif t.has_rules %}
   <div class="alert alert-success d-flex gap-2 align-items-center py-2 small mb-3">
     <i class="bi bi-magic fs-5"></i>
     <div><b>توزيع تلقائي: {{ t.rules_text }}</b> — يأخذ هذا النموذج كل طالب في هذه الفئة تلقائيًا (والمسجَّلون الجدد عند بلوغهم السن)، ولا يظهر لغيرهم. القائمة بالأسفل هي من يناسبه فقط.</div>
   </div>
   {% endif %}
-  <form class="row g-2 align-items-end" method="get">
+  {% if morning_mode %}{% include 'morning/_issue_filters.html' %}{% else %}<form class="row g-2 align-items-end" method="get">
     <div class="col-md-4"><label class="small fw-bold">القاعة</label>
       <select name="hall" class="form-select form-select-sm" onchange="this.form.submit()">
         <option value="">كل القاعات</option>
@@ -48,19 +49,20 @@
         <option value="">النشطون فقط</option><option value="all" {% if status == 'all' %}selected{% endif %}>كل المسجلين (عدا المحذوفين)</option>
       </select></div>
     <div class="col-md-4 small text-muted">{{ rows|length|ar_count:'طالب,طالبان,طلاب' }} · صدر {{ issued_count|ar_count:'شهادة,شهادتان,شهادات' }} من هذا التصميم</div>
-  </form>
+  </form>{% endif %}
 </div>
 
-<div class="alert alert-info rounded-4 small">
+{% if morning_mode %}{% include 'morning/_issue_help.html' %}{% else %}<div class="alert alert-info rounded-4 small">
   <i class="bi bi-info-circle ms-1"></i>
   «الحفظ» محسوب تلقائياً من السور المحفوظة لكل طالب، ويمكنك تعديله قبل الإصدار. «طالب/طالبة» مقترحة من الاسم لضبط الصيغة ({أتمّ|أتمّت}) — راجعها.
   إعادة الإصدار تحدّث الشهادة بنفس رقمها ورمزها.
-</div>
+</div>{% endif %}
 
 <form method="post" id="isf">
 {% csrf_token %}
 <input type="hidden" name="hall_filter" value="{{ hall|default:'' }}">
 <input type="hidden" name="status_filter" value="{{ status }}">
+{% if morning_mode %}{% include 'morning/_issue_hidden.html' %}{% endif %}
 <div class="card border-0 shadow-sm rounded-4 mb-3">
 <div class="table-responsive">
 <table class="table is-table mb-0">
@@ -71,16 +73,16 @@
   <tbody>
   {% for r in rows %}
   <tr>
-    <td><input type="checkbox" class="form-check-input pick" name="ids" value="{{ r.s.pk }}"></td>
-    <td class="fw-bold">{{ r.s.get_full_name }}<div class="small text-muted fw-normal">{{ r.s.age_display }}{% if not r.fits %} <span class="badge bg-warning-subtle text-warning-emphasis" title="هذا النموذج مخصص لـ {{ t.rules_text }}">خارج فئة النموذج</span>{% endif %}</div></td>
+    <td><input type="checkbox" class="form-check-input pick" name="ids" value="{{ r.s.pk }}" aria-label="تحديد {{ r.s.get_full_name }}" {% if morning_mode and r.blocked %}disabled{% endif %}></td>
+    <td class="fw-bold">{{ r.s.get_full_name }}<div class="small text-muted fw-normal">{% if morning_mode %}{{ r.grade }}{% if r.excluded %} · <strong class="text-danger">مستثنى من شهادة هذا الشهر</strong>{% endif %}{% else %}{{ r.s.age_display }}{% if not r.fits %} <span class="badge bg-warning-subtle text-warning-emphasis" title="هذا النموذج مخصص لـ {{ t.rules_text }}">خارج فئة النموذج</span>{% endif %}{% endif %}</div></td>
     <td class="small">{{ r.s.hall.name|default:"—" }}</td>
-    <td><input class="form-control form-control-sm mem" name="mem_{{ r.s.pk }}" value="{{ r.mem }}" maxlength="300"></td>
+    <td><input class="form-control form-control-sm mem" name="mem_{{ r.s.pk }}" value="{{ r.mem }}" maxlength="300" {% if morning_mode and r.blocked %}readonly{% endif %}></td>
     <td><span class="g-seg">
-      <input type="radio" name="gender_{{ r.s.pk }}" value="m" id="gm{{ r.s.pk }}" {% if r.gender == 'm' %}checked{% endif %}><label for="gm{{ r.s.pk }}">طالب</label>
-      <input type="radio" name="gender_{{ r.s.pk }}" value="f" id="gf{{ r.s.pk }}" {% if r.gender == 'f' %}checked{% endif %}><label for="gf{{ r.s.pk }}">طالبة</label>
+      <input type="radio" name="gender_{{ r.s.pk }}" value="m" id="gm{{ r.s.pk }}" {% if r.gender == 'm' %}checked{% endif %} {% if morning_mode and r.blocked %}disabled{% endif %}><label for="gm{{ r.s.pk }}">طالب</label>
+      <input type="radio" name="gender_{{ r.s.pk }}" value="f" id="gf{{ r.s.pk }}" {% if r.gender == 'f' %}checked{% endif %} {% if morning_mode and r.blocked %}disabled{% endif %}><label for="gf{{ r.s.pk }}">طالبة</label>
     </span></td>
     <td>{% if r.cert %}<span class="st-done"><i class="bi bi-patch-check-fill"></i> رقم {{ r.cert.serial }}</span>
-      <a href="{% url 'certificates:view' r.cert.pk %}" class="btn btn-sm btn-link p-0 ms-1" target="_blank">عرض</a>
+      <a href="{% url cert_namespace|add:':view' r.cert.pk %}" class="btn btn-sm btn-link p-0 ms-1" target="_blank">عرض</a>
       {% else %}<span class="small text-muted">لم تصدر</span>{% endif %}</td>
   </tr>
   {% empty %}
@@ -92,6 +94,7 @@
 </div>
 
 {% if rows %}
+{% if morning_mode %}{% include 'morning/_issue_actions.html' %}{% else %}
 <div class="bar d-flex flex-wrap align-items-center gap-2">
   <span class="fw-bold"><span id="cnt">0</span> محدد</span>
   <div class="form-check form-switch m-0 ms-2"><input class="form-check-input" type="checkbox" name="publish" value="1" id="pub" {% if t.is_published %}checked{% endif %}><label class="form-check-label small" for="pub">إظهارها لأولياء الأمور</label></div>
@@ -102,19 +105,21 @@
   </div>
 </div>
 {% endif %}
+{% endif %}
 </form>
+{% block issue_after %}{% endblock %}
 {% endblock %}
 {% block extra_js %}
 <script>
 (function () {
-  var picks = document.querySelectorAll('.pick'), cnt = document.getElementById('cnt');
-  function upd() { if (cnt) cnt.textContent = document.querySelectorAll('.pick:checked').length; }
+  var picks = document.querySelectorAll('.pick:not(:disabled)'), cnt = document.getElementById('cnt');
+  function upd() { if (cnt) cnt.textContent = document.querySelectorAll('.pick:checked:not(:disabled)').length; }
   picks.forEach(function (p) { p.addEventListener('change', upd); });
   var all = document.getElementById('all');
   if (all) all.addEventListener('change', function () { picks.forEach(function (p) { p.checked = all.checked; }); upd(); });
   // تعديل الحفظ أو الصيغة يحدد الصف تلقائياً
   document.querySelectorAll('.mem, .g-seg input').forEach(function (i) { i.addEventListener('change', function () {
-    i.closest('tr').querySelector('.pick').checked = true; upd(); }); });
+    const pick = i.closest('tr').querySelector('.pick'); if (!pick.disabled) pick.checked = true; upd(); }); });
 })();
 </script>
 {% endblock %}

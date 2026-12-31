@@ -1,0 +1,5 @@
+<form method="get" class="row g-2 align-items-end">
+{% if not form.fields.template.disabled %}<div class="col-md-4"><label class="small fw-bold" for="sourceTemplate">التصميم</label><select class="form-select form-select-sm" name="template" id="sourceTemplate"><option value="">اختر التصميم</option>{% for item in templates %}<option value="{{ item.pk }}" {% if item.pk == t.pk %}selected{% endif %}>{{ item.name }}</option>{% endfor %}</select></div>{% endif %}
+{% for field in filter_form %}<div class="col-md-4"><label class="small fw-bold" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}<div class="text-danger small">{{ field.errors }}</div></div>{% endfor %}
+<div class="col-md-4"><button class="btn btn-sm btn-primary w-100">عرض الطلاب المطابقين</button></div><div class="col-12 small text-muted">{{ candidate_count }} طالب مطابق · صدرت {{ issued_count }} شهادة في الشهر المختار · {{ excluded_count }} مستثنى.</div>
+</form>

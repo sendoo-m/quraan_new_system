@@ -24,10 +24,8 @@ class Command(BaseCommand):
             if options['all_templates']:
                 from morning.certificate_forms import base_templates
                 templates = list(base_templates().select_related('morning_target').order_by('-updated_at'))
-                def priority(template):
-                    target = getattr(template, 'morning_target', None)
-                    return (4 if target and target.grade_id else 0) + (2 if target and target.stage_id else 0) + bool(template.target_gender)
-                templates.sort(key=priority, reverse=True)
+                from morning.certificate_cohort import template_priority
+                templates.sort(key=template_priority, reverse=True)
             else:
                 templates = [CertificateTemplate.all_objects.get(pk=options['template'], program_id='morning')]
             count = sum(issue_monthly(actor, month, template) for template in templates)

@@ -36,15 +36,16 @@ def matching_students(qs, query):
     query = query.strip()[:100]
     if not query:
         return qs
-    digits = normalize_phone(query)
-    phone_query = len(digits) >= 3 and all(c.isdigit() or c in '+ -().٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹' for c in query)
+    from certificates.search import phone_key
+    digits = phone_key(query)
+    phone_query = len(digits) >= 3 and not any(c.isalpha() for c in query)
     words = [normalize_ar_name(word) for word in query.split() if any(c.isalpha() for c in word)]
     words = [word for word in words if word]
     ids = []
     for student in qs.select_related('parent'):
         if phone_query:
             phones = (student.mobile, student.emergency_phone, student.parent.phone, student.parent.username)
-            fits = any(digits.lstrip('+') in normalize_phone(p or '').lstrip('+') for p in phones)
+            fits = any(digits in phone_key(p) for p in phones)
         else:
             name = normalize_ar_name(student.get_full_name())
             fits = bool(words) and all(word in name for word in words)
@@ -68,3 +69,8 @@ def cohort_students(month, *, template=None, stage=None, grade=None, query='', i
 def grade_map():
     from .models import GradeLevel
     return {str(pk): str(stage) for pk, stage in GradeLevel.objects.values_list('pk', 'stage_id')}
+
+
+def template_priority(template):
+    target = getattr(template, 'morning_target', None)
+    return (4 if target and target.grade_id else 0) + (2 if target and target.stage_id else 0) + bool(template.target_gender)

@@ -123,6 +123,13 @@ def print_all(request, pk):
     template = get_template(pk)
     certs = IssuedCertificate.all_objects.filter(program_id='morning').filter(
         Q(template=template) | Q(template__morning_monthly_design__source=template)).select_related('template', 'student').order_by('hall_name', 'student_name')
+    if request.GET.get('month'):
+        from .certificate_forms import MonthField
+        from django.core.exceptions import ValidationError
+        try:
+            certs = certs.filter(monthlyaward__batch__month=MonthField().clean(request.GET['month']))
+        except ValidationError:
+            certs = certs.none()
     return _render_certs(request, certs, template.name, back=reverse('morning:certificates:home'))
 
 

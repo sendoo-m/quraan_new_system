@@ -1,0 +1,3 @@
+<div class="alert alert-info rounded-4 small">نفس أدوات إصدار الصيفية: حدد طالباً أو حدد الكل، ثم أصدر للمحددين أو لكل نتائج الفلاتر عبر الصفحات. يمكن تخصيص نص الحفظ والصيغة قبل الإصدار. بعد الإصدار تحفظ نسخة الشهر ولا يعاد تغيير نصها أو رقمها عند إعادة الإرسال.</div>
+{% if not completed_month %}<div class="alert alert-warning small">هذا الشهر لم ينته بعد. يمكنك مراجعة الطلاب والتصميم والاستثناءات الآن، ويصبح الإصدار متاحاً بعد نهاية الشهر.</div>{% endif %}
+{% if form.errors %}<div class="alert alert-danger rounded-4" role="alert">{{ form.non_field_errors }}{% for field in form %}{% if field.errors %}<div>{{ field.label }}: {{ field.errors }}</div>{% endif %}{% endfor %}</div>{% endif %}

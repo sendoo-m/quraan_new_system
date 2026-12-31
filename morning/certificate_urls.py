@@ -2,9 +2,11 @@ from django.urls import path
 from certificates.views import PublicFindView
 from . import certificate_views as v
 from . import views
+from .certificate_workflow import distribute
 
 app_name = 'certificates'
 urlpatterns = [
+    path('distribute/', distribute, name='distribute'),
     path('', v.home, name='home'),
     path('new/', v.create, name='create'),
     path('<int:pk>/design/', views.template_design, name='design'),

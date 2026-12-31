@@ -275,3 +275,43 @@ class MorningHall(Hall):
         proxy = True
         verbose_name = 'قاعة الصباحية'
         verbose_name_plural = 'قاعات الصباحية'
+
+
+from attendance.models import StudentAttendance
+from evaluations.models import DailyFollowUp, StudentEvaluation
+from certificates.models import CertificateTemplate, IssuedCertificate
+
+
+class MorningAttendance(StudentAttendance):
+    class Meta:
+        proxy = True
+        verbose_name = 'حضور طالب صباحي'
+        verbose_name_plural = 'حضور وانصراف طلاب الصباحية'
+
+
+class MorningFollowUp(DailyFollowUp):
+    class Meta:
+        proxy = True
+        verbose_name = 'متابعة صباحية'
+        verbose_name_plural = 'المتابعات اليومية للصباحية'
+
+
+class MorningEvaluation(StudentEvaluation):
+    class Meta:
+        proxy = True
+        verbose_name = 'تقييم صباحي'
+        verbose_name_plural = 'تقييمات طلاب الصباحية'
+
+
+class MorningCertificate(CertificateTemplate):
+    class Meta:
+        proxy = True
+        verbose_name = 'تصميم شهادة صباحية'
+        verbose_name_plural = 'تصاميم شهادات الصباحية'
+
+
+class MorningIssuedCertificate(IssuedCertificate):
+    class Meta:
+        proxy = True
+        verbose_name = 'شهادة صباحية صادرة'
+        verbose_name_plural = 'شهادات الصباحية الصادرة'

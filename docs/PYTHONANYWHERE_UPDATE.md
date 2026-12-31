@@ -1,5 +1,46 @@
 # Updating the existing PythonAnywhere site
 
+## Shared certificate interface and expanded morning admin
+
+The morning certificate issue table and distribution preview now use the same
+templates as summer. Morning retains stage/grade/month eligibility, director
+exceptions, and immutable issued copies. Issue selected students or all matching
+filters; unpublished drafts can be reviewed before publication. Existing issued
+records are displayed but are not overwritten by a repeated submission.
+
+Public certificate search accepts local, +20 and 0020 phone formats, Arabic
+digits, punctuation and Arabic name diacritics. Select Morning, Summer or both
+programs. Search still requires at least two name words or a full phone number
+and never exposes unpublished certificates. Logged-in directors see counts that
+distinguish no issued certificates from hidden certificates.
+
+`morning.0007` registers five proxy models for the morning Django admin; it does
+not create new business tables or copy student data. It provides dedicated
+attendance, follow-up, evaluation, certificate-template and issued-certificate
+screens, alongside stage/grade targeting, batch visibility actions, student
+activation/placement actions, and audit history. Morning management remains
+restricted to the general manager.
+
+The live virtualenv supplied for this site is **/home/drmgamal/.virtualenvs/quraan312**
+(Python 3.12), not a `venv` directory inside the repository. Deploy using:
+
+```bash
+cd /home/drmgamal/quraan_new_system
+source /home/drmgamal/.virtualenvs/quraan312/bin/activate
+git pull --ff-only origin main
+python -m pip install -r requirements.txt
+python manage.py backup_database
+python manage.py migrate --noinput
+python manage.py check
+python manage.py collectstatic --noinput
+python manage.py certificate_status --program morning
+```
+
+Stop on errors and Reload from the Web tab after success. The read-only status
+command prints counts without names or phone numbers. `NO_ISSUED_CERTIFICATES`
+means certificates must be issued first. `ALL_CERTIFICATES_HIDDEN` means the
+issued design or monthly batch must be published. Do not replace the live database.
+
 ## Morning certificate audiences release
 
 This release requires `morning.0006`: two additional tables for stage/grade

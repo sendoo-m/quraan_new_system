@@ -2,6 +2,7 @@ from django import forms
 
 from certificates.models import CertificateTemplate
 from students.models import Student
+from halls.models import Hall
 from .forms import StyledForm
 from .models import EducationStage, GradeLevel
 
@@ -59,3 +60,8 @@ class MonthlyIssueForm(StyledForm):
         if data.get('excluded') and not data.get('reason', '').strip():
             self.add_error('reason', 'سبب الاستثناء مطلوب.')
         return data
+
+
+class RecipientFilter(CohortFilter):
+    hall = forms.ModelChoiceField(label='القاعة', required=False,
+        queryset=Hall.all_objects.filter(program_id='morning'), empty_label='كل القاعات')
